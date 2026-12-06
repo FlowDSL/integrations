@@ -42,5 +42,26 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
+      - name: scopes.json matches oauth/providers.go
+        run: go run ./cmd/release scopes -check
       - name: Packet types match the schemas
         run: go test ./...
+
+  versions:
+    name: Manifest versions (FlowDSL compatibility classes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Every changed manifest bumps its version enough
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "No base to compare against."; exit 0
+          fi
+          go run ./cmd/release compat -base "$BASE"

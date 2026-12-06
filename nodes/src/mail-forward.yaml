@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/mail-forward
 name: "Mail: forward"
-version: 0.1.0
+version: 0.2.0
 summary: Forwards a message after the owner's OK.
 description: >-
   Refuses any packet without an approval. Idempotent per idempotencyKey.

@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/mail-new
 name: "Mail: new messages"
-version: 0.1.0
+version: 0.2.0
 summary: Emits each new email in a connected mailbox.
 description: >-
   Polls the mailbox with a provider cursor (Graph delta query, Gmail historyId, IMAP UIDVALIDITY + UID) and emits every message that arrived since the last poll. The cursor is returned to the host only after the run has handled the messages, so a crash never loses or repeats one.

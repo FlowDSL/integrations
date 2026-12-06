@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/mail-send
 name: "Mail: send draft"
-version: 0.1.0
+version: 0.2.0
 summary: Sends a saved draft after the owner's OK.
 description: >-
   Refuses any packet without an approval. Idempotent per idempotencyKey: a retry never sends twice.

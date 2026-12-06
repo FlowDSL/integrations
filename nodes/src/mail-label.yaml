@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/mail-label
 name: "Mail: label"
-version: 0.1.0
+version: 0.2.0
 summary: Adds a label, category or keyword to a message.
 description: >-
   Gmail label, Outlook category or IMAP keyword. Idempotent: labelling twice with the same key changes nothing.

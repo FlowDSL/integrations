@@ -1,0 +1,106 @@
+{
+  "$comment": "Generated from oauth/providers.go by `go run ./cmd/release scopes`. Do not edit.",
+  "providers": {
+    "google": {
+      "base": [
+        "openid",
+        "email"
+      ],
+      "nodes": {
+        "flowdsl/calendar-create-event": [
+          "https://www.googleapis.com/auth/calendar.events"
+        ],
+        "flowdsl/calendar-freebusy": [
+          "https://www.googleapis.com/auth/calendar.freebusy"
+        ],
+        "flowdsl/calendar-respond": [
+          "https://www.googleapis.com/auth/calendar.events"
+        ],
+        "flowdsl/mail-draft": [
+          "https://www.googleapis.com/auth/gmail.compose"
+        ],
+        "flowdsl/mail-forward": [
+          "https://www.googleapis.com/auth/gmail.compose"
+        ],
+        "flowdsl/mail-get-thread": [
+          "https://www.googleapis.com/auth/gmail.readonly"
+        ],
+        "flowdsl/mail-label": [
+          "https://www.googleapis.com/auth/gmail.modify"
+        ],
+        "flowdsl/mail-move": [
+          "https://www.googleapis.com/auth/gmail.modify"
+        ],
+        "flowdsl/mail-new": [
+          "https://www.googleapis.com/auth/gmail.readonly"
+        ],
+        "flowdsl/mail-send": [
+          "https://www.googleapis.com/auth/gmail.compose"
+        ]
+      },
+      "implies": {
+        "https://www.googleapis.com/auth/calendar.events": [
+          "https://www.googleapis.com/auth/calendar.freebusy"
+        ],
+        "https://www.googleapis.com/auth/gmail.modify": [
+          "https://www.googleapis.com/auth/gmail.readonly"
+        ]
+      }
+    },
+    "microsoft-365": {
+      "base": [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "User.Read"
+      ],
+      "nodes": {
+        "flowdsl/calendar-create-event": [
+          "Calendars.ReadWrite"
+        ],
+        "flowdsl/calendar-freebusy": [
+          "Calendars.ReadBasic"
+        ],
+        "flowdsl/calendar-respond": [
+          "Calendars.ReadWrite"
+        ],
+        "flowdsl/mail-draft": [
+          "Mail.ReadWrite"
+        ],
+        "flowdsl/mail-forward": [
+          "Mail.ReadWrite",
+          "Mail.Send"
+        ],
+        "flowdsl/mail-get-thread": [
+          "Mail.Read"
+        ],
+        "flowdsl/mail-label": [
+          "Mail.ReadWrite"
+        ],
+        "flowdsl/mail-move": [
+          "Mail.ReadWrite"
+        ],
+        "flowdsl/mail-new": [
+          "Mail.Read"
+        ],
+        "flowdsl/mail-send": [
+          "Mail.Read",
+          "Mail.Send"
+        ]
+      },
+      "implies": {
+        "Calendars.Read": [
+          "Calendars.ReadBasic"
+        ],
+        "Calendars.ReadWrite": [
+          "Calendars.Read",
+          "Calendars.ReadBasic"
+        ],
+        "Mail.ReadWrite": [
+          "Mail.Read"
+        ]
+      }
+    }
+  }
+}

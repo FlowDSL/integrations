@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/calendar-respond
 name: "Calendar: answer invitation"
-version: 0.1.0
+version: 0.2.0
 summary: Accepts, declines or tentatively accepts an invitation after the owner's OK.
 description: >-
   The organiser receives the answer, so it is a send in the owner's name: refuses any packet without an approval. Idempotent per idempotencyKey.
