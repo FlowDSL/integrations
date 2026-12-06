@@ -1,0 +1,165 @@
+package oauth
+
+import (
+	"net/url"
+	"strings"
+
+	"github.com/flowdsl/integrations/connect"
+)
+
+// Microsoft is the Microsoft identity platform (v2.0) for a tenant: "common"
+// for work and personal accounts, "organizations", "consumers", or a tenant
+// id or domain.
+func Microsoft(tenant string) Endpoint {
+	if tenant == "" {
+		tenant = "common"
+	}
+	base := "https://login.microsoftonline.com/" + url.PathEscape(tenant) + "/oauth2/v2.0"
+	return Endpoint{AuthURL: base + "/authorize", TokenURL: base + "/token"}
+}
+
+// MicrosoftAdminConsentURL is the link an organisation's administrator opens
+// to approve the app for everyone in their tenant: the admin path for people
+// whose organisation blocks user consent (ErrConsentRequired).
+func MicrosoftAdminConsentURL(tenant, clientID, redirectURL, state string, scopes []string) string {
+	if tenant == "" {
+		tenant = "organizations"
+	}
+	full := make([]string, 0, len(scopes))
+	for _, s := range scopes {
+		switch s {
+		case "openid", "profile", "email", "offline_access":
+			continue // not resource permissions
+		}
+		if !strings.Contains(s, "://") {
+			s = "https://graph.microsoft.com/" + s
+		}
+		full = append(full, s)
+	}
+	v := url.Values{
+		"client_id":    {clientID},
+		"redirect_uri": {redirectURL},
+		"state":        {state},
+		"scope":        {strings.Join(full, " ")},
+	}
+	return "https://login.microsoftonline.com/" + url.PathEscape(tenant) + "/v2.0/adminconsent?" + strings.ReplaceAll(v.Encode(), "+", "%20")
+}
+
+// Google is Google's OAuth 2.0 endpoint. Ask with Param("access_type",
+// "offline") to get a refresh token, and Param("prompt", "consent") when
+// asking again for one.
+func Google() Endpoint {
+	return Endpoint{AuthURL: "https://accounts.google.com/o/oauth2/v2/auth", TokenURL: "https://oauth2.googleapis.com/token"}
+}
+
+// ScopeTable says which scopes each node needs on one provider, so a host
+// asks for the least access an installation's nodes require.
+type ScopeTable struct {
+	// Base is asked for on every connection (sign-in, refresh token).
+	Base []string
+	// Nodes maps a node manifest id to the scopes it needs.
+	Nodes map[string][]string
+	// Implies lists scopes covered by a broader one, e.g. Mail.ReadWrite
+	// implies Mail.Read, so asking for both is pointless.
+	Implies map[string][]string
+}
+
+// For returns the scopes for a set of node ids: Base plus each node's
+// scopes, de-duplicated and without scopes a broader one already covers, in
+// a stable order. Unknown node ids are ignored and returned in missing.
+func (t ScopeTable) For(nodeIDs ...string) (scopes []string, missing []string) {
+	seen := map[string]bool{}
+	add := func(s string) {
+		if !seen[s] {
+			seen[s] = true
+			scopes = append(scopes, s)
+		}
+	}
+	for _, s := range t.Base {
+		add(s)
+	}
+	for _, id := range nodeIDs {
+		ss, ok := t.Nodes[id]
+		if !ok {
+			missing = append(missing, id)
+			continue
+		}
+		for _, s := range ss {
+			add(s)
+		}
+	}
+	covered := map[string]bool{}
+	for s := range seen {
+		for _, c := range t.Implies[s] {
+			covered[c] = true
+		}
+	}
+	out := scopes[:0]
+	for _, s := range scopes {
+		if !covered[s] {
+			out = append(out, s)
+		}
+	}
+	return out, missing
+}
+
+// MicrosoftGraph is the least-privilege delegated scope table for the
+// flowdsl/mail-* and flowdsl/calendar-* nodes on Microsoft Graph. Short
+// scope names default to Graph on the v2.0 endpoint.
+var MicrosoftGraph = ScopeTable{
+	Base: []string{"openid", "profile", "email", "offline_access", "User.Read"},
+	Nodes: map[string][]string{
+		"flowdsl/mail-new":              {"Mail.Read"},
+		"flowdsl/mail-get-thread":       {"Mail.Read"},
+		"flowdsl/mail-label":            {"Mail.ReadWrite"},
+		"flowdsl/mail-move":             {"Mail.ReadWrite"},
+		"flowdsl/mail-draft":            {"Mail.ReadWrite"},
+		"flowdsl/mail-send":             {"Mail.Read", "Mail.Send"},      // reads the draft first: already sent? (retry safety)
+		"flowdsl/mail-forward":          {"Mail.ReadWrite", "Mail.Send"}, // the forward is created as a draft, then sent
+		"flowdsl/calendar-freebusy":     {"Calendars.ReadBasic"},
+		"flowdsl/calendar-create-event": {"Calendars.ReadWrite"},
+		"flowdsl/calendar-respond":      {"Calendars.ReadWrite"},
+	},
+	Implies: map[string][]string{
+		"Mail.ReadWrite":      {"Mail.Read"},
+		"Calendars.ReadWrite": {"Calendars.Read", "Calendars.ReadBasic"},
+		"Calendars.Read":      {"Calendars.ReadBasic"},
+	},
+}
+
+// GoogleWorkspace is the scope table for the same nodes on Gmail and Google
+// Calendar, for the Google provider (planned). gmail.readonly, gmail.modify
+// and gmail.compose are restricted scopes: public use needs Google's app
+// verification and security assessment.
+var GoogleWorkspace = ScopeTable{
+	Base: []string{"openid", "email"},
+	Nodes: map[string][]string{
+		"flowdsl/mail-new":              {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-get-thread":       {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-label":            {"https://www.googleapis.com/auth/gmail.modify"},
+		"flowdsl/mail-move":             {"https://www.googleapis.com/auth/gmail.modify"},
+		"flowdsl/mail-draft":            {"https://www.googleapis.com/auth/gmail.compose"},
+		"flowdsl/mail-send":             {"https://www.googleapis.com/auth/gmail.compose"},
+		"flowdsl/mail-forward":          {"https://www.googleapis.com/auth/gmail.compose"},
+		"flowdsl/calendar-freebusy":     {"https://www.googleapis.com/auth/calendar.freebusy"},
+		"flowdsl/calendar-create-event": {"https://www.googleapis.com/auth/calendar.events"},
+		"flowdsl/calendar-respond":      {"https://www.googleapis.com/auth/calendar.events"},
+	},
+	Implies: map[string][]string{
+		"https://www.googleapis.com/auth/gmail.modify":    {"https://www.googleapis.com/auth/gmail.readonly"},
+		"https://www.googleapis.com/auth/calendar.events": {"https://www.googleapis.com/auth/calendar.freebusy"},
+	},
+}
+
+// Scopes returns the scope table for an account provider name
+// (connect.Microsoft365, connect.Google), or false for one without OAuth
+// (imap-smtp).
+func Scopes(provider string) (ScopeTable, bool) {
+	switch provider {
+	case connect.Microsoft365:
+		return MicrosoftGraph, true
+	case connect.Google:
+		return GoogleWorkspace, true
+	}
+	return ScopeTable{}, false
+}
