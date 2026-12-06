@@ -120,6 +120,16 @@ func (e *Error) Unwrap() error {
 	return nil
 }
 
+// Temporary reports whether retrying later may succeed: throttling and
+// server-side failures. Callers (the FlowDSL node handlers) use it without
+// knowing which provider they talk to.
+func (e *Error) Temporary() bool {
+	return e.Status == http.StatusTooManyRequests || e.Status >= 500
+}
+
+// RateLimited reports whether Graph throttled the request.
+func (e *Error) RateLimited() bool { return e.Status == http.StatusTooManyRequests }
+
 // IsNotFound reports whether err is a Graph 404.
 func IsNotFound(err error) bool {
 	var ge *Error
