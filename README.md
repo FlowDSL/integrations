@@ -4,7 +4,7 @@ Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calenda
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
-> **Status: definitions only.** The node manifests, packets, account profiles and Go interfaces are here. No provider is implemented yet, so every manifest has `"published": false` and `x-providers` says `planned`. Microsoft 365 (Graph, mail and calendar) comes first.
+> **Status: first provider in progress.** The node manifests, packets, account profiles and Go interfaces are here, and the Microsoft 365 provider ([`msgraph`](msgraph)) implements the mail and calendar interfaces on Microsoft Graph, tested against a fake Graph server. The FlowDSL node handlers that run these manifests are next, so every manifest still has `"published": false` and `x-providers` says `planned`.
 
 ## Nodes
 
@@ -34,6 +34,31 @@ Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.jso
 | Secrets as `format: password` + `x-ui.secret: true` | only inside account profiles. CI fails a node whose settings look like a credential |
 | camelCase fields, PascalCase packets | the same |
 
+## Providers
+
+| Provider | Package | Mail | Calendar | Status |
+|---|---|---|---|---|
+| Microsoft 365 / Outlook | [`msgraph`](msgraph) | ✓ | ✓ | library done, tested against a fake Graph server; no live tenant test yet |
+| Gmail + Google Calendar | — | | | planned |
+| IMAP + SMTP | — | | | planned |
+
+Import a provider to register it: `import _ "github.com/flowdsl/integrations/msgraph"`, then `mail.Open(ctx, account)` / `calendar.Open(ctx, account)`.
+
+**How `msgraph` keeps the safety rules on Graph:**
+- **Stable ids.** Every request asks for immutable ids (`Prefer: IdType="ImmutableId"`), so a message keeps its id when it is moved or sent. Retries can then check whether the move or send already happened.
+- **Idempotent writes.**
+  - Drafts, forwards and events are stamped with the packet's `idempotencyKey` in a single-value extended property (`msgraph.IdempotencyProperty`). The provider looks for an item with that stamp before creating one.
+  - Labels and moves check the current state first.
+  - Sends check whether the draft is still a draft.
+  - Invitation answers check the current response.
+- **New mail from now.** The `mail-new` cursor is a received-time watermark plus the ids seen at that instant. An empty cursor starts from now and reads nothing, so connecting a mailbox never replays its history. We don't use Graph's delta query, because its first call walks the whole folder.
+- **No invitations.** `CreateEvent` writes attendees into the event notes rather than the attendee list, because Graph emails every attendee.
+- **Availability only.** `FreeBusy` keeps start, end and status. Subjects Graph may return are dropped.
+- **The token stays on Graph.** A paging link to any other host is refused, and errors never include the token or query strings.
+- **Throttling.** 429/503/504 are retried after `Retry-After`, up to a limit. A 401 surfaces as `connect.ErrNeedsReconnect`.
+
+Graph permissions each operation needs (delegated): `Mail.Read` for reading, `Mail.ReadWrite` for labels, moves and drafts, `Mail.Send` for send and forward, `Calendars.ReadBasic` for free/busy, `Calendars.ReadWrite` for events and answers.
+
 ## Credentials stay with the host
 
 Nodes never store tokens or passwords. The host (for example the app that runs your flows) keeps each account profile, encrypted as it sees fit. It gives the node a resolved account at run time through [`connect.Credentials`](connect/connect.go), and refreshes OAuth tokens before handing them over. When a provider rejects an account, the node reports it through `Credentials.Invalid` and the host asks the owner to reconnect.
@@ -55,6 +80,7 @@ profiles/*.schema.json account profile kinds
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/       provider-neutral interfaces; providers register here
+msgraph/               Microsoft 365 provider (Graph)
 scripts/               build and validate
 ```
 
