@@ -4,7 +4,7 @@ Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calenda
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
-> **Status: handlers and first provider done, not yet tested against a live mailbox.** The node handlers ([`nodes`](nodes)) run every manifest here, and the Microsoft 365 provider ([`msgraph`](msgraph)) does the work on Microsoft Graph. Both are tested against fakes. Until a live Microsoft 365 test passes, every manifest keeps `"published": false` and `x-providers` says `planned`.
+> **Status: handlers, first provider and OAuth done, not yet tested against a live mailbox.** The node handlers ([`nodes`](nodes)) run every manifest here, and the Microsoft 365 provider ([`msgraph`](msgraph)) does the work on Microsoft Graph. Both are tested against fakes. Until a live Microsoft 365 test passes, every manifest keeps `"published": false` and `x-providers` says `planned`.
 
 ## Nodes
 
@@ -92,6 +92,38 @@ Import a provider to register it: `import _ "github.com/flowdsl/integrations/msg
 
 Graph permissions each operation needs (delegated): `Mail.Read` for reading, `Mail.ReadWrite` for labels, moves and drafts, `Mail.Send` for send and forward, `Calendars.ReadBasic` for free/busy, `Calendars.ReadWrite` for events and answers.
 
+## Connecting accounts (OAuth)
+
+[`oauth`](oauth) is the connect flow behind "Connect your Outlook / Gmail": the authorization code flow with PKCE, code exchange and token refresh. It is provider-neutral and host-neutral, and has no dependencies beyond Go's standard library, so any component can use it: a web connect page, a phone app's backend, a CLI, a test harness. It stores nothing; the host keeps tokens, the verifier and the state.
+
+```go
+cfg := &oauth.Config{
+    ClientID:    clientID,
+    Endpoint:    oauth.Microsoft("common"),       // or oauth.Google(), or any Endpoint{AuthURL, TokenURL}
+    RedirectURL: "https://example.com/connect/microsoft/callback",
+    Auth:        cert,                            // oauth.Certificate (prod), oauth.ClientSecret (dev), or your own ClientAuth
+}
+scopes, _ := oauth.MicrosoftGraph.For("flowdsl/mail-new", "flowdsl/mail-label") // least access for these nodes
+verifier, _ := oauth.NewVerifier()
+state, _ := oauth.NewState()                      // keep both in the person's session
+redirect := cfg.AuthCodeURL(state, oauth.Challenge(verifier), scopes, oauth.Param("prompt", "select_account"))
+tok, err := cfg.Exchange(ctx, code, verifier)    // on the callback, after checking state
+tok, err = cfg.Refresh(ctx, tok.RefreshToken, nil) // rotating refresh tokens are kept up to date
+```
+
+- **Client authentication is pluggable** (`ClientAuth`):
+  - `Certificate` signs a short-lived RS256 client assertion with the host's private key (RFC 7523, Microsoft's certificate credential), so only the certificate is registered with the provider;
+  - `ClientSecret` is for development;
+  - implement `ClientAuth` for anything else.
+- **Scope tables are data** (`ScopeTable`). `MicrosoftGraph` and `GoogleWorkspace` map every node to the least scopes it needs. `For(nodeIDs...)` adds the base scopes and drops ones a broader scope already covers (e.g. `Mail.Read` under `Mail.ReadWrite`). A test fails if a manifest has no entry.
+- **Errors tell the host what to do:**
+  - `errors.Is(err, connect.ErrNeedsReconnect)`: the refresh token is revoked or expired, so the person reconnects;
+  - `errors.Is(err, oauth.ErrConsentRequired)`: the organisation needs an administrator's approval, so show the admin path. `oauth.MicrosoftAdminConsentURL` builds the link for their IT;
+  - `(*oauth.Error).Temporary()`: try later.
+
+  Error text drops Microsoft's trace lines and never contains tokens.
+- **Unverified ID token.** `Token.IDToken` is returned as-is. Read the account's address from the provider's user endpoint (Graph `/me`) instead of trusting unverified claims.
+
 ## Credentials stay with the host
 
 Nodes never store tokens or passwords. The host (for example the app that runs your flows) keeps each account profile, encrypted as it sees fit. It gives the node a resolved account at run time through [`connect.Credentials`](connect/connect.go), and refreshes OAuth tokens before handing them over. When a provider rejects an account, the node reports it through `Credentials.Invalid` and the host asks the owner to reconnect.
@@ -115,6 +147,7 @@ connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/       provider-neutral interfaces; providers register here
 nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
+oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
 ```
 
