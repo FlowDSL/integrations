@@ -1,0 +1,40 @@
+# Source for nodes/mail-get-thread.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/mail-get-thread
+name: "Mail: read thread"
+version: 0.1.0
+summary: Reads the conversation an email belongs to.
+description: >-
+  Returns the messages of the email's conversation, marking the ones the owner sent so a drafting step can follow their tone.
+kind: integration
+language: go
+icon: mail
+color: "#3B82F6"
+tags: [email, mail, thread]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.MailGetThread
+  supports: [proc, grpc]
+inputs:
+  - name: EmailReceived
+    description: The email whose thread to read.
+outputs:
+  - name: MailThread
+    description: The thread, oldest first.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Mailbox
+      description: The connected mailbox this node reads or writes. The host lists the owner's mail-account profiles here.
+      x-profile-kind: mail-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    maxMessages: { type: integer, title: Max messages, default: 10, minimum: 1, maximum: 50, x-ui: { order: 1 } }
+    maxBodyChars: { type: integer, title: Max body characters per message, default: 8000, minimum: 0, maximum: 100000, x-ui: { order: 2 } }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned
+  imap-smtp: planned

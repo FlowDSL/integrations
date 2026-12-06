@@ -1,0 +1,243 @@
+{
+  "id": "flowdsl/mail-new",
+  "name": "Mail: new messages",
+  "version": "0.1.0",
+  "summary": "Emits each new email in a connected mailbox.",
+  "description": "Polls the mailbox with a provider cursor (Graph delta query, Gmail historyId, IMAP UIDVALIDITY + UID) and emits every message that arrived since the last poll. The cursor is returned to the host only after the run has handled the messages, so a crash never loses or repeats one.",
+  "kind": "source",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "mail",
+  "color": "#3B82F6",
+  "tags": [
+    "email",
+    "mail",
+    "source",
+    "polling"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.MailNew",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "EmailReceived",
+      "description": "One packet per new message, oldest first.",
+      "schema": {
+        "title": "EmailReceived",
+        "description": "One new email in the connected mailbox.",
+        "type": "object",
+        "required": [
+          "messageId",
+          "threadId",
+          "from",
+          "subject",
+          "receivedAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "description": "Provider message id (Graph id, Gmail id, IMAP UIDVALIDITY:UID)."
+          },
+          "threadId": {
+            "type": "string",
+            "description": "Provider conversation / thread id."
+          },
+          "internetMessageId": {
+            "type": "string",
+            "description": "RFC 5322 Message-ID header."
+          },
+          "from": {
+            "type": "object",
+            "required": [
+              "address"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string",
+                "format": "email"
+              }
+            }
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
+          },
+          "replyTo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
+          },
+          "subject": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snippet": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Short plain-text preview."
+          },
+          "bodyText": {
+            "type": "string",
+            "description": "Plain-text body, cut to the node's maxBodyChars. Absent when includeBody is false."
+          },
+          "hasAttachments": {
+            "type": "boolean"
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "folder": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Gmail labels, Outlook categories or IMAP keywords."
+          },
+          "webLink": {
+            "type": "string",
+            "format": "uri",
+            "description": "Opens the message in the provider's web client."
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Mailbox",
+        "description": "The connected mailbox this node reads or writes. The host lists the owner's mail-account profiles here.",
+        "x-profile-kind": "mail-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "folder": {
+        "type": "string",
+        "title": "Folder",
+        "default": "Inbox",
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "includeBody": {
+        "type": "boolean",
+        "title": "Include body text",
+        "default": true,
+        "x-ui": {
+          "order": 2
+        }
+      },
+      "maxBodyChars": {
+        "type": "integer",
+        "title": "Max body characters",
+        "default": 20000,
+        "minimum": 0,
+        "maximum": 200000,
+        "x-ui": {
+          "order": 3
+        }
+      },
+      "pollIntervalSec": {
+        "type": "integer",
+        "title": "Poll every (seconds)",
+        "default": 120,
+        "minimum": 30,
+        "maximum": 3600,
+        "x-ui": {
+          "order": 4
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned",
+    "imap-smtp": "planned"
+  }
+}

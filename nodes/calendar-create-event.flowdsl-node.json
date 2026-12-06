@@ -1,0 +1,165 @@
+{
+  "id": "flowdsl/calendar-create-event",
+  "name": "Calendar: add event",
+  "version": "0.1.0",
+  "summary": "Adds an event to the owner's own calendar.",
+  "description": "Creates the event without sending invitations. Idempotent per idempotencyKey.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "calendar-plus",
+  "color": "#14B8A6",
+  "tags": [
+    "calendar",
+    "event",
+    "write"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.CalendarCreateEvent",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "EventRequested",
+      "description": "The event to add.",
+      "schema": {
+        "title": "EventRequested",
+        "description": "An event to add to the owner's own calendar.",
+        "type": "object",
+        "required": [
+          "title",
+          "start",
+          "end",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "attendees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            },
+            "description": "Recorded on the event. The node never sends invitations; inviting others is a send and needs its own approved step."
+          },
+          "notes": {
+            "type": "string"
+          },
+          "sourceMessageId": {
+            "type": "string",
+            "description": "Email the event came from."
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "EventCreated",
+      "description": "The created event.",
+      "schema": {
+        "title": "EventCreated",
+        "description": "The event in the owner's calendar.",
+        "type": "object",
+        "required": [
+          "eventId",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "webLink": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Calendar",
+        "description": "The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.",
+        "x-profile-kind": "calendar-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "calendarId": {
+        "type": "string",
+        "title": "Calendar",
+        "description": "Leave empty for the default calendar.",
+        "x-ui": {
+          "order": 1
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned"
+  }
+}

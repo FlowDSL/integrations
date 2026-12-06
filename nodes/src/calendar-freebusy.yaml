@@ -1,0 +1,37 @@
+# Source for nodes/calendar-freebusy.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/calendar-freebusy
+name: "Calendar: free / busy"
+version: 0.1.0
+summary: Returns busy times in a window, without titles.
+description: >-
+  Reads availability only. Event titles, attendees and private details are never returned, so a conflict check learns nothing else about the owner's day.
+kind: integration
+language: go
+icon: calendar-search
+color: "#14B8A6"
+tags: [calendar, freebusy, availability]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CalendarFreeBusy
+  supports: [proc, grpc]
+inputs:
+  - name: TimeRange
+    description: The window to check.
+outputs:
+  - name: BusySlots
+    description: Busy times.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Calendar
+      description: The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.
+      x-profile-kind: calendar-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned

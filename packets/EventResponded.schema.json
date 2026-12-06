@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/EventResponded.schema.json",
+  "title": "EventResponded",
+  "description": "The answer the organiser received.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "response",
+    "sentAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "eventId": {
+      "type": "string"
+    },
+    "response": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "tentative",
+        "decline"
+      ]
+    },
+    "sentAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

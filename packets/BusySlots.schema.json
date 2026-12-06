@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/BusySlots.schema.json",
+  "title": "BusySlots",
+  "description": "Busy times in the window. Titles and attendees are never included.",
+  "type": "object",
+  "required": [
+    "start",
+    "end",
+    "busy"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "busy": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "busy",
+              "tentative",
+              "outOfOffice",
+              "workingElsewhere"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

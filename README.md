@@ -1,0 +1,76 @@
+# FlowDSL integrations
+
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts: Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP.
+
+Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
+
+> **Status: definitions only.** The node manifests, packets, account profiles and Go interfaces are here. No provider is implemented yet, so every manifest has `"published": false` and `x-providers` says `planned`. Microsoft 365 (Graph, mail and calendar) comes first.
+
+## Nodes
+
+| Node | Kind | In → out | What it does |
+|---|---|---|---|
+| `flowdsl/mail-new` | source | — → `EmailReceived` | New email in a mailbox, polled with a provider cursor |
+| `flowdsl/mail-get-thread` | integration | `EmailReceived` → `MailThread` | The conversation, with the owner's own messages marked |
+| `flowdsl/mail-label` | action | `MailChangeRequested` → `MailChanged` | Label, Outlook category or IMAP keyword |
+| `flowdsl/mail-move` | action | `MailChangeRequested` → `MailChanged` | Move to a folder |
+| `flowdsl/mail-draft` | action | `DraftRequested` → `DraftSaved` | Save a draft. Never sends |
+| `flowdsl/mail-send` | action | `DraftApproved` → `MailSent` | Send a saved draft, **only with the owner's approval** |
+| `flowdsl/mail-forward` | action | `ForwardApproved` → `MailSent` | Forward, **only with the owner's approval** |
+| `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
+| `flowdsl/calendar-create-event` | action | `EventRequested` → `EventCreated` | Add to the owner's own calendar, no invitations sent |
+| `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
+
+Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
+
+## How the definitions follow FlowDSL
+
+| FlowDSL | Here |
+|---|---|
+| Node manifest valid against [`flowdsl-node.schema.json`](https://github.com/flowdsl/spec/blob/main/schemas/flowdsl-node.schema.json), id `namespace/slug` | `nodes/<slug>.flowdsl-node.json`, ids `flowdsl/<slug>`. CI validates every manifest against the spec |
+| Ports carry a named packet with an inline JSON Schema | packets are written once in `packets/`. `npm run build` copies each port's packet into its manifest, so manifests stay self-contained |
+| `settingsSchema` with `x-ui` hints | per node: folder, limits, poll interval… |
+| Saved presets through `x-profile-kind` | the **account** is a profile of kind `mail-account` or `calendar-account` ([`profiles/`](profiles)). The host fills the picker with the owner's connected accounts |
+| Secrets as `format: password` + `x-ui.secret: true` | only inside account profiles. CI fails a node whose settings look like a credential |
+| camelCase fields, PascalCase packets | the same |
+
+## Credentials stay with the host
+
+Nodes never store tokens or passwords. The host (for example the app that runs your flows) keeps each account profile, encrypted as it sees fit. It gives the node a resolved account at run time through [`connect.Credentials`](connect/connect.go), and refreshes OAuth tokens before handing them over. When a provider rejects an account, the node reports it through `Credentials.Invalid` and the host asks the owner to reconnect.
+
+## Safety rules every provider follows
+
+- **Sends need approval.** `mail-send`, `mail-forward` and `calendar-respond` refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
+- **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
+- **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
+- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs.
+
+## Layout
+
+```
+nodes/src/*.yaml       manifest sources (edit these)
+nodes/*.flowdsl-node.json   built manifests (npm run build)
+packets/*.schema.json  packet schemas; _defs.json holds shared parts
+profiles/*.schema.json account profile kinds
+packet/                Go types for the packets (a test keeps them in sync)
+connect/               host contract: Credentials, Cursors, errors
+mail/, calendar/       provider-neutral interfaces; providers register here
+scripts/               build and validate
+```
+
+## Develop
+
+```bash
+npm install
+npm run build    # nodes/src + packets → nodes/*.flowdsl-node.json
+npm run check    # manifests up to date and valid against the FlowDSL spec
+go test ./...    # Go packet types match the schemas
+```
+
+`npm run check` looks for the spec at `$FLOWDSL_SPEC`, else at `../spec` (a [flowdsl/spec](https://github.com/flowdsl/spec) checkout next to this one).
+
+To add a node: write `nodes/src/<slug>.yaml`, add any new packet to `packets/` and `packet/packet.go`, then run `npm run build` and `npm run check`.
+
+## License
+
+[Apache-2.0](LICENSE)

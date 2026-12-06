@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/TimeRange.schema.json",
+  "title": "TimeRange",
+  "description": "A window to check.",
+  "type": "object",
+  "required": [
+    "start",
+    "end"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "timeZone": {
+      "type": "string",
+      "description": "IANA zone, e.g. Europe/Warsaw."
+    }
+  }
+}

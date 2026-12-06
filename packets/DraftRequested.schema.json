@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/DraftRequested.schema.json",
+  "title": "DraftRequested",
+  "description": "A reply or new message to save as a draft. Nothing is sent.",
+  "type": "object",
+  "required": [
+    "to",
+    "subject",
+    "bodyText",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "inReplyTo": {
+      "type": "string",
+      "description": "messageId this replies to; keeps the thread."
+    },
+    "to": {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/Address"
+      }
+    },
+    "cc": {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/Address"
+      }
+    },
+    "subject": {
+      "type": "string"
+    },
+    "bodyText": {
+      "type": "string"
+    },
+    "language": {
+      "type": "string",
+      "description": "BCP 47 tag of the draft's language, e.g. de, pt-BR."
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

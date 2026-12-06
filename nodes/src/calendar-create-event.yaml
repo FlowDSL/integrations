@@ -1,0 +1,38 @@
+# Source for nodes/calendar-create-event.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/calendar-create-event
+name: "Calendar: add event"
+version: 0.1.0
+summary: Adds an event to the owner's own calendar.
+description: >-
+  Creates the event without sending invitations. Idempotent per idempotencyKey.
+kind: action
+language: go
+icon: calendar-plus
+color: "#14B8A6"
+tags: [calendar, event, write]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CalendarCreateEvent
+  supports: [proc, grpc]
+inputs:
+  - name: EventRequested
+    description: The event to add.
+outputs:
+  - name: EventCreated
+    description: The created event.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Calendar
+      description: The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.
+      x-profile-kind: calendar-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    calendarId: { type: string, title: Calendar, description: Leave empty for the default calendar., x-ui: { order: 1 } }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned

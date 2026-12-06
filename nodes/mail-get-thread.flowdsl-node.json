@@ -1,0 +1,328 @@
+{
+  "id": "flowdsl/mail-get-thread",
+  "name": "Mail: read thread",
+  "version": "0.1.0",
+  "summary": "Reads the conversation an email belongs to.",
+  "description": "Returns the messages of the email's conversation, marking the ones the owner sent so a drafting step can follow their tone.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "mail",
+  "color": "#3B82F6",
+  "tags": [
+    "email",
+    "mail",
+    "thread"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.MailGetThread",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "EmailReceived",
+      "description": "The email whose thread to read.",
+      "schema": {
+        "title": "EmailReceived",
+        "description": "One new email in the connected mailbox.",
+        "type": "object",
+        "required": [
+          "messageId",
+          "threadId",
+          "from",
+          "subject",
+          "receivedAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "description": "Provider message id (Graph id, Gmail id, IMAP UIDVALIDITY:UID)."
+          },
+          "threadId": {
+            "type": "string",
+            "description": "Provider conversation / thread id."
+          },
+          "internetMessageId": {
+            "type": "string",
+            "description": "RFC 5322 Message-ID header."
+          },
+          "from": {
+            "type": "object",
+            "required": [
+              "address"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string",
+                "format": "email"
+              }
+            }
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
+          },
+          "replyTo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
+          },
+          "subject": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snippet": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Short plain-text preview."
+          },
+          "bodyText": {
+            "type": "string",
+            "description": "Plain-text body, cut to the node's maxBodyChars. Absent when includeBody is false."
+          },
+          "hasAttachments": {
+            "type": "boolean"
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "folder": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Gmail labels, Outlook categories or IMAP keywords."
+          },
+          "webLink": {
+            "type": "string",
+            "format": "uri",
+            "description": "Opens the message in the provider's web client."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "MailThread",
+      "description": "The thread, oldest first.",
+      "schema": {
+        "title": "MailThread",
+        "description": "The messages of one conversation, oldest first.",
+        "type": "object",
+        "required": [
+          "threadId",
+          "messages"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "messageId",
+                "from",
+                "sentAt"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "object",
+                  "required": [
+                    "address"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string",
+                      "format": "email"
+                    }
+                  }
+                },
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "address"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": "string",
+                        "format": "email"
+                      }
+                    }
+                  }
+                },
+                "cc": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "address"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": "string",
+                        "format": "email"
+                      }
+                    }
+                  }
+                },
+                "sentAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "bodyText": {
+                  "type": "string"
+                },
+                "fromOwner": {
+                  "type": "boolean",
+                  "description": "Sent by the account owner. Lets a drafting step learn their tone."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Mailbox",
+        "description": "The connected mailbox this node reads or writes. The host lists the owner's mail-account profiles here.",
+        "x-profile-kind": "mail-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "maxMessages": {
+        "type": "integer",
+        "title": "Max messages",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 50,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "maxBodyChars": {
+        "type": "integer",
+        "title": "Max body characters per message",
+        "default": 8000,
+        "minimum": 0,
+        "maximum": 100000,
+        "x-ui": {
+          "order": 2
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned",
+    "imap-smtp": "planned"
+  }
+}

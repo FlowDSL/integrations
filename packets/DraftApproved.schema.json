@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/DraftApproved.schema.json",
+  "title": "DraftApproved",
+  "description": "Send a saved draft. Only after the owner's OK.",
+  "type": "object",
+  "required": [
+    "draftId",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "draftId": {
+      "type": "string"
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

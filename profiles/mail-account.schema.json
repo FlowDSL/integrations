@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/mail-account.schema.json",
+  "title": "mail-account",
+  "description": "Profile kind for a connected mailbox. Nodes pick one through a settings property with x-profile-kind: mail-account. The host stores the profile (secrets encrypted) and hands the resolved values to the node at run time; nodes never store them.",
+  "type": "object",
+  "required": [
+    "provider",
+    "address"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "microsoft-365",
+        "google",
+        "imap-smtp"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "address": {
+      "type": "string",
+      "format": "email",
+      "title": "Email address",
+      "x-ui": {
+        "order": 1
+      }
+    },
+    "tenantId": {
+      "type": "string",
+      "title": "Microsoft tenant",
+      "description": "microsoft-365 only. 'common' for personal and work accounts.",
+      "x-ui": {
+        "order": 2,
+        "group": "Microsoft 365"
+      }
+    },
+    "accessToken": {
+      "type": "string",
+      "title": "Access token",
+      "description": "OAuth providers. Short-lived; the host refreshes it.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 3,
+        "group": "OAuth"
+      }
+    },
+    "refreshToken": {
+      "type": "string",
+      "title": "Refresh token",
+      "description": "OAuth providers. Used by the host only.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 4,
+        "group": "OAuth"
+      }
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Granted scopes",
+      "x-ui": {
+        "order": 5,
+        "group": "OAuth"
+      }
+    },
+    "imapHost": {
+      "type": "string",
+      "x-ui": {
+        "order": 6,
+        "group": "IMAP / SMTP"
+      }
+    },
+    "imapPort": {
+      "type": "integer",
+      "default": 993,
+      "x-ui": {
+        "order": 7,
+        "group": "IMAP / SMTP"
+      }
+    },
+    "smtpHost": {
+      "type": "string",
+      "x-ui": {
+        "order": 8,
+        "group": "IMAP / SMTP"
+      }
+    },
+    "smtpPort": {
+      "type": "integer",
+      "default": 465,
+      "x-ui": {
+        "order": 9,
+        "group": "IMAP / SMTP"
+      }
+    },
+    "security": {
+      "type": "string",
+      "enum": [
+        "tls",
+        "starttls"
+      ],
+      "default": "tls",
+      "x-ui": {
+        "order": 10,
+        "group": "IMAP / SMTP"
+      }
+    },
+    "username": {
+      "type": "string",
+      "x-ui": {
+        "order": 11,
+        "group": "IMAP / SMTP"
+      }
+    },
+    "password": {
+      "type": "string",
+      "title": "Password or app password",
+      "description": "imap-smtp only.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 12,
+        "group": "IMAP / SMTP"
+      }
+    }
+  }
+}

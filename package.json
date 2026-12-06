@@ -1,0 +1,16 @@
+{
+  "name": "@flowdsl/integrations",
+  "private": true,
+  "description": "Build and validate the FlowDSL node manifests in this repo.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check && node scripts/validate.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
+    "js-yaml": "4.1.0"
+  }
+}

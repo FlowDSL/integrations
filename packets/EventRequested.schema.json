@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/EventRequested.schema.json",
+  "title": "EventRequested",
+  "description": "An event to add to the owner's own calendar.",
+  "type": "object",
+  "required": [
+    "title",
+    "start",
+    "end",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "timeZone": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "attendees": {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/Address"
+      },
+      "description": "Recorded on the event. The node never sends invitations; inviting others is a send and needs its own approved step."
+    },
+    "notes": {
+      "type": "string"
+    },
+    "sourceMessageId": {
+      "type": "string",
+      "description": "Email the event came from."
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "id": "flowdsl/mail-send",
+  "name": "Mail: send draft",
+  "version": "0.1.0",
+  "summary": "Sends a saved draft after the owner's OK.",
+  "description": "Refuses any packet without an approval. Idempotent per idempotencyKey: a retry never sends twice.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "send",
+  "color": "#E11D74",
+  "tags": [
+    "email",
+    "mail",
+    "send",
+    "approval"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.MailSend",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "DraftApproved",
+      "description": "The approved draft.",
+      "schema": {
+        "title": "DraftApproved",
+        "description": "Send a saved draft. Only after the owner's OK.",
+        "type": "object",
+        "required": [
+          "draftId",
+          "approval",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "draftId": {
+            "type": "string"
+          },
+          "approval": {
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "Proof that the account owner approved this send. Nodes that send in the owner's name refuse a packet without it.",
+            "properties": {
+              "by": {
+                "type": "string",
+                "description": "Who approved (user id in the host)."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Host's approval record id."
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "MailSent",
+      "description": "The sent message.",
+      "schema": {
+        "title": "MailSent",
+        "description": "A message left the mailbox.",
+        "type": "object",
+        "required": [
+          "messageId",
+          "sentAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Mailbox",
+        "description": "The connected mailbox this node reads or writes. The host lists the owner's mail-account profiles here.",
+        "x-profile-kind": "mail-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned",
+    "imap-smtp": "planned"
+  }
+}

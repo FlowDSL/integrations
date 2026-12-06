@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/MailThread.schema.json",
+  "title": "MailThread",
+  "description": "The messages of one conversation, oldest first.",
+  "type": "object",
+  "required": [
+    "threadId",
+    "messages"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "threadId": {
+      "type": "string"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "messageId",
+          "from",
+          "sentAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "type": "string"
+          },
+          "from": {
+            "$ref": "_defs.json#/Address"
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "$ref": "_defs.json#/Address"
+            }
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "$ref": "_defs.json#/Address"
+            }
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bodyText": {
+            "type": "string"
+          },
+          "fromOwner": {
+            "type": "boolean",
+            "description": "Sent by the account owner. Lets a drafting step learn their tone."
+          }
+        }
+      }
+    }
+  }
+}

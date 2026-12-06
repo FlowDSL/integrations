@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/MailChangeRequested.schema.json",
+  "title": "MailChangeRequested",
+  "description": "Label or move one message.",
+  "type": "object",
+  "required": [
+    "messageId",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "messageId": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string",
+      "description": "Label / category / keyword to add (mail-label)."
+    },
+    "folder": {
+      "type": "string",
+      "description": "Destination folder (mail-move)."
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

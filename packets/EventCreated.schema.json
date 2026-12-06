@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/EventCreated.schema.json",
+  "title": "EventCreated",
+  "description": "The event in the owner's calendar.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "start",
+    "end"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "eventId": {
+      "type": "string"
+    },
+    "start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "webLink": {
+      "type": "string",
+      "format": "uri"
+    }
+  }
+}

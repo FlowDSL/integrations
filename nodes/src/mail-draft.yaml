@@ -1,0 +1,38 @@
+# Source for nodes/mail-draft.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/mail-draft
+name: "Mail: save draft"
+version: 0.1.0
+summary: Saves a reply or new message as a draft. Never sends.
+description: >-
+  Writes a draft into the owner's mailbox, threaded under inReplyTo when given. Sending is a separate node that needs the owner's approval.
+kind: action
+language: go
+icon: file-pen
+color: "#3B82F6"
+tags: [email, mail, draft, write]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.MailDraft
+  supports: [proc, grpc]
+inputs:
+  - name: DraftRequested
+    description: The draft to save.
+outputs:
+  - name: DraftSaved
+    description: The saved draft.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Mailbox
+      description: The connected mailbox this node reads or writes. The host lists the owner's mail-account profiles here.
+      x-profile-kind: mail-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned
+  imap-smtp: planned

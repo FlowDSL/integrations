@@ -1,0 +1,64 @@
+// Package mail is the provider-neutral mailbox interface behind the
+// flowdsl/mail-* nodes. Each provider (Microsoft 365 through Graph, Gmail,
+// IMAP + SMTP) implements Mailbox; the nodes pick the provider from the
+// account profile.
+package mail
+
+import (
+	"context"
+
+	"github.com/flowdsl/integrations/connect"
+	"github.com/flowdsl/integrations/packet"
+)
+
+// NewOptions mirrors the flowdsl/mail-new settings.
+type NewOptions struct {
+	Folder       string
+	IncludeBody  bool
+	MaxBodyChars int
+}
+
+// ThreadOptions mirrors the flowdsl/mail-get-thread settings.
+type ThreadOptions struct {
+	MaxMessages  int
+	MaxBodyChars int
+}
+
+// Mailbox is one connected mailbox.
+//
+// Writes take the packet's IdempotencyKey: calling them again with the same
+// key must not repeat the change. Send and Forward must return
+// connect.ErrNotApproved when the packet's approval is empty.
+type Mailbox interface {
+	// New returns messages after cursor, oldest first, and the cursor to
+	// commit once they have been handled. An empty cursor starts from now.
+	New(ctx context.Context, cursor string, opt NewOptions) (msgs []packet.EmailReceived, next string, err error)
+	Thread(ctx context.Context, messageID string, opt ThreadOptions) (packet.MailThread, error)
+	Label(ctx context.Context, req packet.MailChangeRequested, createIfMissing bool) (packet.MailChanged, error)
+	Move(ctx context.Context, req packet.MailChangeRequested, createIfMissing bool) (packet.MailChanged, error)
+	Draft(ctx context.Context, req packet.DraftRequested) (packet.DraftSaved, error)
+	Send(ctx context.Context, req packet.DraftApproved) (packet.MailSent, error)
+	Forward(ctx context.Context, req packet.ForwardApproved) (packet.MailSent, error)
+}
+
+// Opener opens a Mailbox for a resolved account. Providers register one.
+type Opener func(ctx context.Context, acct connect.Account) (Mailbox, error)
+
+var openers = map[string]Opener{}
+
+// Register makes a provider available. Called from the provider package's init.
+func Register(provider string, open Opener) { openers[provider] = open }
+
+// Open returns the Mailbox for the account's provider.
+func Open(ctx context.Context, acct connect.Account) (Mailbox, error) {
+	open, ok := openers[acct.Provider]
+	if !ok {
+		return nil, &UnsupportedError{Provider: acct.Provider}
+	}
+	return open(ctx, acct)
+}
+
+// UnsupportedError means no provider is registered for the account.
+type UnsupportedError struct{ Provider string }
+
+func (e *UnsupportedError) Error() string { return "mail: no provider registered for " + e.Provider }

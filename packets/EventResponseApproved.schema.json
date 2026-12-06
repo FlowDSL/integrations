@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/EventResponseApproved.schema.json",
+  "title": "EventResponseApproved",
+  "description": "Answer a meeting invitation in the owner's name. Only after their OK.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "response",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "eventId": {
+      "type": "string"
+    },
+    "response": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "tentative",
+        "decline"
+      ]
+    },
+    "comment": {
+      "type": "string"
+    },
+    "proposedStart": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "proposedEnd": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

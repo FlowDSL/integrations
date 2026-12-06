@@ -1,0 +1,158 @@
+{
+  "id": "flowdsl/calendar-respond",
+  "name": "Calendar: answer invitation",
+  "version": "0.1.0",
+  "summary": "Accepts, declines or tentatively accepts an invitation after the owner's OK.",
+  "description": "The organiser receives the answer, so it is a send in the owner's name: refuses any packet without an approval. Idempotent per idempotencyKey.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "calendar-check",
+  "color": "#E11D74",
+  "tags": [
+    "calendar",
+    "invitation",
+    "approval"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.CalendarRespond",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "EventResponseApproved",
+      "description": "The approved answer.",
+      "schema": {
+        "title": "EventResponseApproved",
+        "description": "Answer a meeting invitation in the owner's name. Only after their OK.",
+        "type": "object",
+        "required": [
+          "eventId",
+          "response",
+          "approval",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "tentative",
+              "decline"
+            ]
+          },
+          "comment": {
+            "type": "string"
+          },
+          "proposedStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "proposedEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approval": {
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "Proof that the account owner approved this send. Nodes that send in the owner's name refuse a packet without it.",
+            "properties": {
+              "by": {
+                "type": "string",
+                "description": "Who approved (user id in the host)."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Host's approval record id."
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "EventResponded",
+      "description": "The answer sent.",
+      "schema": {
+        "title": "EventResponded",
+        "description": "The answer the organiser received.",
+        "type": "object",
+        "required": [
+          "eventId",
+          "response",
+          "sentAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "tentative",
+              "decline"
+            ]
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Calendar",
+        "description": "The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.",
+        "x-profile-kind": "calendar-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned"
+  }
+}

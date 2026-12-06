@@ -1,0 +1,141 @@
+{
+  "id": "flowdsl/calendar-freebusy",
+  "name": "Calendar: free / busy",
+  "version": "0.1.0",
+  "summary": "Returns busy times in a window, without titles.",
+  "description": "Reads availability only. Event titles, attendees and private details are never returned, so a conflict check learns nothing else about the owner's day.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "calendar-search",
+  "color": "#14B8A6",
+  "tags": [
+    "calendar",
+    "freebusy",
+    "availability"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.CalendarFreeBusy",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "TimeRange",
+      "description": "The window to check.",
+      "schema": {
+        "title": "TimeRange",
+        "description": "A window to check.",
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA zone, e.g. Europe/Warsaw."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "BusySlots",
+      "description": "Busy times.",
+      "schema": {
+        "title": "BusySlots",
+        "description": "Busy times in the window. Titles and attendees are never included.",
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "busy"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "busy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "start",
+                "end",
+                "status"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "busy",
+                    "tentative",
+                    "outOfOffice",
+                    "workingElsewhere"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Calendar",
+        "description": "The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.",
+        "x-profile-kind": "calendar-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned"
+  }
+}
