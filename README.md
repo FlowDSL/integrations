@@ -4,7 +4,7 @@ Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calenda
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
-> **Status: first provider in progress.** The node manifests, packets, account profiles and Go interfaces are here, and the Microsoft 365 provider ([`msgraph`](msgraph)) implements the mail and calendar interfaces on Microsoft Graph, tested against a fake Graph server. The FlowDSL node handlers that run these manifests are next, so every manifest still has `"published": false` and `x-providers` says `planned`.
+> **Status: handlers and first provider done, not yet tested against a live mailbox.** The node handlers ([`nodes`](nodes)) run every manifest here, and the Microsoft 365 provider ([`msgraph`](msgraph)) does the work on Microsoft Graph. Both are tested against fakes. Until a live Microsoft 365 test passes, every manifest keeps `"published": false` and `x-providers` says `planned`.
 
 ## Nodes
 
@@ -33,6 +33,39 @@ Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.jso
 | Saved presets through `x-profile-kind` | the **account** is a profile of kind `mail-account` or `calendar-account` ([`profiles/`](profiles)). The host fills the picker with the owner's connected accounts |
 | Secrets as `format: password` + `x-ui.secret: true` | only inside account profiles. CI fails a node whose settings look like a credential |
 | camelCase fields, PascalCase packets | the same |
+
+## Running the nodes
+
+Each manifest's `runtime.handler` names a type in [`nodes`](nodes). The host builds them with its credentials store and cursor store:
+
+```go
+import "github.com/flowdsl/integrations/nodes" // also registers the providers
+
+handlers := nodes.New(nodes.Deps{Credentials: vault, Cursors: state})
+draft := handlers["flowdsl/mail-draft"]          // a flowdsl-go node.NodeHandler
+_ = draft.Init(node.Settings{"account": profileID})
+out, err := draft.Handle(ctx, input)              // DraftRequested → DraftSaved
+```
+
+- **Packet nodes** (all except `mail-new`) are standard flowdsl-go `node.NodeHandler`s. `Init` takes the node's settings, and the manifest's defaults and limits apply. `Handle` takes one packet and emits one. Packets are decoded strictly, so a field the packet schema doesn't define is rejected.
+- **`mail-new` is a source,** because one check can find many emails and a node output holds one packet per port. The host:
+  1. calls `(*nodes.MailNew).Poll` every `PollInterval()`;
+  2. starts **one flow run per email**;
+  3. stores the returned cursor only after those runs finish, so a crash re-delivers emails instead of losing them.
+
+  The first poll returns no email, only a cursor: a newly connected mailbox starts from now.
+- **Approval comes first.** `mail-send`, `mail-forward` and `calendar-respond` check the packet's `approval` before resolving the account. A packet without one never reaches the host's vault or the mailbox.
+- **Errors carry FlowDSL error codes** so the runtime knows whether to retry:
+
+  | Cause | Code |
+  |---|---|
+  | Throttling | `RATE_LIMITED` |
+  | Provider or network failure | `TEMPORARY` |
+  | Timeout | `TIMEOUT` |
+  | Bad packet or setting | `VALIDATION` / `INPUT_MISSING` |
+  | Missing approval, revoked account, anything unknown | `PERMANENT` (no endless retries) |
+
+  A revoked or expired account is also reported to the host through `Credentials.Invalid`.
 
 ## Providers
 
@@ -80,6 +113,7 @@ profiles/*.schema.json account profile kinds
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/       provider-neutral interfaces; providers register here
+nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
 scripts/               build and validate
 ```
