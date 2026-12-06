@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/mail-move",
   "name": "Mail: move",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Moves a message to a folder.",
   "description": "Idempotent: moving an already-moved message changes nothing.",
   "kind": "action",
@@ -125,6 +125,14 @@
     }
   },
   "published": false,
+  "x-scopes": {
+    "google": [
+      "https://www.googleapis.com/auth/gmail.modify"
+    ],
+    "microsoft-365": [
+      "Mail.ReadWrite"
+    ]
+  },
   "x-providers": {
     "microsoft-365": "planned",
     "google": "planned",

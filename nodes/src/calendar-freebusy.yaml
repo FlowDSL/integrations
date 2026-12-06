@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/calendar-freebusy
 name: "Calendar: free / busy"
-version: 0.1.0
+version: 0.2.0
 summary: Returns busy times in a window, without titles.
 description: >-
   Reads availability only. Event titles, attendees and private details are never returned, so a conflict check learns nothing else about the owner's day.

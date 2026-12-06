@@ -4,7 +4,9 @@
 // FlowDSL node manifests carry each port's JSON Schema inline, so a manifest
 // is self-contained for Studio and registries. The packets are written once in
 // packets/*.schema.json; this script copies each port's packet in, with every
-// reference to packets/_defs.json resolved.
+// reference to packets/_defs.json resolved, and writes x-scopes (the
+// permission scopes the node needs, per provider) from scopes.json, which
+// `go run ./cmd/release scopes` generates from oauth/providers.go.
 //
 //   node scripts/build.mjs           write the manifests
 //   node scripts/build.mjs --check   fail if a manifest is missing or stale (CI)
@@ -17,6 +19,18 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const check = process.argv.includes('--check')
 const readJson = p => JSON.parse(readFileSync(join(root, p), 'utf8'))
 const defs = readJson('packets/_defs.json')
+const scopeTables = readJson('scopes.json').providers
+
+// x-scopes: provider -> scopes this node needs there (sign-in scopes excluded).
+function scopesFor(id) {
+  const out = {}
+  for (const provider of Object.keys(scopeTables).sort()) {
+    const s = scopeTables[provider].nodes[id]
+    if (!s) throw new Error(`scopes.json: ${provider} has no scopes for ${id} (add it to oauth/providers.go)`)
+    out[provider] = s
+  }
+  return out
+}
 
 // Resolve "_defs.json#/Name" references by copying the definition in.
 function inline(node) {
@@ -46,6 +60,7 @@ for (const f of readdirSync(join(root, 'nodes/src')).filter(f => f.endsWith('.ya
   const slug = basename(f, '.yaml')
   const src = yaml.load(readFileSync(join(root, 'nodes/src', f), 'utf8'))
   if (src.id !== `flowdsl/${slug}`) throw new Error(`${f}: id must be flowdsl/${slug}`)
+  if (src['x-scopes']) throw new Error(`${f}: x-scopes is generated from oauth/providers.go; remove it here`)
   const port = p => ({ name: p.name, description: p.description, schema: packet(p.name) })
   const { id, name, version, summary, description, kind, language, icon, color, tags, runtime, inputs = [], outputs = [], settingsSchema, published, ...ext } = src
   const manifest = {
@@ -53,7 +68,7 @@ for (const f of readdirSync(join(root, 'nodes/src')).filter(f => f.endsWith('.ya
     author: AUTHOR, license: 'Apache-2.0', repoUrl: REPO, docsUrl: `${REPO}/blob/main/README.md#nodes`,
     icon, color, tags, runtime,
     inputs: inputs.map(port), outputs: outputs.map(port),
-    settingsSchema, published, ...ext,
+    settingsSchema, published, 'x-scopes': scopesFor(id), ...ext,
   }
   const out = `nodes/${slug}.flowdsl-node.json`
   const text = `${JSON.stringify(manifest, null, 2)}\n`

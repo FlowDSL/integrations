@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/calendar-create-event
 name: "Calendar: add event"
-version: 0.1.0
+version: 0.2.0
 summary: Adds an event to the owner's own calendar.
 description: >-
   Creates the event without sending invitations. Idempotent per idempotencyKey.

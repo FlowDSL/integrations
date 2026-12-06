@@ -33,6 +33,8 @@ Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.jso
 | Saved presets through `x-profile-kind` | the **account** is a profile of kind `mail-account` or `calendar-account` ([`profiles/`](profiles)). The host fills the picker with the owner's connected accounts |
 | Secrets as `format: password` + `x-ui.secret: true` | only inside account profiles. CI fails a node whose settings look like a credential |
 | camelCase fields, PascalCase packets | the same |
+| Permission scopes per provider: `x-scopes` ([spec](https://github.com/flowdsl/spec/blob/main/docs/reference/revisions.md#66-node-manifests)) | generated from the Go scope tables (`oauth/providers.go` → `scopes.json` → each manifest), so a tool that doesn't run Go sees what a node needs |
+| Strict semver, classes computed by the [compatibility rules](https://github.com/flowdsl/spec/blob/main/docs/reference/revisions.md#6-compatibility) | CI refuses a manifest change whose version bump is too small ([Versions and releases](#versions-and-releases)) |
 
 ## Running the nodes
 
@@ -115,7 +117,7 @@ tok, err = cfg.Refresh(ctx, tok.RefreshToken, nil) // rotating refresh tokens ar
   - `Certificate` signs a short-lived RS256 client assertion with the host's private key (RFC 7523, Microsoft's certificate credential), so only the certificate is registered with the provider;
   - `ClientSecret` is for development;
   - implement `ClientAuth` for anything else.
-- **Scope tables are data** (`ScopeTable`). `MicrosoftGraph` and `GoogleWorkspace` map every node to the least scopes it needs. `For(nodeIDs...)` adds the base scopes and drops ones a broader scope already covers (e.g. `Mail.Read` under `Mail.ReadWrite`). A test fails if a manifest has no entry.
+- **Scope tables are data** (`ScopeTable`). `MicrosoftGraph` and `GoogleWorkspace` map every node to the least scopes it needs. `For(nodeIDs...)` adds the base scopes and drops ones a broader scope already covers (e.g. `Mail.Read` under `Mail.ReadWrite`). A test fails if a manifest has no entry. `go run ./cmd/release scopes` writes them to [`scopes.json`](scopes.json), and `npm run build` copies each node's entry into its manifest as `x-scopes`.
 - **Errors tell the host what to do:**
   - `errors.Is(err, connect.ErrNeedsReconnect)`: the refresh token is revoked or expired, so the person reconnects;
   - `errors.Is(err, oauth.ErrConsentRequired)`: the organisation needs an administrator's approval, so show the admin path. `oauth.MicrosoftAdminConsentURL` builds the link for their IT;
@@ -135,6 +137,31 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs.
 
+## Versions and releases
+
+**Each manifest has its own version** (`version` in `nodes/src/<slug>.yaml`), strict semver. CI compares every changed manifest with the base branch, using the FlowDSL compatibility classes (flowdsl-go `pkg/compat`), and fails if the bump is too small:
+
+| Change to a manifest | Class | Bump while `0.y.z` | Bump from `1.0.0` |
+|---|---|---|---|
+| A new scope in `x-scopes`, a removed port, a stricter input or looser output packet, a new required setting with no default | breaking | `0.(y+1).0` | major |
+| A new optional setting, a new port, a `runtime` change | minor | `0.y.(z+1)` | minor |
+| Copy (`name`, `summary`, `description`, `tags`, `icon`…) | patch | `0.y.(z+1)` | patch |
+
+A manifest is never deleted: a flow that locked it could no longer be installed. Deprecate it instead.
+
+**The repository is released by tag** `vMAJOR.MINOR.PATCH` on `main` (this is also the Go module version). The [release workflow](.github/workflows/release.yml):
+1. runs the checks;
+2. checks that the tag's bump covers the largest manifest change since the previous tag;
+3. publishes a GitHub release with every manifest, `scopes.json` and `index.json`.
+
+`index.json` lists each node's id, version, `manifestDigest` (`sha256` of the manifest's canonical JSON) and scopes. A workflow repository resolves a range such as `^0.2.0` from it and locks `github.com/flowdsl/integrations@<tag>`.
+
+```bash
+go run ./cmd/release compat -base origin/main      # what CI runs on a pull request
+go run ./cmd/release bump -prev v0.1.0 -next v0.2.0
+go run ./cmd/release index -tag v0.2.0
+```
+
 ## Layout
 
 ```
@@ -149,6 +176,8 @@ nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
+cmd/release/           scopes.json, version checks, release index
+scopes.json            scope tables as data (generated)
 ```
 
 ## Develop
@@ -157,7 +186,8 @@ scripts/               build and validate
 npm install
 npm run build    # nodes/src + packets → nodes/*.flowdsl-node.json
 npm run check    # manifests up to date and valid against the FlowDSL spec
-go test ./...    # Go packet types match the schemas
+go test ./...    # Go packet types match the schemas; scopes cover every manifest
+go run ./cmd/release scopes   # after changing oauth/providers.go, then npm run build
 ```
 
 `npm run check` looks for the spec at `$FLOWDSL_SPEC`, else at `../spec` (a [flowdsl/spec](https://github.com/flowdsl/spec) checkout next to this one).

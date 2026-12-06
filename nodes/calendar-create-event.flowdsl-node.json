@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/calendar-create-event",
   "name": "Calendar: add event",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Adds an event to the owner's own calendar.",
   "description": "Creates the event without sending invitations. Idempotent per idempotencyKey.",
   "kind": "action",
@@ -158,6 +158,14 @@
     }
   },
   "published": false,
+  "x-scopes": {
+    "google": [
+      "https://www.googleapis.com/auth/calendar.events"
+    ],
+    "microsoft-365": [
+      "Calendars.ReadWrite"
+    ]
+  },
   "x-providers": {
     "microsoft-365": "planned",
     "google": "planned"

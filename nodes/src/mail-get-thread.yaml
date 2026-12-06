@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/mail-get-thread
 name: "Mail: read thread"
-version: 0.1.0
+version: 0.2.0
 summary: Reads the conversation an email belongs to.
 description: >-
   Returns the messages of the email's conversation, marking the ones the owner sent so a drafting step can follow their tone.

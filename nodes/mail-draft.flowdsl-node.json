@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/mail-draft",
   "name": "Mail: save draft",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Saves a reply or new message as a draft. Never sends.",
   "description": "Writes a draft into the owner's mailbox, threaded under inReplyTo when given. Sending is a separate node that needs the owner's approval.",
   "kind": "action",
@@ -152,6 +152,14 @@
     }
   },
   "published": false,
+  "x-scopes": {
+    "google": [
+      "https://www.googleapis.com/auth/gmail.compose"
+    ],
+    "microsoft-365": [
+      "Mail.ReadWrite"
+    ]
+  },
   "x-providers": {
     "microsoft-365": "planned",
     "google": "planned",

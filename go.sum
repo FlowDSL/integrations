@@ -1,2 +1,4 @@
 github.com/flowdsl/flowdsl-go v0.1.0 h1:C+y4r2pb0QOYPQPkQx0OxAVIrZ8vcSCCklfQ/wj3DJQ=
 github.com/flowdsl/flowdsl-go v0.1.0/go.mod h1:1M+FHobs7sQiUqHxDpe1dsnJQmgkqJfSf3lsBoJS+t0=
+github.com/flowdsl/flowdsl-go v0.1.1-0.20261206185218-526435fcfdf7 h1:gKMyTwn1Rr8y0JUo8mJBuKar881Keww5nDkjz/UWpIs=
+github.com/flowdsl/flowdsl-go v0.1.1-0.20261206185218-526435fcfdf7/go.mod h1:1M+FHobs7sQiUqHxDpe1dsnJQmgkqJfSf3lsBoJS+t0=

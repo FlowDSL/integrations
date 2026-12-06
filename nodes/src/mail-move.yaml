@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/mail-move
 name: "Mail: move"
-version: 0.1.0
+version: 0.2.0
 summary: Moves a message to a folder.
 description: >-
   Idempotent: moving an already-moved message changes nothing.
