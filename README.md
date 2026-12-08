@@ -76,7 +76,7 @@ out, err := draft.Handle(ctx, input)              // DraftRequested → DraftSav
 |---|---|---|---|---|
 | Microsoft 365 / Outlook | [`msgraph`](msgraph) | ✓ | ✓ | library done, tested against a fake Graph server; no live tenant test yet |
 | Gmail + Google Calendar | — | | | planned |
-| IMAP + SMTP | — | | | planned |
+| IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
 
 ### Capabilities: one account, many flows
 
@@ -111,9 +111,9 @@ For OAuth providers, what an account can do also depends on the scopes it grante
 - labels, moves and drafts are idempotent per key, including a move retried with the id from before the move;
 - nothing is sent without approval, and a retried send or forward goes out once.
 
-It tests exactly the capabilities `connect.Providers` says the provider offers, so a provider can't claim one it doesn't pass. `msgraph` runs it against a stateful fake of Graph (`msgraph/conformance_test.go`).
+It tests exactly the capabilities `connect.Providers` says the provider offers, so a provider can't claim one it doesn't pass. `msgraph` runs it against a stateful fake of Graph (`msgraph/conformance_test.go`); `imapsmtp` against a real server, GreenMail, started in a throwaway container (`IMAPSMTP_TEST_IMAGE` picks the image, `IMAPSMTP_TEST_REQUIRE=1` fails instead of skipping without Docker).
 
-Import a provider to register it: `import _ "github.com/flowdsl/integrations/msgraph"`, then `mail.Open(ctx, account)` / `calendar.Open(ctx, account)`.
+Import a provider to register it: `import _ "github.com/flowdsl/integrations/msgraph"` (the `nodes` package imports all of them), then `mail.Open(ctx, account)` / `calendar.Open(ctx, account)`.
 
 **How `msgraph` keeps the safety rules on Graph:**
 - **Stable ids.** Every request asks for immutable ids (`Prefer: IdType="ImmutableId"`), so a message keeps its id when it is moved or sent. Retries can then check whether the move or send already happened.
@@ -127,6 +127,25 @@ Import a provider to register it: `import _ "github.com/flowdsl/integrations/msg
 - **Availability only.** `FreeBusy` keeps start, end and status. Subjects Graph may return are dropped.
 - **The token stays on Graph.** A paging link to any other host is refused, and errors never include the token or query strings.
 - **Throttling.** 429/503/504 are retried after `Retry-After`, up to a limit. A 401 surfaces as `connect.ErrNeedsReconnect`.
+
+**How `imapsmtp` keeps the safety rules over IMAP and SMTP:**
+- **TLS always.** Ports 993 and 465 use TLS from the first byte; 143, 587 and 25 must offer STARTTLS, and a server that doesn't is refused. Other ports follow the account's `security`. Certificates are verified (a host may add its own CA with `WithRootCAs`).
+- **Public servers only, by default.** The dialer checks the address it actually connects to, after DNS, and refuses loopback, private, link-local, carrier-grade NAT and documentation ranges, so an account can't point a host's runner at its own network. `AllowPrivateHosts()` is for tests and self-hosted setups.
+- **App passwords.** The password is the account profile's `password`, usually an app password; `Check` logs in to IMAP and SMTP before a host saves the account, and a refused password is `ErrLoginRefused` (which matches `connect.ErrNeedsReconnect`). The password never appears in errors.
+- **Cursor.** `UIDVALIDITY` + the last UID handled. If the server renumbers the folder, the next poll falls back to the date of the last poll.
+- **Ids survive moves.** A message id carries the folder, `UIDVALIDITY`, UID and the Message-ID header, so a retried label or move finds the message where it went.
+- **Read-only reads.** mail-new and mail-list-recent open the folder with EXAMINE and fetch with `BODY.PEEK`: nothing is marked read. Only the text part is downloaded, never attachments.
+- **Idempotent writes.** Drafts and forwards get a Message-ID made from the idempotency key; a retry finds the draft in Drafts, or the forward in Sent, instead of making another. Labels are IMAP keywords and check the flags first; moves check where the message is.
+- **Sends.** A draft is sent over SMTP, copied to Sent (unless the server's SMTP already put it there), then removed from Drafts. A retry that finds it in Sent doesn't send again.
+
+What `imapsmtp` can't do, also listed in `connect.Providers["imap-smtp"].Limits`:
+- No calendar (CalDAV is not built).
+- Send and forward need an SMTP server on the account.
+- On a server that doesn't allow keywords, a label is a copy of the message in a folder of that name.
+- Threads are rebuilt from References / In-Reply-To in the message's folder and Sent.
+- Reply drafts don't quote the original. Forwards attach the original as a `.eml` instead of quoting it.
+- One retry window remains: if the process stops after the SMTP server accepted a message and before its copy reached Sent, a retry sends it again.
+- Polling only, no IMAP IDLE yet.
 
 Graph permissions each operation needs (delegated): `Mail.Read` for reading, `Mail.ReadWrite` for labels, moves and drafts, `Mail.Send` for send and forward, `Calendars.ReadBasic` for free/busy, `Calendars.ReadWrite` for events and answers.
 
@@ -210,6 +229,8 @@ connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/       provider-neutral interfaces; providers register here
 nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
+imapsmtp/              any mailbox over IMAP + SMTP
+mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
 cmd/release/           scopes.json, version checks, release index
