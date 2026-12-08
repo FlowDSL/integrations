@@ -30,6 +30,7 @@ import (
 	"github.com/flowdsl/integrations/connect"
 
 	// Providers register themselves for their account provider name.
+	_ "github.com/flowdsl/integrations/gmail"
 	_ "github.com/flowdsl/integrations/imapsmtp"
 	_ "github.com/flowdsl/integrations/msgraph"
 )

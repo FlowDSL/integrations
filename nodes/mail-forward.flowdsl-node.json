@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/mail-forward",
   "name": "Mail: forward",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "summary": "Forwards a message after the owner's OK.",
   "description": "Refuses any packet without an approval. Idempotent per idempotencyKey.",
   "kind": "action",
@@ -148,7 +148,8 @@
   "published": false,
   "x-scopes": {
     "google": [
-      "https://www.googleapis.com/auth/gmail.compose"
+      "https://www.googleapis.com/auth/gmail.compose",
+      "https://www.googleapis.com/auth/gmail.readonly"
     ],
     "microsoft-365": [
       "Mail.ReadWrite",

@@ -17,10 +17,12 @@
           "https://www.googleapis.com/auth/calendar.events"
         ],
         "flowdsl/mail-draft": [
-          "https://www.googleapis.com/auth/gmail.compose"
+          "https://www.googleapis.com/auth/gmail.compose",
+          "https://www.googleapis.com/auth/gmail.readonly"
         ],
         "flowdsl/mail-forward": [
-          "https://www.googleapis.com/auth/gmail.compose"
+          "https://www.googleapis.com/auth/gmail.compose",
+          "https://www.googleapis.com/auth/gmail.readonly"
         ],
         "flowdsl/mail-get-thread": [
           "https://www.googleapis.com/auth/gmail.readonly"
@@ -38,7 +40,8 @@
           "https://www.googleapis.com/auth/gmail.readonly"
         ],
         "flowdsl/mail-send": [
-          "https://www.googleapis.com/auth/gmail.compose"
+          "https://www.googleapis.com/auth/gmail.compose",
+          "https://www.googleapis.com/auth/gmail.readonly"
         ]
       },
       "implies": {
