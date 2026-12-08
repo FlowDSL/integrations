@@ -14,6 +14,7 @@ import (
 // and the same required fields (required = json tag without omitempty).
 var types = map[string]any{
 	"EmailReceived": EmailReceived{}, "MailThread": MailThread{},
+	"RecentMailRequested": RecentMailRequested{}, "RecentMail": RecentMail{},
 	"MailChangeRequested": MailChangeRequested{}, "MailChanged": MailChanged{},
 	"DraftRequested": DraftRequested{}, "DraftSaved": DraftSaved{},
 	"DraftApproved": DraftApproved{}, "ForwardApproved": ForwardApproved{},

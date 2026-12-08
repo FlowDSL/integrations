@@ -92,6 +92,65 @@ func (*MailNew) Handle(context.Context, node.NodeInput) (node.NodeOutput, error)
 	return node.NodeOutput{}, errNotAPacketNode
 }
 
+// -------------------------------------------------------- mail-list-recent
+
+// MailListRecent is flowdsl/mail-list-recent: RecentMailRequested →
+// RecentMail. It reads only: no cursor moves and nothing is marked read, so
+// a host can run a flow on the owner's latest mail as a dry run.
+type MailListRecent struct {
+	deps    Deps
+	account string
+	opt     mail.RecentOptions
+}
+
+func (*MailListRecent) NodeID() string      { return "flowdsl/mail-list-recent" }
+func (*MailListRecent) OperationID() string { return "mail_list_recent" }
+
+func (h *MailListRecent) Init(s node.Settings) error {
+	var err error
+	if h.account, err = account(s); err != nil {
+		return err
+	}
+	if h.opt.Limit, err = intSetting(s, "limit", 20, 1, 50); err != nil {
+		return err
+	}
+	if h.opt.MaxBodyChars, err = intSetting(s, "maxBodyChars", 20000, 0, 200000); err != nil {
+		return err
+	}
+	h.opt.Folder = s.GetStringOr("folder", "Inbox")
+	h.opt.IncludeBody = boolSetting(s, "includeBody", true)
+	return nil
+}
+
+func (h *MailListRecent) Handle(ctx context.Context, in node.NodeInput) (node.NodeOutput, error) {
+	req, err := decode[packet.RecentMailRequested](in, "RecentMailRequested")
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	opt := h.opt
+	if req.Limit != 0 {
+		if req.Limit < 1 || req.Limit > 50 {
+			return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input RecentMailRequested: limit must be between 1 and 50", nil)
+		}
+		opt.Limit = req.Limit
+	}
+	if req.Folder != "" {
+		opt.Folder = req.Folder
+	}
+	mb, err := mailbox(ctx, h.deps, h.account)
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	msgs, err := mb.Recent(ctx, opt)
+	if err != nil {
+		return node.NodeOutput{}, classify(ctx, h.deps, h.account, err)
+	}
+	if msgs == nil {
+		msgs = []packet.EmailReceived{}
+	}
+	return emit("RecentMail", packet.RecentMail{Folder: opt.Folder, Messages: msgs})
+}
+
 // --------------------------------------------------------- mail-get-thread
 
 // MailGetThread is flowdsl/mail-get-thread: EmailReceived → MailThread.

@@ -146,7 +146,7 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 10 {
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 11 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {

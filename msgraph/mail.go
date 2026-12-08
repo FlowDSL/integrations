@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -150,6 +151,42 @@ func (c *Client) New(ctx context.Context, cur string, opt mail.NewOptions) ([]pa
 		path, q = p.NextLink, nil // a nextLink carries its own query
 	}
 	return out, encodeCursor(next), nil
+}
+
+// Recent returns the newest messages in the folder, newest first. It reads
+// only, so read state and the mail-new cursor stay as they are.
+func (c *Client) Recent(ctx context.Context, opt mail.RecentOptions) ([]packet.EmailReceived, error) {
+	folder := opt.Folder
+	if folder == "" {
+		folder = "Inbox"
+	}
+	limit := opt.Limit
+	if limit <= 0 || limit > 50 {
+		limit = 50
+	}
+	fid, err := c.folderID(ctx, folder, false)
+	if err != nil {
+		return nil, err
+	}
+	sel := messageSelect
+	var prefer []string
+	if opt.IncludeBody {
+		sel += ",body"
+		prefer = append(prefer, preferText)
+	}
+	q := url.Values{"$orderby": {"receivedDateTime desc"}, "$select": {sel}, "$top": {strconv.Itoa(limit)}}
+	var p messagePage
+	if err := c.call(ctx, http.MethodGet, "/me/mailFolders/"+url.PathEscape(fid)+"/messages", q, nil, &p, prefer...); err != nil {
+		return nil, err
+	}
+	out := make([]packet.EmailReceived, 0, len(p.Value))
+	for i := range p.Value {
+		if len(out) == limit {
+			break
+		}
+		out = append(out, p.Value[i].emailReceived(folder, opt.IncludeBody, opt.MaxBodyChars))
+	}
+	return out, nil
 }
 
 // Thread returns the message's conversation, oldest first, at most

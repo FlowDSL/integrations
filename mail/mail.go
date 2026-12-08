@@ -18,6 +18,14 @@ type NewOptions struct {
 	MaxBodyChars int
 }
 
+// RecentOptions mirrors the flowdsl/mail-list-recent settings.
+type RecentOptions struct {
+	Folder       string
+	Limit        int
+	IncludeBody  bool
+	MaxBodyChars int
+}
+
 // ThreadOptions mirrors the flowdsl/mail-get-thread settings.
 type ThreadOptions struct {
 	MaxMessages  int
@@ -33,6 +41,9 @@ type Mailbox interface {
 	// New returns messages after cursor, oldest first, and the cursor to
 	// commit once they have been handled. An empty cursor starts from now.
 	New(ctx context.Context, cursor string, opt NewOptions) (msgs []packet.EmailReceived, next string, err error)
+	// Recent returns the newest opt.Limit messages in the folder, newest
+	// first. It moves no cursor and changes nothing (not even read state).
+	Recent(ctx context.Context, opt RecentOptions) ([]packet.EmailReceived, error)
 	Thread(ctx context.Context, messageID string, opt ThreadOptions) (packet.MailThread, error)
 	Label(ctx context.Context, req packet.MailChangeRequested, createIfMissing bool) (packet.MailChanged, error)
 	Move(ctx context.Context, req packet.MailChangeRequested, createIfMissing bool) (packet.MailChanged, error)

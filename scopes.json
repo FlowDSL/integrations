@@ -28,6 +28,9 @@
         "flowdsl/mail-label": [
           "https://www.googleapis.com/auth/gmail.modify"
         ],
+        "flowdsl/mail-list-recent": [
+          "https://www.googleapis.com/auth/gmail.readonly"
+        ],
         "flowdsl/mail-move": [
           "https://www.googleapis.com/auth/gmail.modify"
         ],
@@ -77,6 +80,9 @@
         ],
         "flowdsl/mail-label": [
           "Mail.ReadWrite"
+        ],
+        "flowdsl/mail-list-recent": [
+          "Mail.Read"
         ],
         "flowdsl/mail-move": [
           "Mail.ReadWrite"

@@ -32,14 +32,18 @@ function scopesFor(id) {
   return out
 }
 
-// Resolve "_defs.json#/Name" references by copying the definition in.
+// Resolve "_defs.json#/Name" and "<Packet>.schema.json" references by
+// copying the definition in.
 function inline(node) {
   if (Array.isArray(node)) return node.map(inline)
   if (!node || typeof node !== 'object') return node
   if (typeof node.$ref === 'string') {
-    const m = node.$ref.match(/^_defs\.json#\/(\w+)$/)
-    if (!m || !defs[m[1]]) throw new Error(`unresolvable $ref ${node.$ref}`)
     const { $ref, ...rest } = node
+    // Another packet, e.g. "EmailReceived.schema.json": a list of records.
+    const p = $ref.match(/^(\w+)\.schema\.json$/)
+    if (p) return { ...packet(p[1]), ...inline(rest) }
+    const m = $ref.match(/^_defs\.json#\/(\w+)$/)
+    if (!m || !defs[m[1]]) throw new Error(`unresolvable $ref ${$ref}`)
     return { ...inline(defs[m[1]]), ...inline(rest) }
   }
   return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, inline(v)]))

@@ -38,6 +38,19 @@ type EmailReceived struct {
 	WebLink           string    `json:"webLink,omitempty"`
 }
 
+// RecentMailRequested asks mail-list-recent for the newest emails. Zero
+// values use the node's settings.
+type RecentMailRequested struct {
+	Limit  int    `json:"limit,omitempty"`
+	Folder string `json:"folder,omitempty"`
+}
+
+// RecentMail is the newest emails in a folder, newest first.
+type RecentMail struct {
+	Folder   string          `json:"folder"`
+	Messages []EmailReceived `json:"messages"`
+}
+
 type ThreadMessage struct {
 	MessageID string    `json:"messageId"`
 	From      Address   `json:"from"`

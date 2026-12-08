@@ -111,6 +111,7 @@ var MicrosoftGraph = ScopeTable{
 	Nodes: map[string][]string{
 		"flowdsl/mail-new":              {"Mail.Read"},
 		"flowdsl/mail-get-thread":       {"Mail.Read"},
+		"flowdsl/mail-list-recent":      {"Mail.Read"},
 		"flowdsl/mail-label":            {"Mail.ReadWrite"},
 		"flowdsl/mail-move":             {"Mail.ReadWrite"},
 		"flowdsl/mail-draft":            {"Mail.ReadWrite"},
@@ -136,6 +137,7 @@ var GoogleWorkspace = ScopeTable{
 	Nodes: map[string][]string{
 		"flowdsl/mail-new":              {"https://www.googleapis.com/auth/gmail.readonly"},
 		"flowdsl/mail-get-thread":       {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-list-recent":      {"https://www.googleapis.com/auth/gmail.readonly"},
 		"flowdsl/mail-label":            {"https://www.googleapis.com/auth/gmail.modify"},
 		"flowdsl/mail-move":             {"https://www.googleapis.com/auth/gmail.modify"},
 		"flowdsl/mail-draft":            {"https://www.googleapis.com/auth/gmail.compose"},
