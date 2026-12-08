@@ -75,7 +75,7 @@ out, err := draft.Handle(ctx, input)              // DraftRequested → DraftSav
 | Provider | Package | Mail | Calendar | Status |
 |---|---|---|---|---|
 | Microsoft 365 / Outlook | [`msgraph`](msgraph) | ✓ | ✓ | library done, tested against a fake Graph server; no live tenant test yet |
-| Gmail + Google Calendar | — | | | planned |
+| Gmail | [`gmail`](gmail) | ✓ | — (Google Calendar planned) | library done, passes the conformance suite against a stateful fake of the Gmail API; no live mailbox test yet |
 | IMAP + SMTP | — | | | planned |
 
 ### Capabilities: one account, many flows
@@ -111,7 +111,7 @@ For OAuth providers, what an account can do also depends on the scopes it grante
 - labels, moves and drafts are idempotent per key, including a move retried with the id from before the move;
 - nothing is sent without approval, and a retried send or forward goes out once.
 
-It tests exactly the capabilities `connect.Providers` says the provider offers, so a provider can't claim one it doesn't pass. `msgraph` runs it against a stateful fake of Graph (`msgraph/conformance_test.go`).
+It tests exactly the capabilities `connect.Providers` says the provider offers, so a provider can't claim one it doesn't pass. `msgraph` runs it against a stateful fake of Graph (`msgraph/conformance_test.go`), `gmail` against a stateful fake of the Gmail API (`gmail/conformance_test.go`).
 
 Import a provider to register it: `import _ "github.com/flowdsl/integrations/msgraph"`, then `mail.Open(ctx, account)` / `calendar.Open(ctx, account)`.
 
@@ -127,6 +127,18 @@ Import a provider to register it: `import _ "github.com/flowdsl/integrations/msg
 - **Availability only.** `FreeBusy` keeps start, end and status. Subjects Graph may return are dropped.
 - **The token stays on Graph.** A paging link to any other host is refused, and errors never include the token or query strings.
 - **Throttling.** 429/503/504 are retried after `Retry-After`, up to a limit. A 401 surfaces as `connect.ErrNeedsReconnect`.
+
+**How `gmail` keeps the safety rules on the Gmail API:**
+- **New mail from the history API.** The cursor is a `historyId`, so a poll reads only what changed. An empty cursor starts from the mailbox's current `historyId`. When Google has expired an old one (404, after about a week), the poll falls back to a search from a minute before the last poll: a message may come twice, never not at all.
+- **Labels, not folders.** `mail-label` adds a Gmail label (created if missing). `mail-move` adds the label and takes the message out of the inbox; `Archive` only leaves the inbox, `Inbox` puts it back, `Trash` trashes. Other labels stay.
+- **Idempotent writes.** Drafts and forwards get a Message-ID made from the idempotency key; a retry finds the draft (`rfc822msgid:` search) instead of making another. A forward is made as such a draft and then sent, so a retry sends it once. Labels and moves check the message's labels first.
+- **Sends.** `Send` checks the draft still exists. When it doesn't, it looks for the sent message by the draft's Message-ID (carried in the draft id): found means a retry after the send; not found is an error, never a second send.
+- **Read-only reads.** mail-new and mail-list-recent never touch `UNREAD`.
+- **The token stays on the Gmail API host**, and errors never contain it or query strings. 429 and per-user rate limits (403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`; a 401 is `connect.ErrNeedsReconnect`.
+
+What `gmail` can't do, also in `connect.Providers["google"].Limits`: no Google Calendar yet; reply drafts don't quote the original; forwards attach the original as a `.eml`; polling only (no Pub/Sub push).
+
+Gmail scopes (`oauth.GoogleWorkspace`): `gmail.readonly` for reading, `gmail.modify` for labels and moves, `gmail.compose` for drafts and sends. Draft, send and forward also need `gmail.readonly`: a reply reads the original's thread headers, a forward reads the original, and a retried send looks for the sent message. All three are **restricted** scopes: public use needs Google's app verification and a yearly security assessment (CASA).
 
 Graph permissions each operation needs (delegated): `Mail.Read` for reading, `Mail.ReadWrite` for labels, moves and drafts, `Mail.Send` for send and forward, `Calendars.ReadBasic` for free/busy, `Calendars.ReadWrite` for events and answers.
 
@@ -210,6 +222,7 @@ connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/       provider-neutral interfaces; providers register here
 nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
+gmail/                 Gmail provider (Gmail API)
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
 cmd/release/           scopes.json, version checks, release index

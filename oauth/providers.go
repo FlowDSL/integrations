@@ -129,20 +129,24 @@ var MicrosoftGraph = ScopeTable{
 }
 
 // GoogleWorkspace is the scope table for the same nodes on Gmail and Google
-// Calendar, for the Google provider (planned). gmail.readonly, gmail.modify
+// Calendar. The gmail package implements the mail nodes; the calendar
+// provider is planned. gmail.readonly, gmail.modify
 // and gmail.compose are restricted scopes: public use needs Google's app
 // verification and security assessment.
 var GoogleWorkspace = ScopeTable{
 	Base: []string{"openid", "email"},
 	Nodes: map[string][]string{
-		"flowdsl/mail-new":              {"https://www.googleapis.com/auth/gmail.readonly"},
-		"flowdsl/mail-get-thread":       {"https://www.googleapis.com/auth/gmail.readonly"},
-		"flowdsl/mail-list-recent":      {"https://www.googleapis.com/auth/gmail.readonly"},
-		"flowdsl/mail-label":            {"https://www.googleapis.com/auth/gmail.modify"},
-		"flowdsl/mail-move":             {"https://www.googleapis.com/auth/gmail.modify"},
-		"flowdsl/mail-draft":            {"https://www.googleapis.com/auth/gmail.compose"},
-		"flowdsl/mail-send":             {"https://www.googleapis.com/auth/gmail.compose"},
-		"flowdsl/mail-forward":          {"https://www.googleapis.com/auth/gmail.compose"},
+		"flowdsl/mail-new":         {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-get-thread":  {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-list-recent": {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-label":       {"https://www.googleapis.com/auth/gmail.modify"},
+		"flowdsl/mail-move":        {"https://www.googleapis.com/auth/gmail.modify"},
+		// compose manages drafts and sends; reading the original (a reply's
+		// thread headers, a forward's message) and finding a sent message on
+		// a retry need readonly too.
+		"flowdsl/mail-draft":            {"https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-send":             {"https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-forward":          {"https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly"},
 		"flowdsl/calendar-freebusy":     {"https://www.googleapis.com/auth/calendar.freebusy"},
 		"flowdsl/calendar-create-event": {"https://www.googleapis.com/auth/calendar.events"},
 		"flowdsl/calendar-respond":      {"https://www.googleapis.com/auth/calendar.events"},
