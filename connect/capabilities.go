@@ -107,6 +107,22 @@ var Providers = map[string]ProviderInfo{
 			"Work and school accounts may need an administrator to approve the app first.",
 		},
 	},
+	Google: {
+		Name:  Google,
+		Title: "Gmail",
+		OAuth: true,
+		Offers: map[string][]string{
+			KindMail: {CapRead, CapLabel, CapMove, CapDraft, CapSend},
+		},
+		Limits: []string{
+			"No Google Calendar yet: the calendar provider is not built, so flows that need a calendar can't use a Google account.",
+			"Gmail has labels, not folders: a move adds the label and takes the message out of the inbox; other labels stay. Archive only leaves the inbox.",
+			"Reply drafts don't quote the original message (Gmail shows the thread above it).",
+			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",
+			"Gmail's read, modify and compose scopes are restricted: until Google's verification and security assessment are done, only test users added to the Google Cloud project can connect.",
+			"New mail is checked by polling the history API; push through Pub/Sub is not used yet.",
+		},
+	},
 	IMAPSMTP: {
 		Name:  IMAPSMTP,
 		Title: "Other mailbox (IMAP / SMTP)",
