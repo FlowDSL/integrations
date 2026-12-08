@@ -51,6 +51,7 @@ type fakeBox struct {
 	err      error
 	newCur   string
 	newOpt   mail.NewOptions
+	recent   mail.RecentOptions
 	thread   mail.ThreadOptions
 	draft    packet.DraftRequested
 	label    packet.MailChangeRequested
@@ -69,6 +70,10 @@ func (b *fakeBox) New(_ context.Context, cur string, o mail.NewOptions) ([]packe
 		return nil, "", b.err
 	}
 	return []packet.EmailReceived{{MessageID: "m1", ThreadID: "t1", Subject: "Hi", From: packet.Address{Address: "a@example.com"}}}, "cur-next", nil
+}
+func (b *fakeBox) Recent(_ context.Context, o mail.RecentOptions) ([]packet.EmailReceived, error) {
+	b.recent = o
+	return []packet.EmailReceived{{MessageID: "m2", ThreadID: "t2", Subject: "Newest", From: packet.Address{Address: "a@example.com"}}}, b.err
 }
 func (b *fakeBox) Thread(_ context.Context, id string, o mail.ThreadOptions) (packet.MailThread, error) {
 	b.thread = o
@@ -255,6 +260,11 @@ func TestDefaultsMatchManifests(t *testing.T) {
 	if float64(gt.opt.MaxMessages) != d["maxMessages"] || float64(gt.opt.MaxBodyChars) != d["maxBodyChars"] {
 		t.Errorf("mail-get-thread defaults %+v, manifest %v", gt.opt, d)
 	}
+	lr := initH(t, hs["flowdsl/mail-list-recent"], nil).(*MailListRecent)
+	d = def["flowdsl/mail-list-recent"]
+	if lr.opt.Folder != d["folder"] || float64(lr.opt.Limit) != d["limit"] || lr.opt.IncludeBody != d["includeBody"] || float64(lr.opt.MaxBodyChars) != d["maxBodyChars"] {
+		t.Errorf("mail-list-recent defaults %+v, manifest %v", lr.opt, d)
+	}
 	if l := initH(t, hs["flowdsl/mail-label"], nil).(*MailLabel); l.createIfMissing != def["flowdsl/mail-label"]["createIfMissing"] {
 		t.Errorf("mail-label createIfMissing = %v", l.createIfMissing)
 	}
@@ -294,6 +304,31 @@ func TestDraftDecodesPacketAndEmitsDraftSaved(t *testing.T) {
 	p := out.Packet("DraftSaved")
 	if p == nil || p.GetStringOr("draftId", "") != "d1" {
 		t.Fatalf("output %v", out.Packets())
+	}
+}
+
+func TestListRecentUsesSettingsAndPacketOverrides(t *testing.T) {
+	_, hs := setup(t)
+	h := initH(t, hs["flowdsl/mail-list-recent"], node.Settings{"folder": "Clients", "limit": 5})
+	out, err := h.Handle(ctx, node.NewMockInput("RecentMailRequested", map[string]any{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if box.recent.Folder != "Clients" || box.recent.Limit != 5 {
+		t.Errorf("provider got %+v", box.recent)
+	}
+	p := out.Packet("RecentMail")
+	if p == nil || p.GetStringOr("folder", "") != "Clients" {
+		t.Fatalf("output %v", out.Packets())
+	}
+	if _, err := h.Handle(ctx, node.NewMockInput("RecentMailRequested", map[string]any{"limit": 20, "folder": "Inbox"})); err != nil {
+		t.Fatal(err)
+	}
+	if box.recent.Folder != "Inbox" || box.recent.Limit != 20 {
+		t.Errorf("packet overrides: provider got %+v", box.recent)
+	}
+	if _, err := h.Handle(ctx, node.NewMockInput("RecentMailRequested", map[string]any{"limit": 51})); code(err) != node.ErrCodeValidation {
+		t.Errorf("limit 51: %v", err)
 	}
 }
 

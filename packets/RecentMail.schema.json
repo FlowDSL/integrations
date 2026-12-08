@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/RecentMail.schema.json",
+  "title": "RecentMail",
+  "description": "The newest emails in a folder, newest first. Reading them moves no cursor and changes nothing in the mailbox.",
+  "type": "object",
+  "required": [
+    "folder",
+    "messages"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "folder": {
+      "type": "string"
+    },
+    "messages": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "EmailReceived.schema.json"
+      }
+    }
+  }
+}

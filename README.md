@@ -11,6 +11,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | Node | Kind | In → out | What it does |
 |---|---|---|---|
 | `flowdsl/mail-new` | source | — → `EmailReceived` | New email in a mailbox, polled with a provider cursor |
+| `flowdsl/mail-list-recent` | integration | `RecentMailRequested` → `RecentMail` | The newest emails (up to 50), newest first. Moves no cursor and changes nothing: for dry runs |
 | `flowdsl/mail-get-thread` | integration | `EmailReceived` → `MailThread` | The conversation, with the owner's own messages marked |
 | `flowdsl/mail-label` | action | `MailChangeRequested` → `MailChanged` | Label, Outlook category or IMAP keyword |
 | `flowdsl/mail-move` | action | `MailChangeRequested` → `MailChanged` | Move to a folder |
@@ -76,6 +77,41 @@ out, err := draft.Handle(ctx, input)              // DraftRequested → DraftSav
 | Microsoft 365 / Outlook | [`msgraph`](msgraph) | ✓ | ✓ | library done, tested against a fake Graph server; no live tenant test yet |
 | Gmail + Google Calendar | — | | | planned |
 | IMAP + SMTP | — | | | planned |
+
+### Capabilities: one account, many flows
+
+A flow doesn't name a provider. It asks for an account of a **profile kind** with a set of **capabilities** (in coded's marketplace profile, `x-marketplace.connections.<name>: {profileKind: mail-account, needs: [read, label, draft]}`). Any of the owner's accounts whose provider offers that kind and those capabilities can be bound, and one account can serve every flow that asks for its kind.
+
+[`connect/capabilities.go`](connect/capabilities.go) holds this as data, so a host can check a binding without importing a provider:
+
+| Capability | Kind | Nodes |
+|---|---|---|
+| `read` | mail-account | mail-new, mail-list-recent, mail-get-thread |
+| `label` | mail-account | mail-label |
+| `move` | mail-account | mail-move |
+| `draft` | mail-account | mail-draft |
+| `send` | mail-account | mail-send, mail-forward (always with the owner's approval) |
+| `freebusy` | calendar-account | calendar-freebusy |
+| `write` | calendar-account | calendar-create-event |
+| `send` | calendar-account | calendar-respond (with approval) |
+
+- `connect.NodeNeeds` maps each node to its kind and capability.
+- `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
+- `connect.Providers[name].Offers` lists what each provider offers per kind, and `Limits` says in plain words what it does differently or can't do. `Covers(kind, needs)` returns what's missing.
+
+For OAuth providers, what an account can do also depends on the scopes it granted: the scope tables in [`oauth`](oauth) say which scopes each node needs.
+
+### Conformance suite
+
+[`mail/mailtest`](mail/mailtest) is one suite every mail provider runs against its own fake or a throwaway server. It checks the rules the nodes rely on:
+
+- mail-new starts from now, returns oldest first, never repeats after a committed cursor, and re-delivers after an uncommitted one;
+- mail-list-recent is newest first and moves nothing;
+- threads come oldest first;
+- labels, moves and drafts are idempotent per key, including a move retried with the id from before the move;
+- nothing is sent without approval, and a retried send or forward goes out once.
+
+It tests exactly the capabilities `connect.Providers` says the provider offers, so a provider can't claim one it doesn't pass. `msgraph` runs it against a stateful fake of Graph (`msgraph/conformance_test.go`).
 
 Import a provider to register it: `import _ "github.com/flowdsl/integrations/msgraph"`, then `mail.Open(ctx, account)` / `calendar.Open(ctx, account)`.
 

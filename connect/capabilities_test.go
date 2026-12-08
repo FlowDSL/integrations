@@ -1,0 +1,66 @@
+package connect
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+func TestEveryManifestHasANeed(t *testing.T) {
+	files, _ := filepath.Glob("../nodes/*.flowdsl-node.json")
+	if len(files) == 0 {
+		t.Fatal("no manifests")
+	}
+	for _, f := range files {
+		raw, _ := os.ReadFile(f)
+		var m struct {
+			ID       string `json:"id"`
+			Settings struct {
+				Properties struct {
+					Account struct {
+						Kind string `json:"x-profile-kind"`
+					} `json:"account"`
+				} `json:"properties"`
+			} `json:"settingsSchema"`
+		}
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatal(err)
+		}
+		n, ok := NodeNeeds[m.ID]
+		if !ok {
+			t.Errorf("%s: not in NodeNeeds", m.ID)
+			continue
+		}
+		if n.Kind != m.Settings.Properties.Account.Kind {
+			t.Errorf("%s: NodeNeeds kind %s, manifest account is %s", m.ID, n.Kind, m.Settings.Properties.Account.Kind)
+		}
+	}
+	if len(NodeNeeds) != len(files) {
+		t.Errorf("%d NodeNeeds for %d manifests", len(NodeNeeds), len(files))
+	}
+}
+
+func TestNeedsForAndCovers(t *testing.T) {
+	needs, unknown := NeedsFor("flowdsl/mail-new", "flowdsl/mail-label", "flowdsl/mail-forward", "flowdsl/mail-get-thread", "flowdsl/nope")
+	if !reflect.DeepEqual(needs, map[string][]string{KindMail: {CapLabel, CapRead, CapSend}}) || !reflect.DeepEqual(unknown, []string{"flowdsl/nope"}) {
+		t.Fatalf("NeedsFor = %v %v", needs, unknown)
+	}
+	ms := Providers[Microsoft365]
+	if m := ms.Covers(KindMail, needs[KindMail]); len(m) != 0 {
+		t.Errorf("microsoft-365 misses %v", m)
+	}
+	p := ProviderInfo{Offers: map[string][]string{KindMail: {CapRead}}}
+	if m := p.Covers(KindMail, []string{CapRead, CapSend}); !reflect.DeepEqual(m, []string{CapSend}) {
+		t.Errorf("Covers = %v", m)
+	}
+	if m := p.Covers(KindCalendar, []string{CapWrite}); !reflect.DeepEqual(m, []string{CapWrite}) {
+		t.Errorf("a kind the provider doesn't offer: %v", m)
+	}
+	for name, p := range Providers {
+		if p.Name != name || p.Title == "" || len(p.Offers) == 0 {
+			t.Errorf("Providers[%s] is incomplete: %+v", name, p)
+		}
+	}
+}

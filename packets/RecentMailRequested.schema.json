@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/RecentMailRequested.schema.json",
+  "title": "RecentMailRequested",
+  "description": "Asks for the newest emails in a folder. Fields left out use the node's settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "description": "How many emails, newest first."
+    },
+    "folder": {
+      "type": "string",
+      "description": "Folder name, e.g. Inbox."
+    }
+  }
+}

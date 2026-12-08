@@ -1,0 +1,135 @@
+package connect
+
+import "sort"
+
+// Profile kinds a node's "account" setting asks for (x-profile-kind).
+const (
+	KindMail     = "mail-account"
+	KindCalendar = "calendar-account"
+)
+
+// Capability words. A flow lists the ones it needs on each account
+// (x-marketplace.connections.<name>.needs); a provider offers a set per
+// profile kind. A host binds any of the owner's accounts whose kind matches
+// and whose provider offers every word the flow needs, so one account serves
+// every flow that asks for its kind.
+const (
+	CapRead     = "read"     // mail-new, mail-get-thread, mail-list-recent
+	CapLabel    = "label"    // mail-label
+	CapMove     = "move"     // mail-move
+	CapDraft    = "draft"    // mail-draft
+	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
+	CapFreeBusy = "freebusy" // calendar-freebusy
+	CapWrite    = "write"    // calendar-create-event
+)
+
+// Need is the profile kind and capability a node needs on its account.
+type Need struct {
+	Kind       string
+	Capability string
+}
+
+// NodeNeeds maps every node in this repository to what it needs.
+var NodeNeeds = map[string]Need{
+	"flowdsl/mail-new":              {KindMail, CapRead},
+	"flowdsl/mail-get-thread":       {KindMail, CapRead},
+	"flowdsl/mail-list-recent":      {KindMail, CapRead},
+	"flowdsl/mail-label":            {KindMail, CapLabel},
+	"flowdsl/mail-move":             {KindMail, CapMove},
+	"flowdsl/mail-draft":            {KindMail, CapDraft},
+	"flowdsl/mail-send":             {KindMail, CapSend},
+	"flowdsl/mail-forward":          {KindMail, CapSend},
+	"flowdsl/calendar-freebusy":     {KindCalendar, CapFreeBusy},
+	"flowdsl/calendar-create-event": {KindCalendar, CapWrite},
+	"flowdsl/calendar-respond":      {KindCalendar, CapSend},
+}
+
+// ProviderInfo is what one provider offers. It is data, so a host can list
+// providers, show what each can do and check a binding without importing
+// the provider packages.
+type ProviderInfo struct {
+	Name  string // as in the profiles' "provider" enum
+	Title string // for people: "Microsoft 365 / Outlook"
+	// OAuth is true when the account is connected by signing in with the
+	// provider; false when the owner types a host, user name and password.
+	OAuth bool
+	// Offers lists the capabilities per profile kind. A kind that is
+	// missing is not offered (yet).
+	Offers map[string][]string
+	// Limits says, in plain sentences, what this provider does differently
+	// or can't do, so a host can tell the owner before they connect.
+	Limits []string
+}
+
+// Covers reports which of needs the provider does not offer for kind. An
+// empty result means every need is covered.
+func (p ProviderInfo) Covers(kind string, needs []string) (missing []string) {
+	offered, ok := p.Offers[kind]
+	if !ok {
+		return append(missing, needs...)
+	}
+	have := make(map[string]bool, len(offered))
+	for _, c := range offered {
+		have[c] = true
+	}
+	for _, n := range needs {
+		if !have[n] {
+			missing = append(missing, n)
+		}
+	}
+	return missing
+}
+
+// Kinds returns the profile kinds the provider offers, sorted.
+func (p ProviderInfo) Kinds() []string {
+	out := make([]string, 0, len(p.Offers))
+	for k := range p.Offers {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Providers lists the providers this repository implements, by name. A
+// provider appears here only once its package passes the conformance suite
+// (mail/mailtest) for every capability it offers.
+var Providers = map[string]ProviderInfo{
+	Microsoft365: {
+		Name:  Microsoft365,
+		Title: "Microsoft 365 / Outlook",
+		OAuth: true,
+		Offers: map[string][]string{
+			KindMail:     {CapRead, CapLabel, CapMove, CapDraft, CapSend},
+			KindCalendar: {CapFreeBusy, CapWrite, CapSend},
+		},
+		Limits: []string{
+			"Labels are Outlook categories; a new category is set on the message but not added to the mailbox's category list.",
+			"Work and school accounts may need an administrator to approve the app first.",
+		},
+	},
+}
+
+// NeedsFor returns the capabilities a set of nodes needs, per profile kind,
+// sorted and without duplicates. Unknown node ids are returned in unknown.
+func NeedsFor(nodeIDs ...string) (needs map[string][]string, unknown []string) {
+	set := map[string]map[string]bool{}
+	for _, id := range nodeIDs {
+		n, ok := NodeNeeds[id]
+		if !ok {
+			unknown = append(unknown, id)
+			continue
+		}
+		if set[n.Kind] == nil {
+			set[n.Kind] = map[string]bool{}
+		}
+		set[n.Kind][n.Capability] = true
+	}
+	needs = make(map[string][]string, len(set))
+	for k, caps := range set {
+		for c := range caps {
+			needs[k] = append(needs[k], c)
+		}
+		sort.Strings(needs[k])
+	}
+	return needs, unknown
+}
