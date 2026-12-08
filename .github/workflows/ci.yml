@@ -44,8 +44,13 @@ jobs:
       - run: go vet ./...
       - name: scopes.json matches oauth/providers.go
         run: go run ./cmd/release scopes -check
-      - name: Packet types match the schemas
+      - name: Tests, with the IMAP/SMTP conformance suite against a throwaway GreenMail server
         run: go test ./...
+        env:
+          # GitHub-hosted runners can't reach a private registry mirror, so the
+          # public image is pulled here, pinned by digest.
+          IMAPSMTP_TEST_IMAGE: greenmail/standalone:2.1.5@sha256:8a2024725c7b1ce8f720644bccb6f237781992a8cbf283023446eb7d29326ad0
+          IMAPSMTP_TEST_REQUIRE: "1"
 
   versions:
     name: Manifest versions (FlowDSL compatibility classes)

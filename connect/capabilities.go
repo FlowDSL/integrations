@@ -123,6 +123,25 @@ var Providers = map[string]ProviderInfo{
 			"New mail is checked by polling the history API; push through Pub/Sub is not used yet.",
 		},
 	},
+	IMAPSMTP: {
+		Name:  IMAPSMTP,
+		Title: "Other mailbox (IMAP / SMTP)",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindMail: {CapRead, CapLabel, CapMove, CapDraft, CapSend},
+		},
+		Limits: []string{
+			"No calendar: CalDAV is not built yet.",
+			"Sending needs an SMTP server; an account saved without one can read, label, move and draft only.",
+			"Labels are IMAP keywords, shown as tags in Thunderbird, Apple Mail and most webmails. A server that doesn't allow keywords gets a copy of the message in a folder named after the label instead.",
+			"Threads are rebuilt from the References and In-Reply-To headers, from the message's folder and Sent. Replies from mail apps that drop those headers are missed.",
+			"Reply drafts don't quote the original message.",
+			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",
+			"If the process stops after the SMTP server accepted a message and before its copy reached Sent, a retry can send it again. Graph and Gmail don't have this window.",
+			"New mail is checked by polling; IMAP IDLE (push) is not used yet.",
+			"TLS is required: ports 993 and 465 use TLS from the start, 143, 587 and 25 must offer STARTTLS. Servers on private or loopback addresses are refused unless the host allows them.",
+		},
+	},
 }
 
 // NeedsFor returns the capabilities a set of nodes needs, per profile kind,
