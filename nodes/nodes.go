@@ -28,6 +28,7 @@ import (
 
 	"github.com/flowdsl/flowdsl-go/pkg/node"
 	"github.com/flowdsl/integrations/connect"
+	"github.com/flowdsl/integrations/mail"
 
 	// Providers register themselves for their account provider name.
 	_ "github.com/flowdsl/integrations/gmail"
@@ -167,6 +168,8 @@ func classify(ctx context.Context, d Deps, profileID string, err error) error {
 		return node.NewNodeError(node.ErrCodePermanent, "the account needs connecting again", err)
 	case errors.Is(err, connect.ErrNotApproved):
 		return node.NewNodeError(node.ErrCodePermanent, "refused: the owner has not approved this", err)
+	case errors.Is(err, mail.ErrNoReplyRecipient):
+		return node.NewNodeError(node.ErrCodeValidation, "input DraftRequested: no to, and the original has no Reply-To or sender", err)
 	case errors.Is(err, context.DeadlineExceeded):
 		return node.NewNodeError(node.ErrCodeTimeout, "timed out", err)
 	case errors.Is(err, context.Canceled):

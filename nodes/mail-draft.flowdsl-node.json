@@ -1,9 +1,9 @@
 {
   "id": "flowdsl/mail-draft",
   "name": "Mail: save draft",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "summary": "Saves a reply or new message as a draft. Never sends.",
-  "description": "Writes a draft into the owner's mailbox, threaded under inReplyTo when given. Sending is a separate node that needs the owner's approval.",
+  "description": "Writes a draft into the owner's mailbox, threaded under inReplyTo when given. A reply may leave out to and subject: it goes to the original's Reply-To, else its sender, never to its other recipients. Sending is a separate node that needs the owner's approval.",
   "kind": "action",
   "language": "go",
   "author": {
@@ -34,11 +34,9 @@
       "description": "The draft to save.",
       "schema": {
         "title": "DraftRequested",
-        "description": "A reply or new message to save as a draft. Nothing is sent.",
+        "description": "A reply or new message to save as a draft. Nothing is sent. A reply (inReplyTo) may leave out to and subject: it then goes to the original's Reply-To, else its sender, with \"Re: \" and the original's subject.",
         "type": "object",
         "required": [
-          "to",
-          "subject",
           "bodyText",
           "idempotencyKey"
         ],
@@ -50,6 +48,7 @@
           },
           "to": {
             "type": "array",
+            "description": "Recipients. Required for a new message; a reply without it goes to the original's Reply-To, else its sender (not to its other recipients).",
             "items": {
               "type": "object",
               "required": [
@@ -87,7 +86,8 @@
             }
           },
           "subject": {
-            "type": "string"
+            "type": "string",
+            "description": "Required for a new message; a reply without it gets \"Re: \" and the original's subject."
           },
           "bodyText": {
             "type": "string"
@@ -102,6 +102,19 @@
             "maxLength": 200,
             "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
           }
+        },
+        "if": {
+          "not": {
+            "required": [
+              "inReplyTo"
+            ]
+          }
+        },
+        "then": {
+          "required": [
+            "to",
+            "subject"
+          ]
         }
       }
     }

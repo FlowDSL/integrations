@@ -2,11 +2,9 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowdsl.com/schemas/integrations/v0/DraftRequested.schema.json",
   "title": "DraftRequested",
-  "description": "A reply or new message to save as a draft. Nothing is sent.",
+  "description": "A reply or new message to save as a draft. Nothing is sent. A reply (inReplyTo) may leave out to and subject: it then goes to the original's Reply-To, else its sender, with \"Re: \" and the original's subject.",
   "type": "object",
   "required": [
-    "to",
-    "subject",
     "bodyText",
     "idempotencyKey"
   ],
@@ -18,6 +16,7 @@
     },
     "to": {
       "type": "array",
+      "description": "Recipients. Required for a new message; a reply without it goes to the original's Reply-To, else its sender (not to its other recipients).",
       "items": {
         "$ref": "_defs.json#/Address"
       }
@@ -29,7 +28,8 @@
       }
     },
     "subject": {
-      "type": "string"
+      "type": "string",
+      "description": "Required for a new message; a reply without it gets \"Re: \" and the original's subject."
     },
     "bodyText": {
       "type": "string"
@@ -41,5 +41,18 @@
     "idempotencyKey": {
       "$ref": "_defs.json#/IdempotencyKey"
     }
+  },
+  "if": {
+    "not": {
+      "required": [
+        "inReplyTo"
+      ]
+    }
+  },
+  "then": {
+    "required": [
+      "to",
+      "subject"
+    ]
   }
 }

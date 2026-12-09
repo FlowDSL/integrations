@@ -2,10 +2,10 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/mail-draft
 name: "Mail: save draft"
-version: 0.3.0
+version: 0.4.0
 summary: Saves a reply or new message as a draft. Never sends.
 description: >-
-  Writes a draft into the owner's mailbox, threaded under inReplyTo when given. Sending is a separate node that needs the owner's approval.
+  Writes a draft into the owner's mailbox, threaded under inReplyTo when given. A reply may leave out to and subject: it goes to the original's Reply-To, else its sender, never to its other recipients. Sending is a separate node that needs the owner's approval.
 kind: action
 language: go
 icon: file-pen

@@ -308,8 +308,9 @@ func stamp(key string) []extendedProperty {
 }
 
 // Draft saves a draft in the owner's mailbox: a reply in the thread when
-// InReplyTo is set (Outlook quotes the original under it), otherwise a new
-// message. It never sends.
+// InReplyTo is set (Outlook quotes the original under it and sets the
+// subject), otherwise a new message. A reply with no To goes to the
+// original's Reply-To, else its sender. It never sends.
 func (c *Client) Draft(ctx context.Context, req packet.DraftRequested) (packet.DraftSaved, error) {
 	if req.IdempotencyKey == "" {
 		return packet.DraftSaved{}, errors.New("msgraph: idempotencyKey is required")
@@ -318,6 +319,22 @@ func (c *Client) Draft(ctx context.Context, req packet.DraftRequested) (packet.D
 		return packet.DraftSaved{}, err
 	} else if found != nil {
 		return packet.DraftSaved{DraftID: found.ID, ThreadID: found.ConversationID, WebLink: found.WebLink}, nil
+	}
+	if len(req.To) == 0 {
+		if req.InReplyTo == "" {
+			return packet.DraftSaved{}, errors.New("msgraph: a new message needs a recipient in to")
+		}
+		// Named explicitly rather than left to createReply, so every
+		// provider applies the same rule (mail.ReplyRecipients).
+		var orig message
+		if err := c.call(ctx, http.MethodGet, "/me/messages/"+url.PathEscape(req.InReplyTo), url.Values{"$select": {"from,replyTo"}}, nil, &orig); err != nil {
+			return packet.DraftSaved{}, err
+		}
+		to, err := mail.ReplyRecipients(addr(orig.From), addrs(orig.ReplyTo))
+		if err != nil {
+			return packet.DraftSaved{}, err
+		}
+		req.To = to
 	}
 	msg := map[string]any{
 		"toRecipients":                  recipients(req.To),

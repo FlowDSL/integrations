@@ -285,8 +285,15 @@ func (h *MailDraft) Handle(ctx context.Context, in node.NodeInput) (node.NodeOut
 	if err := required("DraftRequested", map[string]string{"bodyText": req.BodyText, "idempotencyKey": req.IdempotencyKey}); err != nil {
 		return node.NodeOutput{}, err
 	}
-	if len(req.To) == 0 {
-		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input DraftRequested: to is required", nil)
+	if req.InReplyTo == "" {
+		// A reply may leave to and subject to the provider (the original's
+		// Reply-To or sender, "Re: " its subject); a new message may not.
+		if err := required("DraftRequested", map[string]string{"subject": req.Subject}); err != nil {
+			return node.NodeOutput{}, err
+		}
+		if len(req.To) == 0 {
+			return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input DraftRequested: to is required for a new message (it may be left out only with inReplyTo)", nil)
+		}
 	}
 	mb, err := mailbox(ctx, h.deps, h.account)
 	if err != nil {

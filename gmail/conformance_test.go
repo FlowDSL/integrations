@@ -118,6 +118,13 @@ func (f *fakeGmail) deliver(in mailtest.Incoming) {
 	var h gomail.Header
 	h.SetDate(f.clock)
 	h.SetAddressList("From", []*gomail.Address{{Name: in.From.Name, Address: in.From.Address}})
+	if len(in.ReplyTo) > 0 {
+		var rt []*gomail.Address
+		for _, a := range in.ReplyTo {
+			rt = append(rt, &gomail.Address{Name: a.Name, Address: a.Address})
+		}
+		h.SetAddressList("Reply-To", rt)
+	}
 	h.SetAddressList("To", []*gomail.Address{{Address: "me@gmail.example"}})
 	h.SetSubject(in.Subject)
 	f.seq++

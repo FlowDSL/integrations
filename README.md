@@ -109,6 +109,7 @@ For OAuth providers, what an account can do also depends on the scopes it grante
 - mail-list-recent is newest first and moves nothing;
 - threads come oldest first;
 - labels, moves and drafts are idempotent per key, including a move retried with the id from before the move;
+- a reply draft with no `to` goes to the original's Reply-To, else its sender, and to no one else;
 - nothing is sent without approval, and a retried send or forward goes out once.
 
 It tests exactly the capabilities `connect.Providers` says the provider offers, so a provider can't claim one it doesn't pass. `msgraph` runs it against a stateful fake of Graph (`msgraph/conformance_test.go`), `gmail` against a stateful fake of the Gmail API (`gmail/conformance_test.go`), `imapsmtp` against a real server, GreenMail, started in a throwaway container (`IMAPSMTP_TEST_IMAGE` picks the image, `IMAPSMTP_TEST_REQUIRE=1` fails instead of skipping without Docker).
@@ -202,6 +203,7 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 - **Sends need approval.** `mail-send`, `mail-forward` and `calendar-respond` refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
 - **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
+- **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
 - **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs.
 
 ## Versions and releases

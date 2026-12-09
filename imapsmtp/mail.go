@@ -666,6 +666,14 @@ func (c *Client) Draft(ctx context.Context, req packet.DraftRequested) (packet.D
 				return errors.Join(err, errNotFound)
 			}
 			orig = &msgs[0].parsed
+			if len(req.To) == 0 {
+				if req.To, err = mail.ReplyRecipients(orig.from, orig.replyTo); err != nil {
+					return &Error{Op: "draft", Err: err}
+				}
+			}
+			if req.Subject == "" {
+				req.Subject = mail.ReplySubject(orig.subject)
+			}
 		}
 		raw, thread, err := buildDraft(c.acct.Address, id, c.now(), req, orig)
 		if err != nil {
