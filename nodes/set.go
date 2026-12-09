@@ -1,0 +1,56 @@
+package nodes
+
+import (
+	"github.com/flowdsl/flowdsl-go/pkg/component"
+	"github.com/flowdsl/flowdsl-go/pkg/node"
+	"github.com/flowdsl/integrations/connect"
+	"github.com/flowdsl/integrations/packet"
+)
+
+// Source is this module, as a component set names it.
+const Source = "github.com/flowdsl/integrations"
+
+// Set returns this module's nodes as a component set (flowdsl-go
+// pkg/component): each node's input packet, what it does outside the run,
+// and how to build it from what the host provides. A host provides
+// connect.Credentials (required) and connect.Cursors (only MailNew uses it):
+//
+//	h := component.NewHost()
+//	component.Provide[connect.Credentials](h, vault)
+//	idx, _ := component.NewIndex(nodes.Set())
+//
+// MailNew is a source, not a step: the host polls it (see MailNew.Poll), so
+// it is not in the set.
+func Set() component.Set {
+	return component.Set{Source: Source, Nodes: []component.Node{
+		{ID: "flowdsl/mail-list-recent", Input: component.FieldsOf(packet.RecentMailRequested{}), New: build("flowdsl/mail-list-recent")},
+		{ID: "flowdsl/mail-get-thread", Input: component.FieldsOf(packet.EmailReceived{}), New: build("flowdsl/mail-get-thread")},
+		{ID: "flowdsl/mail-label", Input: component.FieldsOf(packet.MailChangeRequested{}), New: build("flowdsl/mail-label"),
+			Effect: component.EffectWrite, DryRunVerb: "label", Check: component.RequireFields("flowdsl/mail-label", "label")},
+		{ID: "flowdsl/mail-move", Input: component.FieldsOf(packet.MailChangeRequested{}), New: build("flowdsl/mail-move"),
+			Effect: component.EffectWrite, DryRunVerb: "move", Check: component.RequireFields("flowdsl/mail-move", "folder")},
+		{ID: "flowdsl/mail-draft", Input: component.FieldsOf(packet.DraftRequested{}), New: build("flowdsl/mail-draft"),
+			Effect: component.EffectWrite, DryRunVerb: "draft", Change: "drafted", Check: component.RequireFields("flowdsl/mail-draft", "bodyText")},
+		{ID: "flowdsl/mail-send", Input: component.FieldsOf(packet.DraftApproved{}), New: build("flowdsl/mail-send"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "send", Change: "sent"},
+		{ID: "flowdsl/mail-forward", Input: component.FieldsOf(packet.ForwardApproved{}), New: build("flowdsl/mail-forward"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "forward", Change: "forwarded"},
+		{ID: "flowdsl/calendar-freebusy", Input: component.FieldsOf(packet.TimeRange{}), New: build("flowdsl/calendar-freebusy")},
+		{ID: "flowdsl/calendar-create-event", Input: component.FieldsOf(packet.EventRequested{}), New: build("flowdsl/calendar-create-event"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "create_event", Change: "event_created"},
+		{ID: "flowdsl/calendar-respond", Input: component.FieldsOf(packet.EventResponseApproved{}), New: build("flowdsl/calendar-respond"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "respond", Change: "responded"},
+	}}
+}
+
+// build makes one fresh handler for id from the host's credentials.
+func build(id string) func(*component.Host) (node.NodeHandler, error) {
+	return func(h *component.Host) (node.NodeHandler, error) {
+		creds, err := component.Need[connect.Credentials](h)
+		if err != nil {
+			return nil, err
+		}
+		cursors, _ := component.Lookup[connect.Cursors](h)
+		return New(Deps{Credentials: creds, Cursors: cursors})[id], nil
+	}
+}

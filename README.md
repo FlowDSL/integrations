@@ -50,6 +50,24 @@ _ = draft.Init(node.Settings{"account": profileID})
 out, err := draft.Handle(ctx, input)              // DraftRequested → DraftSaved
 ```
 
+As a **component set** (flowdsl-go `pkg/component`), for a host that carries several modules:
+
+```go
+h := component.NewHost()
+component.Provide[connect.Credentials](h, vault)
+component.Provide[connect.Cursors](h, state) // mail-new only
+idx, err := component.NewIndex(nodes.Set(), other.Set())
+n, _ := idx.Node("flowdsl/mail-draft")   // Input fields, Effect, DryRunVerb, Check
+draft, err := n.New(h)                   // a fresh handler per placement
+```
+
+`nodes.Set()` declares, for every packet node:
+- its input fields (from its packet type);
+- its effect: reads; writes (`mail-label`, `mail-move`, `mail-draft`); or acts in the person's name (`mail-send`, `mail-forward`, `calendar-create-event`, `calendar-respond`);
+- a dry-run verb and check.
+
+`mail-new` is a source, not a step, so it is not in the set.
+
 - **Packet nodes** (all except `mail-new`) are standard flowdsl-go `node.NodeHandler`s. `Init` takes the node's settings, and the manifest's defaults and limits apply. `Handle` takes one packet and emits one. Packets are decoded strictly, so a field the packet schema doesn't define is rejected.
 - **`mail-new` is a source,** because one check can find many emails and a node output holds one packet per port. The host:
   1. calls `(*nodes.MailNew).Poll` every `PollInterval()`;
