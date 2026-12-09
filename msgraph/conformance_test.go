@@ -76,9 +76,13 @@ func (g *graphMailbox) deliver(in mailtest.Incoming) {
 		}
 	}
 	from := recipient{EmailAddress: emailAddress{Name: in.From.Name, Address: in.From.Address}}
+	var replyTo []recipient
+	for _, a := range in.ReplyTo {
+		replyTo = append(replyTo, recipient{EmailAddress: emailAddress{Name: a.Name, Address: a.Address}})
+	}
 	g.msgs[id] = &fakeMsg{message: message{
 		ID: id, ConversationID: conv, InternetMessageID: "<" + id + "@client.example>",
-		From: &from, ToRecipients: []recipient{{EmailAddress: emailAddress{Address: "me@example.com"}}},
+		From: &from, ReplyTo: replyTo, ToRecipients: []recipient{{EmailAddress: emailAddress{Address: "me@example.com"}}},
 		Subject: in.Subject, ReceivedDateTime: g.clock, SentDateTime: g.clock, BodyPreview: in.Body,
 		Body: &itemBody{ContentType: "Text", Content: in.Body}, ParentFolderID: "f-inbox",
 		WebLink: "https://outlook.office.com/owa/?ItemID=" + id,

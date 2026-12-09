@@ -38,6 +38,9 @@ type Incoming struct {
 	// InReplyTo is the internetMessageId of a message the suite got from
 	// New: the new message is a reply in that thread.
 	InReplyTo string
+	// ReplyTo, when set, is the message's Reply-To header. The suite uses
+	// only addresses the harness's Sent can see.
+	ReplyTo []packet.Address
 }
 
 // Outgoing is a message the provider sent out.
@@ -102,6 +105,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("LabelIsIdempotent", func(t *testing.T) { need(t, connect.CapRead, connect.CapLabel); testLabel(t, h) })
 	t.Run("MoveIsIdempotent", func(t *testing.T) { need(t, connect.CapRead, connect.CapMove); testMove(t, h) })
 	t.Run("DraftIsIdempotent", func(t *testing.T) { need(t, connect.CapRead, connect.CapDraft); testDraft(t, h) })
+	t.Run("ReplyDraftGoesToReplyToElseSender", func(t *testing.T) { need(t, connect.CapRead, connect.CapDraft, connect.CapSend); testReplyDraft(t, h) })
 	t.Run("SendNeedsApprovalAndSendsOnce", func(t *testing.T) { need(t, connect.CapDraft, connect.CapSend); testSend(t, h) })
 	t.Run("ForwardNeedsApprovalAndSendsOnce", func(t *testing.T) { need(t, connect.CapRead, connect.CapSend); testForward(t, h) })
 	t.Run("UnknownMessageIsAnError", func(t *testing.T) { need(t, connect.CapLabel); testUnknown(t, h) })
@@ -385,6 +389,46 @@ func testDraft(t *testing.T, h Harness) {
 	}
 	if len(h.Sent(t, m.Subject)) != 0 {
 		t.Fatal("Draft must never send")
+	}
+}
+
+// testReplyDraft drafts replies that name no recipient and no subject, then
+// sends them (with approval) to see where they go: to the original's
+// Reply-To when it has one, else to its sender, and to no one else.
+func testReplyDraft(t *testing.T, h Harness) {
+	mb := h.Open(t)
+	bookkeeper := packet.Address{Address: "bookkeeper@office.example"}
+	for _, c := range []struct {
+		name    string
+		replyTo []packet.Address
+		want    string
+	}{
+		{"no Reply-To", nil, sender.Address},
+		{"Reply-To", []packet.Address{bookkeeper}, bookkeeper.Address},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := receive(t, h, mb, Incoming{From: sender, ReplyTo: c.replyTo, Subject: unique("reply"), Body: "Who pays?"})[0]
+			d, err := mb.Draft(ctx(t), packet.DraftRequested{InReplyTo: m.MessageID, BodyText: "We do.", IdempotencyKey: key(t)})
+			if err != nil {
+				t.Fatalf("Draft a reply without to or subject: %v", err)
+			}
+			if _, err := mb.Send(ctx(t), packet.DraftApproved{DraftID: d.DraftID, Approval: approval(), IdempotencyKey: key(t)}); err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			out := h.Sent(t, m.Subject)
+			if len(out) != 1 {
+				t.Fatalf("want one reply sent, got %d", len(out))
+			}
+			if len(out[0].To) != 1 || !strings.EqualFold(out[0].To[0], c.want) {
+				t.Errorf("reply went to %v, want only %s", out[0].To, c.want)
+			}
+			if !strings.HasPrefix(strings.ToLower(out[0].Subject), "re:") {
+				t.Errorf("reply subject %q, want \"Re: \" and the original's", out[0].Subject)
+			}
+		})
+	}
+	if _, err := mb.Draft(ctx(t), packet.DraftRequested{Subject: "x", BodyText: "x", IdempotencyKey: key(t)}); err == nil {
+		t.Error("a new message without to must be an error")
 	}
 }
 

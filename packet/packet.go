@@ -81,13 +81,17 @@ type MailChanged struct {
 }
 
 type DraftRequested struct {
-	InReplyTo      string    `json:"inReplyTo,omitempty"`
-	To             []Address `json:"to"`
-	Cc             []Address `json:"cc,omitempty"`
-	Subject        string    `json:"subject"`
-	BodyText       string    `json:"bodyText"`
-	Language       string    `json:"language,omitempty"`
-	IdempotencyKey string    `json:"idempotencyKey"`
+	InReplyTo string `json:"inReplyTo,omitempty"`
+	// To may be left empty for a reply: it then goes to the original's
+	// Reply-To, else its sender (mail.ReplyRecipients).
+	To []Address `json:"to,omitempty"`
+	Cc []Address `json:"cc,omitempty"`
+	// Subject may be left empty for a reply: it is then "Re: " and the
+	// original's subject.
+	Subject        string `json:"subject,omitempty"`
+	BodyText       string `json:"bodyText"`
+	Language       string `json:"language,omitempty"`
+	IdempotencyKey string `json:"idempotencyKey"`
 }
 
 type DraftSaved struct {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -304,6 +305,30 @@ func TestDraftDecodesPacketAndEmitsDraftSaved(t *testing.T) {
 	p := out.Packet("DraftSaved")
 	if p == nil || p.GetStringOr("draftId", "") != "d1" {
 		t.Fatalf("output %v", out.Packets())
+	}
+}
+
+func TestDraftReplyMayLeaveRecipientsToTheProvider(t *testing.T) {
+	_, hs := setup(t)
+	h := initH(t, hs["flowdsl/mail-draft"], nil)
+	reply := map[string]any{"inReplyTo": "m1", "bodyText": "Danke!", "idempotencyKey": "i:m1:draft"}
+	if _, err := h.Handle(ctx, node.NewMockInput("DraftRequested", reply)); err != nil {
+		t.Fatalf("a reply without to or subject: %v", err)
+	}
+	if len(box.draft.To) != 0 || box.draft.Subject != "" || box.draft.InReplyTo != "m1" {
+		t.Errorf("provider got %+v, want to and subject left to it", box.draft)
+	}
+	for name, in := range map[string]map[string]any{
+		"a new message without to":      {"subject": "Hi", "bodyText": "x", "idempotencyKey": "i:new:draft"},
+		"a new message without subject": {"to": []any{map[string]any{"address": "anna@example.com"}}, "bodyText": "x", "idempotencyKey": "i:new:draft"},
+	} {
+		if _, err := h.Handle(ctx, node.NewMockInput("DraftRequested", in)); code(err) != node.ErrCodeValidation {
+			t.Errorf("%s: err %v, want a validation error", name, err)
+		}
+	}
+	box.err = fmt.Errorf("provider: %w", mail.ErrNoReplyRecipient)
+	if _, err := h.Handle(ctx, node.NewMockInput("DraftRequested", reply)); code(err) != node.ErrCodeValidation {
+		t.Errorf("no one to reply to: err %v, want a validation error", err)
 	}
 }
 

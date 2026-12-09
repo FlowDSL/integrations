@@ -331,7 +331,7 @@ func (c *Client) get(ctx context.Context, id, format string) (*message, error) {
 	var m message
 	q := url.Values{"format": {format}}
 	if format == "metadata" {
-		q["metadataHeaders"] = []string{"Message-ID", "References", "In-Reply-To", "Subject", "From", "To", "Cc"}
+		q["metadataHeaders"] = []string{"Message-ID", "References", "In-Reply-To", "Subject", "From", "To", "Cc", "Reply-To"}
 	}
 	if err := c.call(ctx, http.MethodGet, "/messages/"+url.PathEscape(id), q, nil, &m); err != nil {
 		return nil, err
@@ -737,6 +737,18 @@ func (c *Client) Draft(ctx context.Context, req packet.DraftRequested) (packet.D
 		var err error
 		if orig, err = c.get(ctx, req.InReplyTo, "metadata"); err != nil {
 			return packet.DraftSaved{}, err
+		}
+	}
+	if orig != nil {
+		if len(req.To) == 0 {
+			to, err := mail.ReplyRecipients(firstAddr(orig.Payload.header("From")), parseAddrs(orig.Payload.header("Reply-To")))
+			if err != nil {
+				return packet.DraftSaved{}, err
+			}
+			req.To = to
+		}
+		if req.Subject == "" {
+			req.Subject = mail.ReplySubject(decodeWords(orig.Payload.header("Subject")))
 		}
 	}
 	raw, err := buildDraft(c.acct.Address, stamp, c.now(), req, orig)

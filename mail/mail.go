@@ -47,6 +47,9 @@ type Mailbox interface {
 	Thread(ctx context.Context, messageID string, opt ThreadOptions) (packet.MailThread, error)
 	Label(ctx context.Context, req packet.MailChangeRequested, createIfMissing bool) (packet.MailChanged, error)
 	Move(ctx context.Context, req packet.MailChangeRequested, createIfMissing bool) (packet.MailChanged, error)
+	// Draft saves a draft and never sends. A reply (InReplyTo set) with no
+	// To goes to ReplyRecipients of the original; with no Subject it gets
+	// ReplySubject of the original's.
 	Draft(ctx context.Context, req packet.DraftRequested) (packet.DraftSaved, error)
 	Send(ctx context.Context, req packet.DraftApproved) (packet.MailSent, error)
 	Forward(ctx context.Context, req packet.ForwardApproved) (packet.MailSent, error)
