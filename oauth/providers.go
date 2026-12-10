@@ -152,7 +152,11 @@ var GoogleWorkspace = ScopeTable{
 		"flowdsl/calendar-respond":      {"https://www.googleapis.com/auth/calendar.events"},
 	},
 	Implies: map[string][]string{
-		"https://www.googleapis.com/auth/gmail.modify":    {"https://www.googleapis.com/auth/gmail.readonly"},
+		// Google accepts gmail.modify on every method gmail.compose and
+		// gmail.readonly allow (drafts.create/get/send, messages.get), so an
+		// installation that labels or moves and also drafts asks for one Gmail
+		// scope, not two.
+		"https://www.googleapis.com/auth/gmail.modify":    {"https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"},
 		"https://www.googleapis.com/auth/calendar.events": {"https://www.googleapis.com/auth/calendar.freebusy"},
 	},
 }
