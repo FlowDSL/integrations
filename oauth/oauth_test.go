@@ -297,6 +297,24 @@ func TestScopesAreTheLeastTheNodesNeed(t *testing.T) {
 	}
 }
 
+func TestGmailModifyCoversDraftsAndReading(t *testing.T) {
+	const modify = "https://www.googleapis.com/auth/gmail.modify"
+	sortAndDraft, _ := GoogleWorkspace.For("flowdsl/mail-new", "flowdsl/mail-label", "flowdsl/mail-move", "flowdsl/mail-draft")
+	var gmail []string
+	for _, s := range sortAndDraft {
+		if strings.Contains(s, "/auth/gmail.") {
+			gmail = append(gmail, s)
+		}
+	}
+	if len(gmail) != 1 || gmail[0] != modify {
+		t.Errorf("label, move and draft ask for %v, want only gmail.modify", gmail)
+	}
+	draftOnly, _ := GoogleWorkspace.For("flowdsl/mail-new", "flowdsl/mail-draft")
+	if slices.Contains(draftOnly, modify) {
+		t.Errorf("a draft-only flow must not ask for gmail.modify: %v", draftOnly)
+	}
+}
+
 func TestMicrosoftAdminConsentURL(t *testing.T) {
 	u, _ := url.Parse(MicrosoftAdminConsentURL("contoso.com", "client-123", "https://coded.ai/cb", "st", []string{"openid", "offline_access", "Mail.ReadWrite"}))
 	if u.Path != "/contoso.com/v2.0/adminconsent" {
