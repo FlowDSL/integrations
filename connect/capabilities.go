@@ -92,7 +92,8 @@ func (p ProviderInfo) Kinds() []string {
 
 // Providers lists the providers this repository implements, by name. A
 // provider appears here only once its package passes the conformance suite
-// (mail/mailtest) for every capability it offers.
+// (mail/mailtest) for every mail capability it offers, and its own tests for
+// every calendar capability it offers.
 var Providers = map[string]ProviderInfo{
 	Microsoft365: {
 		Name:  Microsoft365,
@@ -112,10 +113,11 @@ var Providers = map[string]ProviderInfo{
 		Title: "Gmail",
 		OAuth: true,
 		Offers: map[string][]string{
-			KindMail: {CapRead, CapLabel, CapMove, CapDraft, CapSend},
+			KindMail:     {CapRead, CapLabel, CapMove, CapDraft, CapSend},
+			KindCalendar: {CapFreeBusy},
 		},
 		Limits: []string{
-			"No Google Calendar yet: the calendar provider is not built, so flows that need a calendar can't use a Google account.",
+			"Google Calendar gives free/busy only: adding events and answering invitations are not built yet. Busy times come without tentative or out-of-office status.",
 			"Gmail has labels, not folders: a move adds the label and takes the message out of the inbox; other labels stay. Archive only leaves the inbox.",
 			"Reply drafts don't quote the original message (Gmail shows the thread above it).",
 			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",
