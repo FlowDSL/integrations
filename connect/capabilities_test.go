@@ -64,3 +64,13 @@ func TestNeedsForAndCovers(t *testing.T) {
 		}
 	}
 }
+
+func TestGoogleCalendarIsFreeBusyOnly(t *testing.T) {
+	g := Providers[Google]
+	if m := g.Covers(KindCalendar, []string{CapFreeBusy}); len(m) != 0 {
+		t.Errorf("google misses %v on a calendar-account", m)
+	}
+	if m := g.Covers(KindCalendar, []string{CapWrite, CapSend}); !reflect.DeepEqual(m, []string{CapWrite, CapSend}) {
+		t.Errorf("google must not offer calendar write or send until gcal builds them: missing = %v", m)
+	}
+}

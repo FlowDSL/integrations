@@ -93,7 +93,8 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Provider | Package | Mail | Calendar | Status |
 |---|---|---|---|---|
 | Microsoft 365 / Outlook | [`msgraph`](msgraph) | ✓ | ✓ | library done, tested against a fake Graph server; no live tenant test yet |
-| Gmail | [`gmail`](gmail) | ✓ | — (Google Calendar planned) | library done, passes the conformance suite against a stateful fake of the Gmail API; no live mailbox test yet |
+| Gmail | [`gmail`](gmail) | ✓ | — | library done, passes the conformance suite against a stateful fake of the Gmail API; no live mailbox test yet |
+| Google Calendar | [`gcal`](gcal) | — | free/busy only | `FreeBusy` done, tested against a fake Calendar API; adding events and answering invitations not built; no live calendar test yet |
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
 
 ### Capabilities: one account, many flows
@@ -155,9 +156,16 @@ Import a provider to register it: `import _ "github.com/flowdsl/integrations/msg
 - **Read-only reads.** mail-new and mail-list-recent never touch `UNREAD`.
 - **The token stays on the Gmail API host**, and errors never contain it or query strings. 429 and per-user rate limits (403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`; a 401 is `connect.ErrNeedsReconnect`.
 
-What `gmail` can't do, also in `connect.Providers["google"].Limits`: no Google Calendar yet; reply drafts don't quote the original; forwards attach the original as a `.eml`; polling only (no Pub/Sub push).
+What `gmail` can't do, also in `connect.Providers["google"].Limits`: reply drafts don't quote the original; forwards attach the original as a `.eml`; polling only (no Pub/Sub push).
 
 Gmail scopes (`oauth.GoogleWorkspace`): `gmail.readonly` for reading, `gmail.modify` for labels and moves, `gmail.compose` for drafts and sends. Draft, send and forward also need `gmail.readonly`: a reply reads the original's thread headers, a forward reads the original, and a retried send looks for the sent message. All three are **restricted** scopes: public use needs Google's app verification and a yearly security assessment (CASA).
+
+**How `gcal` keeps the safety rules on the Google Calendar API:**
+- **Availability only.** `FreeBusy` asks `freebusy.query` for the owner's `primary` calendar with the `calendar.freebusy` scope, which can't read events at all. Google answers with busy intervals only; the client keeps start and end, clips them to the asked window and sorts them, so nothing else about the owner's day reaches a flow. Every slot's status is `busy` (Google doesn't say tentative or out of office).
+- **The token stays on the Calendar API host**, and errors never contain it. Rate limits (429, 403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`. A 401, or a 403 for a scope the token no longer carries (the owner unticked calendar access on Google's consent screen), is `connect.ErrNeedsReconnect`.
+- **Not built yet:** `CreateEvent` and `Respond` return `gcal.ErrNotBuilt` (`Respond` still refuses a packet without approval first). `connect.Providers["google"]` offers only `freebusy` on a calendar-account, so a host never binds a flow that needs `write` or `send` to a Google calendar.
+
+Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events` for events and answers once they are built. Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
 
 **How `imapsmtp` keeps the safety rules over IMAP and SMTP:**
 - **TLS always.** Ports 993 and 465 use TLS from the first byte; 143, 587 and 25 must offer STARTTLS, and a server that doesn't is refused. Other ports follow the account's `security`. Certificates are verified (a host may add its own CA with `WithRootCAs`).
@@ -262,6 +270,7 @@ mail/, calendar/       provider-neutral interfaces; providers register here
 nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
 gmail/                 Gmail provider (Gmail API)
+gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
