@@ -13,7 +13,7 @@ description: >-
   write scope is refused. WooCommerce needs a REST API key with Read permission; tracking comes from the WooCommerce
   Shipment Tracking extension when it is installed. Shopify needs a Dev Dashboard app with read_orders and access to
   customer data (or an Admin API token from a custom app made before 2026); without read_all_orders Shopify shows only
-  the last 60 days of orders. PrestaShop needs a Webservice key with GET on orders, customers, order_states, order_carriers and carriers; an order's number is its reference or id.
+  the last 60 days of orders.
 kind: integration
 language: go
 icon: package-search
@@ -51,4 +51,3 @@ published: false
 x-providers:
   woocommerce: planned
   shopify: planned
-  prestashop: planned
