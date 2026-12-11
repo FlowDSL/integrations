@@ -41,6 +41,11 @@ func Set() component.Set {
 		{ID: "flowdsl/calendar-respond", Input: component.FieldsOf(packet.EventResponseApproved{}), New: build("flowdsl/calendar-respond"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "respond", Change: "responded"},
 		{ID: "flowdsl/shop-order-lookup", Input: component.FieldsOf(packet.OrderLookupRequested{}), New: build("flowdsl/shop-order-lookup")},
+		{ID: "flowdsl/shop-orders-review", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-orders-review")},
+		{ID: "flowdsl/shop-stock-low", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-stock-low")},
+		{ID: "flowdsl/shop-sales-summary", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-sales-summary")},
+		{ID: "flowdsl/shop-returns-list", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-returns-list")},
+		{ID: "flowdsl/shop-company-accounts", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-company-accounts")},
 	}}
 }
 

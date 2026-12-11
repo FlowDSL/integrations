@@ -1,0 +1,91 @@
+# Source for nodes/shop-orders-review.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-orders-review
+name: 'Shop: orders that need you'
+version: 0.1.0
+summary: 'Finds the open orders that need the shop''s owner: unpaid too long, not shipped in time, payment errors, backorders,
+  on hold. Changes nothing.'
+description: 'Reads the shop''s unfinished orders placed in the lookback (not shipped, delivered, cancelled or refunded) and
+  keeps those the owner''s rules flag, oldest first, each with its reasons. until in the request is "now" for the ages. Returns
+  order numbers, statuses, totals and, for B2B customers, the company: never a customer''s address, phone or payment details.
+  Read-only; for the shop''s owner, never for a customer.'
+kind: integration
+language: go
+icon: clipboard-list
+color: '#7C3AED'
+tags:
+- shop
+- ecommerce
+- owner
+- read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopOrdersReview
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: ShopReportRequested
+  description: The period to read; empty uses the node's default.
+outputs:
+- name: OrdersToReview
+  description: The flagged orders, oldest first, with reasons.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    unpaidAfterHours:
+      type: integer
+      title: Unpaid for more than (hours)
+      description: 0 turns this check off.
+      default: 72
+      minimum: 0
+      maximum: 2160
+      x-ui:
+        order: 1
+    unshippedAfterHours:
+      type: integer
+      title: Not shipped after (hours)
+      description: Paid or processing orders. 0 turns this check off.
+      default: 48
+      minimum: 0
+      maximum: 2160
+      x-ui:
+        order: 2
+    paymentErrors:
+      type: boolean
+      title: Payment errors
+      default: true
+      x-ui:
+        order: 3
+    backorders:
+      type: boolean
+      title: Waiting for stock
+      default: true
+      x-ui:
+        order: 4
+    onHold:
+      type: boolean
+      title: On hold
+      default: true
+      x-ui:
+        order: 5
+    lookbackDays:
+      type: integer
+      title: Orders placed in the last (days)
+      default: 30
+      minimum: 1
+      maximum: 180
+      x-ui:
+        order: 6
+published: false
+x-providers:
+  prestashop: planned

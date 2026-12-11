@@ -16,6 +16,7 @@ const (
 	IMAPSMTP     = "imap-smtp"
 	WooCommerce  = "woocommerce"
 	Shopify      = "shopify"
+	PrestaShop   = "prestashop"
 )
 
 // Account is a resolved mail-account, calendar-account or shop-account
@@ -38,14 +39,21 @@ type Account struct {
 	Username, Password string
 
 	// Shop accounts (shop-account). StoreURL is the shop's HTTPS address:
-	// https://example.com for WooCommerce, https://<name>.myshopify.com for
-	// Shopify. APIKey and APISecret are a WooCommerce REST API key's consumer
+	// https://example.com for WooCommerce and PrestaShop,
+	// https://<name>.myshopify.com for Shopify. APIKey and APISecret are a WooCommerce REST API key's consumer
 	// key and secret, or a Shopify Dev Dashboard app's client id and secret
 	// (the provider gets a token with the client credentials grant). A
 	// Shopify app created in the store admin before 2026 has a fixed Admin
 	// API access token instead: AccessToken, with no APIKey or APISecret.
 	StoreURL          string
 	APIKey, APISecret string
+	// StoreID picks one shop of a multistore installation: PrestaShop's
+	// id_shop. Empty means the shop the address answers for. A PrestaShop
+	// Webservice key is APIKey, with no APISecret.
+	StoreID string
+	// TimeZone is the shop's IANA time zone, for providers whose dates carry
+	// none (PrestaShop). Empty means UTC.
+	TimeZone string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

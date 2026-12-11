@@ -1,0 +1,345 @@
+{
+  "id": "flowdsl/shop-company-accounts",
+  "name": "Shop: B2B company accounts",
+  "version": "0.1.0",
+  "summary": "Lists new B2B company accounts, and those over their credit limit, overdue or high risk. Changes nothing.",
+  "description": "Reads the customer accounts that have a company (PrestaShop's B2B mode fields: company, SIRET, APE, allowed outstanding, payment days, risk), with each one's unpaid orders. Returns the accounts created in the period (default: the last 7 days) and every account whose unpaid total is over its limit, whose oldest unpaid order is older than its payment days, or which is rated high risk. The unpaid total comes from the orders the shop lists, not from invoices. Read-only.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "building-2",
+  "color": "#7C3AED",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopCompanyAccounts",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "ShopReportRequested",
+      "description": "The period to read; empty uses the node's default.",
+      "schema": {
+        "title": "ShopReportRequested",
+        "description": "Asks a shop for one of the owner's reads. since and until bound the period; each node says what it reads when they are empty.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: now."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "CompanyAccounts",
+      "description": "New accounts and accounts that need attention.",
+      "schema": {
+        "title": "CompanyAccounts",
+        "description": "B2B accounts: new ones in the period, and every account over its credit limit, overdue or rated high risk.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "new",
+          "attention",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "new": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "company",
+                "active",
+                "risk",
+                "unpaidOrders",
+                "overLimit",
+                "overdue"
+              ],
+              "additionalProperties": false,
+              "description": "One B2B customer account: the company, its terms, and what it owes on orders not yet paid (from the shop's order list).",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "company": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "registrationNumber": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "SIRET in PrestaShop."
+                },
+                "activityCode": {
+                  "type": "string",
+                  "maxLength": 20,
+                  "description": "APE in PrestaShop."
+                },
+                "website": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "group": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "creditLimit": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "paymentDays": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "risk": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "low",
+                    "medium",
+                    "high",
+                    "unknown"
+                  ]
+                },
+                "unpaid": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "unpaidOrders": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oldestUnpaidDays": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "overLimit": {
+                  "type": "boolean"
+                },
+                "overdue": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "attention": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "company",
+                "active",
+                "risk",
+                "unpaidOrders",
+                "overLimit",
+                "overdue"
+              ],
+              "additionalProperties": false,
+              "description": "One B2B customer account: the company, its terms, and what it owes on orders not yet paid (from the shop's order list).",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "company": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "registrationNumber": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "SIRET in PrestaShop."
+                },
+                "activityCode": {
+                  "type": "string",
+                  "maxLength": 20,
+                  "description": "APE in PrestaShop."
+                },
+                "website": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "group": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "creditLimit": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "paymentDays": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "risk": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "low",
+                    "medium",
+                    "high",
+                    "unknown"
+                  ]
+                },
+                "unpaid": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "unpaidOrders": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oldestUnpaidDays": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "overLimit": {
+                  "type": "boolean"
+                },
+                "overdue": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here.",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "prestashop": "planned"
+  }
+}

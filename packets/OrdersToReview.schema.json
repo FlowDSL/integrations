@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OrdersToReview.schema.json",
+  "title": "OrdersToReview",
+  "description": "The shop's open orders that need the owner, oldest first, each with why. Goes to the owner, never to a customer.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "orders",
+    "open",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "orders": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "_defs.json#/OwnerOrder"
+      }
+    },
+    "open": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Open orders read."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "More open orders than were read."
+    }
+  }
+}

@@ -93,3 +93,18 @@ func TestShopsOfferOrdersOnly(t *testing.T) {
 		t.Errorf("needs %v unknown %v", needs, unknown)
 	}
 }
+
+func TestPrestaShopOffersOrdersAndReports(t *testing.T) {
+	info := Providers[PrestaShop]
+	if info.OAuth || len(info.Kinds()) != 1 || info.Kinds()[0] != KindShop {
+		t.Fatalf("%+v", info)
+	}
+	if m := info.Covers(KindShop, []string{CapOrders, CapReports}); len(m) != 0 {
+		t.Errorf("misses %v", m)
+	}
+	for _, p := range []string{WooCommerce, Shopify} {
+		if m := Providers[p].Covers(KindShop, []string{CapReports}); len(m) == 0 {
+			t.Errorf("%s offers reports it has not built", p)
+		}
+	}
+}

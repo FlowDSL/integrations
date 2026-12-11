@@ -1,0 +1,161 @@
+{
+  "id": "flowdsl/shop-stock-low",
+  "name": "Shop: low stock",
+  "version": "0.1.0",
+  "summary": "Lists the products and variants at or below their low-stock level. Changes nothing.",
+  "description": "Reads stock levels and keeps every active product, or variant of one, whose quantity is at or below its own low-stock level, or the node's level when the product has none; lowest first, with its SKU, supplier and level. Read-only.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "package-minus",
+  "color": "#7C3AED",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopStockLow",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "ShopReportRequested",
+      "description": "The period to read; empty uses the node's default.",
+      "schema": {
+        "title": "ShopReportRequested",
+        "description": "Asks a shop for one of the owner's reads. since and until bound the period; each node says what it reads when they are empty.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: now."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "LowStock",
+      "description": "Items at or below their level, lowest first.",
+      "schema": {
+        "title": "LowStock",
+        "description": "Items at or below their low-stock level, lowest first.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "items",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "quantity",
+                "threshold"
+              ],
+              "additionalProperties": false,
+              "description": "One product, or one combination of it, at or below its low-stock level.",
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "variant": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "threshold": {
+                  "type": "integer"
+                },
+                "supplier": {
+                  "type": "string",
+                  "maxLength": 128
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here.",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "atOrBelow": {
+        "type": "integer",
+        "title": "Low at or below",
+        "description": "For products with no low-stock level of their own.",
+        "default": 5,
+        "minimum": 0,
+        "maximum": 100000,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "maxItems": {
+        "type": "integer",
+        "title": "Most items to list",
+        "default": 50,
+        "minimum": 1,
+        "maximum": 100,
+        "x-ui": {
+          "order": 2
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "prestashop": "planned"
+  }
+}

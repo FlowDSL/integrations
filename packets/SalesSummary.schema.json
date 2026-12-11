@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/SalesSummary.schema.json",
+  "title": "SalesSummary",
+  "description": "A period's orders in numbers. totals are per currency and count valid orders only (not cancelled, refunded, failed or awaiting payment).",
+  "type": "object",
+  "required": [
+    "since",
+    "until",
+    "orders",
+    "valid",
+    "totals",
+    "byStatus",
+    "topItems",
+    "customers",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "orders": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "valid": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totals": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "_defs.json#/Money"
+      }
+    },
+    "byStatus": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "propertyNames": {
+        "enum": [
+          "pending_payment",
+          "processing",
+          "on_hold",
+          "shipped",
+          "partly_shipped",
+          "delivered",
+          "cancelled",
+          "refunded",
+          "failed",
+          "unknown"
+        ]
+      }
+    },
+    "topItems": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "_defs.json#/SalesLine"
+      }
+    },
+    "customers": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}
