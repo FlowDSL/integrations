@@ -83,7 +83,7 @@ func TestAdobeCommerceReturnsAndCompanies(t *testing.T) {
 	}
 	f.companies = []map[string]any{
 		{"id": 31, "company_name": "Acme GmbH", "status": 1, "vat_tax_id": "DE123", "customer_group_id": 2},
-		{"id": 32, "company_name": "New Co", "status": 0, "customer_group_id": 2},
+		{"id": 32, "company_name": "New Co", "status": 0, "customer_group_id": 2, "super_user_id": 8},
 		{"id": 33, "company_name": "Overdrawn AG", "status": 1, "customer_group_id": 2},
 	}
 	f.credits = []map[string]any{
@@ -103,8 +103,12 @@ func TestAdobeCommerceReturnsAndCompanies(t *testing.T) {
 	if a := acc[0]; !a.Active || a.Unpaid == nil || a.Unpaid.Amount != "250.00" || a.OverLimit || a.Risk != packet.RiskNone || a.RegistrationNumber != "DE123" {
 		t.Errorf("acme %+v", a)
 	}
-	if a := acc[1]; a.Active || a.CreditLimit != nil || a.Risk != packet.RiskUnknown {
-		t.Errorf("pending company %+v", a)
+	if a := acc[1]; a.Active || a.CreditLimit != nil || a.Risk != packet.RiskUnknown || a.CreatedAt == nil || a.CreatedAt.Format("2006-01-02") != "2025-05-01" {
+		t.Errorf("pending company, dated by its admin's account: %+v", a)
+	}
+	got, err := shopops.Accounts(ctx, c, time.Date(2025, 4, 1, 0, 0, 0, 0, time.UTC), time.Now())
+	if err != nil || len(got.New) != 1 || got.New[0].Company != "New Co" || len(got.Attention) != 1 || got.Attention[0].Company != "Overdrawn AG" {
+		t.Errorf("shared rule: new %+v attention %+v (%v)", got.New, got.Attention, err)
 	}
 	if a := acc[2]; !a.OverLimit || a.Unpaid.Amount != "620.00" || a.Unpaid.Currency != "CHF" || a.Risk != packet.RiskHigh {
 		t.Errorf("over limit %+v", a)

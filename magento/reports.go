@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"math/big"
+	"strconv"
 	"strings"
 	"time"
 
@@ -216,6 +217,7 @@ type mCompany struct {
 	VatTaxID        string      `json:"vat_tax_id"`
 	ResellerID      string      `json:"reseller_id"`
 	CustomerGroupID json.Number `json:"customer_group_id"`
+	SuperUserID     json.Number `json:"super_user_id"`
 }
 
 type mCredit struct {
@@ -290,9 +292,30 @@ func (c *Client) CompanyAccounts(ctx context.Context, now time.Time, limit int) 
 		if st == 3 {
 			a.Risk = packet.RiskHigh
 		}
+		if st == 0 {
+			// A request waiting for approval. Magento's company read has no
+			// date; the company admin's account is made with the request,
+			// so its creation date dates the request (shopops.Accounts
+			// lists accounts created in the period as new).
+			a.CreatedAt = c.customerCreated(ctx, m.SuperUserID.String())
+		}
 		out = append(out, a)
 	}
 	return out, companies.TotalCount > len(companies.Items), nil
+}
+
+// customerCreated is a customer's created_at, or nil without access.
+func (c *Client) customerCreated(ctx context.Context, id string) *time.Time {
+	if _, err := strconv.ParseUint(id, 10, 63); err != nil || id == "0" {
+		return nil
+	}
+	var cu struct {
+		CreatedAt string `json:"created_at"`
+	}
+	if err := c.get(ctx, "/customers/"+id, nil, &cu); err != nil {
+		return nil
+	}
+	return parseTime(cu.CreatedAt)
 }
 
 // magentoTime is a time as Magento's filters take it (UTC, no zone).

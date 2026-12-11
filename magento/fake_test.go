@@ -217,6 +217,14 @@ func (f *fakeStore) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/rest/V1")
+	if strings.HasPrefix(path, "/customers/") && path != "/customers/search" && !guest && !f.denied[ResCustomers] {
+		for _, cu := range f.customers {
+			if "/customers/"+fmt.Sprint(cu["id"]) == path {
+				json.NewEncoder(w).Encode(cu)
+				return
+			}
+		}
+	}
 	routes := []struct {
 		path, res string
 		list      func() []map[string]any
