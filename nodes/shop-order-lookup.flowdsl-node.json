@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/shop-order-lookup",
   "name": "Shop: find an order",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Finds the asker's order, its status and tracking, only if the order's email is theirs.",
   "description": "Looks the order up by its number, or takes the asker's newest order when they gave none. The order comes back only when its email matches the email of the person who asked; on a mismatch the node says so and returns nothing about the order, so another customer's order can never reach a model or a reply. Returns what an answer needs (status, items, totals, shipments and tracking numbers), never addresses, phone numbers or payment details. When the question's Reply-To is another address, nothing is looked up (reply_elsewhere): an answer would go there. Read-only. Magento: an Integration's keys. WooCommerce: a REST API key with Read permission; tracking from the Shipment Tracking extension when installed. Shopify: a Dev Dashboard app with read_orders and customer data access, or a pre-2026 admin custom app's token; a token with any write scope is refused; without read_all_orders, the last 60 days.",
   "kind": "integration",

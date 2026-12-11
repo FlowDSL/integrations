@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-order-lookup
 name: "Shop: find an order"
-version: 0.1.0
+version: 0.2.0
 summary: Finds the asker's order, its status and tracking, only if the order's email is theirs.
 description: >-
   Looks the order up by its number, or takes the asker's newest order when they gave none. The order comes back only
