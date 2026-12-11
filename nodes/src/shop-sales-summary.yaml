@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-sales-summary
 name: 'Shop: sales summary'
-version: 0.1.0
+version: 0.1.1
 summary: 'Adds up a period''s orders: how many, takings per currency, statuses and the best-selling items. Changes nothing.'
 description: 'Reads the orders placed in the period (default: the last 24 hours), in the shop''s own time zone, and adds them
   up: orders placed, valid orders, takings per currency (valid orders only: not cancelled, refunded, failed or awaiting payment),
@@ -44,3 +44,4 @@ settingsSchema:
 published: false
 x-providers:
   prestashop: planned
+  magento: planned

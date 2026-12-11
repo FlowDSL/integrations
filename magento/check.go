@@ -89,14 +89,14 @@ type Access struct {
 }
 
 // Capabilities returns the shop-account capabilities a set of allowed
-// resources gives: orders needs Magento_Sales::actions_view (tracking also
-// needs Magento_Sales::shipment, but is optional). Stock and customers are
-// read by this package (LowStock, Customer) but are not capabilities of the
-// shared shop-account yet.
+// resources gives. Both need Magento_Sales::actions_view:
+//   - orders (tracking also needs Magento_Sales::shipment, optional);
+//   - reports, the owner's reads (low stock also needs a stock resource;
+//     returns and company accounts need Adobe Commerce's modules).
 func Capabilities(resources []string) []string {
 	for _, r := range resources {
 		if r == ResOrders {
-			return []string{connect.CapOrders}
+			return []string{connect.CapOrders, connect.CapReports}
 		}
 	}
 	return nil

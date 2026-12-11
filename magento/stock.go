@@ -70,7 +70,7 @@ type mAttribute struct {
 	Value any    `json:"value"`
 }
 
-// LowStock returns products at or below atOrBelow, lowest first. It is for
+// StockAtOrBelow returns products at or below atOrBelow, lowest first. It is for
 // the store owner's own flows (low-stock alerts), not for customers; it
 // becomes the provider side of the shared owner reads once those land.
 //
@@ -80,7 +80,7 @@ type mAttribute struct {
 // stock is read from /V1/stockItems/lowStock. Names and the requested
 // attributes come from /V1/products; without access to products, items
 // come with their sku only.
-func (c *Client) LowStock(ctx context.Context, atOrBelow float64, opt StockOptions) (StockLevels, error) {
+func (c *Client) StockAtOrBelow(ctx context.Context, atOrBelow float64, opt StockOptions) (StockLevels, error) {
 	max := opt.MaxItems
 	if max <= 0 || max > MaxPageSize {
 		max = 100
