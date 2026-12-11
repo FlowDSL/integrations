@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"math/big"
 	"strings"
 	"time"
@@ -117,11 +118,18 @@ func ownerOrder(m mOwnerOrder) shopops.Order {
 // store has one by that code.
 const supplierAttribute = "supplier"
 
-// LowStock (shopops.Reports): items at or below atOrBelow. Magento keeps
-// low-stock levels in its own configuration, which the REST API doesn't
-// expose per item, so the owner's level is the threshold. With stock per
-// source, a product low in a source other than the default one names the
-// source as its variant.
+// LowStock (shopops.Reports): items at or below their own low-stock level
+// where Magento has one, else atOrBelow. Threshold says which was used.
+//   - Single stock: a product's own "notify for quantity below" level
+//     (notify_stock_qty, when it doesn't use the store default). Magento's
+//     low-stock route is asked for atOrBelow, so a product whose own level
+//     is higher than atOrBelow and whose quantity lies between the two is
+//     not found.
+//   - Stock per source: the source items' notify levels are not in the
+//     source-item read, so atOrBelow is the threshold. A product low in a
+//     source other than the default one names the source as its variant.
+//
+// Quantities are rounded down to whole units (packet.StockItem.Quantity).
 func (c *Client) LowStock(ctx context.Context, atOrBelow, limit int) ([]packet.StockItem, bool, error) {
 	lv, err := c.StockAtOrBelow(ctx, float64(atOrBelow), StockOptions{MaxItems: limit, Attributes: []string{supplierAttribute}})
 	if err != nil {
@@ -129,7 +137,13 @@ func (c *Client) LowStock(ctx context.Context, atOrBelow, limit int) ([]packet.S
 	}
 	out := make([]packet.StockItem, 0, len(lv.Items))
 	for _, it := range lv.Items {
-		s := packet.StockItem{SKU: it.SKU, Name: first(it.Name, it.SKU), Quantity: int(it.Quantity), Threshold: atOrBelow, Supplier: it.Attributes[supplierAttribute]}
+		s := packet.StockItem{SKU: it.SKU, Name: first(it.Name, it.SKU), Quantity: int(math.Floor(it.Quantity)), Threshold: atOrBelow, Supplier: it.Attributes[supplierAttribute]}
+		if it.Level > 0 {
+			s.Threshold = int(math.Floor(it.Level))
+			if s.Quantity > s.Threshold {
+				continue
+			}
+		}
 		if it.Source != "" && it.Source != "default" {
 			s.Variant = "source " + it.Source
 		}

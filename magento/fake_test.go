@@ -85,8 +85,8 @@ func newFakeStore(t *testing.T) *fakeStore {
 		{"sku": "FILTER-2", "source_code": "default", "quantity": 40, "status": 1},
 	}
 	f.stock = []map[string]any{
-		{"item_id": 1, "product_id": 101, "stock_id": 1, "qty": 3, "is_in_stock": true},
-		{"item_id": 2, "product_id": 102, "stock_id": 1, "qty": 0, "is_in_stock": false},
+		{"item_id": 1, "product_id": 101, "stock_id": 1, "qty": 3, "is_in_stock": true, "notify_stock_qty": 2, "use_config_notify_stock_qty": false},
+		{"item_id": 2, "product_id": 102, "stock_id": 1, "qty": 0, "is_in_stock": false, "notify_stock_qty": 1, "use_config_notify_stock_qty": true},
 		{"item_id": 3, "product_id": 103, "stock_id": 1, "qty": 40, "is_in_stock": true},
 	}
 	f.products = []map[string]any{

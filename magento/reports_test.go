@@ -61,6 +61,20 @@ func TestReportsThroughSharedRules(t *testing.T) {
 	}
 }
 
+// Single stock: a product's own notify level is its threshold; a product
+// above its own level is not low even when it is under the node's level.
+func TestLowStockOwnLevel(t *testing.T) {
+	f := newFakeStore(t)
+	f.noMSI = true
+	items, _, err := f.client(t).LowStock(ctx, 5, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].SKU != "MUG-01" || items[0].Threshold != 5 {
+		t.Fatalf("BEAN-1K (3, own level 2) must not be low; MUG-01 uses the node's level: %+v", items)
+	}
+}
+
 func TestAdobeCommerceReturnsAndCompanies(t *testing.T) {
 	f := newFakeStore(t)
 	f.returns = []map[string]any{
