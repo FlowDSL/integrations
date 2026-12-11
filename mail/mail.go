@@ -6,6 +6,7 @@ package mail
 
 import (
 	"context"
+	"time"
 
 	"github.com/flowdsl/integrations/connect"
 	"github.com/flowdsl/integrations/packet"
@@ -76,3 +77,33 @@ func Open(ctx context.Context, acct connect.Account) (Mailbox, error) {
 type UnsupportedError struct{ Provider string }
 
 func (e *UnsupportedError) Error() string { return "mail: no provider registered for " + e.Provider }
+
+// Pusher is implemented by a Mailbox whose provider can tell the host that
+// new mail arrived (Gmail Pub/Sub). It never carries the work: a push only
+// wakes the host's poll, which reads changes from the cursor as it always
+// does. A lost push delays the next poll; a repeated one finds nothing new.
+// The host keeps polling at a slower interval as the safety net.
+type Pusher interface {
+	// Watch asks the provider to notify opt.Topic about the folder. It is
+	// safe to call again before the watch expires: that renews it.
+	Watch(ctx context.Context, opt WatchOptions) (Watch, error)
+	// Unwatch stops the notifications.
+	Unwatch(ctx context.Context) error
+}
+
+// WatchOptions says what to be notified about.
+type WatchOptions struct {
+	// Topic is the provider's notification topic, e.g. a Pub/Sub topic name
+	// (projects/<project>/topics/<topic>).
+	Topic string
+	// Folder is the folder the mail-new source reads ("" is the inbox).
+	Folder string
+}
+
+// Watch is a notification watch the provider accepted.
+type Watch struct {
+	// ExpiresAt is when the provider stops notifying unless renewed.
+	ExpiresAt time.Time
+	// RenewAfter is when the host should renew: well before ExpiresAt.
+	RenewAfter time.Time
+}

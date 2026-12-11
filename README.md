@@ -156,7 +156,9 @@ Import a provider to register it: `import _ "github.com/flowdsl/integrations/msg
 - **Read-only reads.** mail-new and mail-list-recent never touch `UNREAD`.
 - **The token stays on the Gmail API host**, and errors never contain it or query strings. 429 and per-user rate limits (403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`; a 401 is `connect.ErrNeedsReconnect`.
 
-What `gmail` can't do, also in `connect.Providers["google"].Limits`: reply drafts don't quote the original; forwards attach the original as a `.eml`; polling only (no Pub/Sub push).
+What `gmail` can't do, also in `connect.Providers["google"].Limits`: reply drafts don't quote the original; forwards attach the original as a `.eml`.
+
+**Push.** `gmail.Client` also implements `mail.Pusher`: `Watch` (`users.watch` on the folder's label, topic `projects/<p>/topics/<t>`; the host renews it daily, `gmail.WatchRenewEvery`) and `Unwatch` (`users.stop`). `gmail.ParsePush` reads the Pub/Sub push request into `{emailAddress, historyId}`. A push only wakes the host's poll; it carries no mail, and how the poll reads mail is unchanged. The host authenticates the push request, maps the address to its installations and keeps a slower poll as the safety net. Gmail publishes from `gmail-api-push@system.gserviceaccount.com`, which needs the Pub/Sub Publisher role on the topic.
 
 Gmail scopes (`oauth.GoogleWorkspace`): `gmail.readonly` for reading, `gmail.modify` for labels and moves, `gmail.compose` for drafts and sends. Draft, send and forward also need `gmail.readonly`: a reply reads the original's thread headers, a forward reads the original, and a retried send looks for the sent message. All three are **restricted** scopes: public use needs Google's app verification and a yearly security assessment (CASA).
 
