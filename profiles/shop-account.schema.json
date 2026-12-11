@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/shop-account.schema.json",
+  "title": "shop-account",
+  "description": "Profile kind for a connected online shop. The host keeps it, secrets encrypted, and resolves it for a node at run time. Today: Magento Open Source / Adobe Commerce, through an Integration the store owner creates in the Magento admin.",
+  "type": "object",
+  "required": [
+    "provider",
+    "baseUrl"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "magento"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "baseUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "title": "Store address",
+      "description": "The shop's own address, e.g. https://shop.example.com. HTTPS only, a public domain name.",
+      "x-ui": {
+        "order": 1
+      }
+    },
+    "storeCode": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "title": "Store view",
+      "description": "Only for shops with several store views: the code of the one to read names in. Empty: the default.",
+      "x-ui": {
+        "order": 2
+      }
+    },
+    "consumerKey": {
+      "type": "string",
+      "title": "Consumer key",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 3,
+        "group": "Integration"
+      }
+    },
+    "consumerSecret": {
+      "type": "string",
+      "title": "Consumer secret",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 4,
+        "group": "Integration"
+      }
+    },
+    "accessToken": {
+      "type": "string",
+      "title": "Access token",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 5,
+        "group": "Integration"
+      }
+    },
+    "tokenSecret": {
+      "type": "string",
+      "title": "Access token secret",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 6,
+        "group": "Integration"
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The resources the Integration was found to allow when it was connected (filled by the host).",
+      "x-ui": {
+        "order": 7,
+        "readOnly": true
+      }
+    }
+  }
+}

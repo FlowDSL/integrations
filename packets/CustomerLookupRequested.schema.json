@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/CustomerLookupRequested.schema.json",
+  "title": "CustomerLookupRequested",
+  "description": "Find the shop's customer record for an email.",
+  "type": "object",
+  "required": [
+    "email"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "email": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254
+    }
+  }
+}

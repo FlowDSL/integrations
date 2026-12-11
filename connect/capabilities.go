@@ -6,6 +6,7 @@ import "sort"
 const (
 	KindMail     = "mail-account"
 	KindCalendar = "calendar-account"
+	KindShop     = "shop-account"
 )
 
 // Capability words. A flow lists the ones it needs on each account
@@ -21,6 +22,11 @@ const (
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
 	CapWrite    = "write"    // calendar-create-event
+
+	// Shops: read-only today.
+	CapOrders    = "orders"    // shop-order-lookup: an order, its status and tracking
+	CapStock     = "stock"     // shop-low-stock: stock levels
+	CapCustomers = "customers" // shop-customer: a customer record by email
 )
 
 // Need is the profile kind and capability a node needs on its account.
@@ -42,6 +48,9 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/calendar-freebusy":     {KindCalendar, CapFreeBusy},
 	"flowdsl/calendar-create-event": {KindCalendar, CapWrite},
 	"flowdsl/calendar-respond":      {KindCalendar, CapSend},
+	"flowdsl/shop-order-lookup":     {KindShop, CapOrders},
+	"flowdsl/shop-low-stock":        {KindShop, CapStock},
+	"flowdsl/shop-customer":         {KindShop, CapCustomers},
 }
 
 // ProviderInfo is what one provider offers. It is data, so a host can list
@@ -142,6 +151,23 @@ var Providers = map[string]ProviderInfo{
 			"If the process stops after the SMTP server accepted a message and before its copy reached Sent, a retry can send it again. Graph and Gmail don't have this window.",
 			"New mail is checked by polling; IMAP IDLE (push) is not used yet.",
 			"TLS is required: ports 993 and 465 use TLS from the start, 143, 587 and 25 must offer STARTTLS. Servers on private or loopback addresses are refused unless the host allows them.",
+		},
+	},
+	Magento: {
+		Name:  Magento,
+		Title: "Magento Open Source / Adobe Commerce",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindShop: {CapOrders, CapStock, CapCustomers},
+		},
+		Limits: []string{
+			"Read-only: the connector sends only GET requests. It never changes an order, a refund, stock or a customer.",
+			"The store owner creates an Integration in the Magento admin and ticks the resources it may use; the connector signs every request with that Integration's keys (OAuth 1.0a, HMAC-SHA256).",
+			"Magento has no read-only permission for shipments: the resource that lets the connector read tracking also lets the key add shipments. Without it, orders are found but come without tracking.",
+			"Orders are checked by polling; Adobe I/O Events and Commerce webhooks are Adobe Commerce only and are not used.",
+			"Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS instead of an Integration and is not supported yet.",
+			"The store must be on HTTPS at a public address. Stores on private or loopback addresses are refused unless the host allows them, and redirects are not followed.",
+			"Magento does not record delivery: an order is shipped once the store has shipped it; the carrier's own page says whether it arrived.",
 		},
 	},
 }

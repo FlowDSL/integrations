@@ -1,0 +1,37 @@
+# Source for nodes/shop-customer.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-customer
+name: "Shop: find a customer"
+version: 0.1.0
+summary: Finds the shop's customer record for an email.
+description: >-
+  Says whether the shop has a customer account with that email and returns its name, customer group, store view and,
+  on Adobe Commerce B2B, its company. Never addresses, phone numbers or dates of birth. Read-only.
+kind: integration
+language: go
+icon: user-search
+color: "#F97316"
+tags: [shop, ecommerce, customers, read]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopCustomer
+  supports: [proc, grpc]
+inputs:
+  - name: CustomerLookupRequested
+    description: The email to look up.
+outputs:
+  - name: CustomerLookup
+    description: The customer, if the shop has one with that email.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+published: false
+x-providers:
+  magento: planned

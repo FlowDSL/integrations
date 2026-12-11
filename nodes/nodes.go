@@ -28,12 +28,14 @@ import (
 
 	"github.com/flowdsl/flowdsl-go/pkg/node"
 	"github.com/flowdsl/integrations/connect"
+	"github.com/flowdsl/integrations/egress"
 	"github.com/flowdsl/integrations/mail"
 
 	// Providers register themselves for their account provider name.
 	_ "github.com/flowdsl/integrations/gcal"
 	_ "github.com/flowdsl/integrations/gmail"
 	_ "github.com/flowdsl/integrations/imapsmtp"
+	_ "github.com/flowdsl/integrations/magento"
 	_ "github.com/flowdsl/integrations/msgraph"
 )
 
@@ -58,6 +60,7 @@ func New(d Deps) map[string]Handler {
 		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
 		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d},
+		&ShopOrderLookup{deps: d}, &ShopLowStock{deps: d}, &ShopCustomer{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {
@@ -167,6 +170,10 @@ func classify(ctx context.Context, d Deps, profileID string, err error) error {
 			_ = d.Credentials.Invalid(ctx, profileID, err)
 		}
 		return node.NewNodeError(node.ErrCodePermanent, "the account needs connecting again", err)
+	case errors.Is(err, connect.ErrNotAllowed):
+		return node.NewNodeError(node.ErrCodePermanent, "the connected account is not allowed to read this: "+err.Error(), err)
+	case errors.Is(err, egress.ErrBlockedHost):
+		return node.NewNodeError(node.ErrCodePermanent, "the account's address is not on the public internet", err)
 	case errors.Is(err, connect.ErrNotApproved):
 		return node.NewNodeError(node.ErrCodePermanent, "refused: the owner has not approved this", err)
 	case errors.Is(err, mail.ErrNoReplyRecipient):

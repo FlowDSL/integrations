@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/CustomerLookup.schema.json",
+  "title": "CustomerLookup",
+  "description": "The customer with that email, if the shop has one. No address, phone or date of birth.",
+  "type": "object",
+  "required": [
+    "found",
+    "email"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "found": {
+      "type": "boolean"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254
+    },
+    "customer": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "firstName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "lastName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The customer group, e.g. wholesale; prices and terms may depend on it."
+        },
+        "storeCode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "companyId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Adobe Commerce B2B: the company the customer belongs to."
+        }
+      }
+    }
+  }
+}

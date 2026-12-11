@@ -1,0 +1,333 @@
+{
+  "id": "flowdsl/shop-order-lookup",
+  "name": "Shop: find an order",
+  "version": "0.1.0",
+  "summary": "Finds the asker's order, its status and tracking, only if the order's email is theirs.",
+  "description": "Looks the order up by its number, or takes the asker's newest order when they gave none. The order comes back only when its email matches the email of the person who asked; on a mismatch the node says so and returns nothing about the order, so another customer's order can never reach a model or a reply. Returns what an answer needs (status, items, totals, shipments and tracking numbers), never addresses, phone numbers or payment details. Read-only.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "package-search",
+  "color": "#F97316",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "orders",
+    "tracking",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopOrderLookup",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "OrderLookupRequested",
+      "description": "Who asked, and the order number if they gave one.",
+      "schema": {
+        "title": "OrderLookupRequested",
+        "description": "Find an order for the person who asked. The order is returned only when its email matches theirs.",
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "description": "The address the question came from. The order's email must match it."
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The order number the person gave, e.g. 000000145. Empty: their most recent order."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "OrderLookup",
+      "description": "The order when it is theirs; otherwise only whether it was not found or belongs to another email.",
+      "schema": {
+        "title": "OrderLookup",
+        "description": "The order, only when it belongs to the person who asked. On a mismatch or a miss nothing about any order is returned.",
+        "type": "object",
+        "required": [
+          "match",
+          "lookedUpBy",
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "enum": [
+              "match",
+              "email_mismatch",
+              "not_found"
+            ],
+            "description": "email_mismatch: an order with that number exists but under another email; nothing about it is returned."
+          },
+          "lookedUpBy": {
+            "enum": [
+              "orderNumber",
+              "email"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "As asked."
+          },
+          "ordersForEmail": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Looked up by email: how many orders that email has (the newest is returned)."
+          },
+          "order": {
+            "type": "object",
+            "required": [
+              "number",
+              "status",
+              "statusCode",
+              "placedAt",
+              "currency",
+              "grandTotal",
+              "items",
+              "shipments"
+            ],
+            "additionalProperties": false,
+            "description": "Only what an answer about the order needs: no address, phone or payment details.",
+            "properties": {
+              "number": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The order number the customer sees."
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "processing",
+                  "partly_shipped",
+                  "shipped",
+                  "on_hold",
+                  "cancelled",
+                  "refunded",
+                  "unknown"
+                ],
+                "description": "The order's state in words every shop shares. Shipped means the shop shipped it; delivery is the carrier's to say."
+              },
+              "statusCode": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The shop's own status code, e.g. complete or a custom one."
+              },
+              "placedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "storeCode": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The store view the order was placed in, where the shop has several."
+              },
+              "storeName": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 3,
+                "description": "ISO 4217 code of the currency the customer paid in."
+              },
+              "grandTotal": {
+                "type": "string",
+                "maxLength": 40,
+                "description": "Total in that currency, as a decimal string."
+              },
+              "refundedTotal": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "customerFirstName": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "For the greeting only."
+              },
+              "items": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "sku",
+                    "name",
+                    "qtyOrdered"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "sku": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "qtyOrdered": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "qtyShipped": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "qtyRefunded": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "price": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "description": "Unit price in the order's currency, as a decimal string."
+                    }
+                  }
+                }
+              },
+              "shipments": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "shippedAt",
+                    "tracks"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "number": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "shippedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "tracks": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "carrier",
+                          "number"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "carrier": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "The carrier as the shop names it, e.g. United Parcel Service."
+                          },
+                          "carrierCode": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "description": "The shop's code for the carrier, e.g. ups, or custom."
+                          },
+                          "number": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "The tracking number."
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri",
+                            "description": "A tracking link, only when the node's trackingLinks setting has one for this carrier."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "tracking": {
+                "enum": [
+                  "included",
+                  "not_allowed"
+                ],
+                "description": "not_allowed: the shop's key may not read shipments, so shipments is empty whatever was shipped."
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here.",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "trackingLinks": {
+        "type": "object",
+        "title": "Tracking links",
+        "description": "Optional. For each carrier code your shop uses (e.g. ups, dhl, custom), a tracking page with {number} where the tracking number goes, e.g. https://carrier.example/track?n={number}. Carriers without one get the number only.",
+        "maxProperties": 30,
+        "propertyNames": {
+          "pattern": "^[a-z0-9_-]{1,64}$"
+        },
+        "additionalProperties": {
+          "type": "string",
+          "pattern": "^https://.*\\{number\\}",
+          "maxLength": 500
+        },
+        "x-ui": {
+          "order": 1
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "magento": [
+      "Magento_Sales::actions_view",
+      "Magento_Sales::shipment"
+    ]
+  },
+  "x-providers": {
+    "magento": "planned"
+  }
+}

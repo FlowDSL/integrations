@@ -1,6 +1,6 @@
 # FlowDSL integrations
 
-Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts: Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP.
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, any mailbox over IMAP + SMTP) and for online shops (Magento Open Source / Adobe Commerce, read-only).
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
@@ -21,6 +21,9 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
 | `flowdsl/calendar-create-event` | action | `EventRequested` → `EventCreated` | Add to the owner's own calendar, no invitations sent |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
+| `flowdsl/shop-order-lookup` | integration | `OrderLookupRequested` → `OrderLookup` | The asker's order, status and tracking, **only if the order's email is theirs** |
+| `flowdsl/shop-low-stock` | integration | `StockRequested` → `StockLevels` | Products at or below a quantity, lowest first |
+| `flowdsl/shop-customer` | integration | `CustomerLookupRequested` → `CustomerLookup` | The shop's customer record for an email (no address or phone) |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -34,7 +37,7 @@ Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.jso
 | Saved presets through `x-profile-kind` | the **account** is a profile of kind `mail-account` or `calendar-account` ([`profiles/`](profiles)). The host fills the picker with the owner's connected accounts |
 | Secrets as `format: password` + `x-ui.secret: true` | only inside account profiles. CI fails a node whose settings look like a credential |
 | camelCase fields, PascalCase packets | the same |
-| Permission scopes per provider: `x-scopes` ([spec](https://github.com/flowdsl/spec/blob/main/docs/reference/revisions.md#66-node-manifests)) | generated from the Go scope tables (`oauth/providers.go` → `scopes.json` → each manifest), so a tool that doesn't run Go sees what a node needs |
+| Permission scopes per provider: `x-scopes` ([spec](https://github.com/flowdsl/spec/blob/main/docs/reference/revisions.md#66-node-manifests)) | generated from the Go scope tables (`oauth/providers.go`, and `magento.ACL` for the Magento admin resources a shop node reads with → `scopes.json` → each manifest), so a tool that doesn't run Go sees what a node needs. Each table lists the profile kinds it covers (`kinds`); a node gets the tables of its kind |
 | Strict semver, classes computed by the [compatibility rules](https://github.com/flowdsl/spec/blob/main/docs/reference/revisions.md#6-compatibility) | CI refuses a manifest change whose version bump is too small ([Versions and releases](#versions-and-releases)) |
 
 ## Running the nodes
@@ -96,6 +99,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Gmail | [`gmail`](gmail) | ✓ | — | library done, passes the conformance suite against a stateful fake of the Gmail API; no live mailbox test yet |
 | Google Calendar | [`gcal`](gcal) | — | free/busy only | `FreeBusy` done, tested against a fake Calendar API; adding events and answering invitations not built; no live calendar test yet |
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
+| Magento Open Source / Adobe Commerce | [`magento`](magento) | shop (read-only) | — | library done, tested against a fake store built from Magento's documented service contracts; no live store test yet |
 
 ### Capabilities: one account, many flows
 
@@ -113,6 +117,9 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `freebusy` | calendar-account | calendar-freebusy |
 | `write` | calendar-account | calendar-create-event |
 | `send` | calendar-account | calendar-respond (with approval) |
+| `orders` | shop-account | shop-order-lookup |
+| `stock` | shop-account | shop-low-stock |
+| `customers` | shop-account | shop-customer |
 
 - `connect.NodeNeeds` maps each node to its kind and capability.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
@@ -187,6 +194,41 @@ What `imapsmtp` can't do, also listed in `connect.Providers["imap-smtp"].Limits`
 - Polling only, no IMAP IDLE yet.
 
 Graph permissions each operation needs (delegated): `Mail.Read` for reading, `Mail.ReadWrite` for labels, moves and drafts, `Mail.Send` for send and forward, `Calendars.ReadBasic` for free/busy, `Calendars.ReadWrite` for events and answers.
+
+**How `magento` keeps the safety rules on a Magento 2 store:**
+- **Read-only.** The client sends GET requests only, and refuses any other method in code. No packet, setting or bug can cancel, refund, ship or change stock through it.
+- **The store owner's own Integration.** The owner creates an Integration in the Magento admin (System > Extensions > Integrations), ticks only the read resources, activates it and copies its four keys. Requests are signed with them (OAuth 1.0a, HMAC-SHA256, as Adobe documents for Integration tokens). The tokens don't expire. No Adobe app review or Marketplace listing is involved, so it works on self-hosted Magento Open Source. An account with only an access token is sent as a Bearer token, for stores that allow "OAuth access tokens as standalone Bearer tokens".
+- **The order goes only to its owner.** `shop-order-lookup` compares the order's email with the asker's (`shop.SameEmail`: case and surrounding space only, no dot or +tag folding). On a mismatch it returns `email_mismatch` and no order, and the node drops an order a provider returned anyway. A short number ("145" for "000000145") is matched only among the asker's own orders. Where two store views use the same order number, the one with the asker's email is taken.
+- **Only what an answer needs.** Order lookups return status, items, totals, store view, currency and tracking. Addresses, phone numbers and payment details are never read into a packet; customer lookups leave out addresses and dates of birth.
+- **Public HTTPS only.** `ParseBaseURL` takes `https://` and a domain name only: no IP address, localhost, user name, query or fragment. Requests go through [`egress`](egress): the address is checked after DNS (no loopback, private, link-local, carrier-grade NAT, metadata or documentation ranges), no proxy, and redirects are not followed, so the signed request never reaches another host.
+- **Errors.**
+  - A 401 that names a resource is `ErrNotAllowed` (`connect.ErrNotAllowed`), with the resource.
+  - Any other 401 is `connect.ErrNeedsReconnect`.
+  - Magento answers wrong keys as if from a guest, so `Check` reports "nothing allowed" as `ErrNothingAllowed`, which also matches `ErrNeedsReconnect`.
+  - 429 and 503 are retried after `Retry-After`.
+  - Errors never contain the keys, the signature or the query string.
+- **Optional parts degrade, they don't fail.** Without `Magento_Sales::shipment`, orders come with `tracking: not_allowed`. Without `Magento_Catalog::products`, stock comes without names.
+
+ACL resources (`magento.ACL`, written into each shop manifest as `x-scopes.magento`; route resources from `webapi.xml` in magento/magento2 2.4-develop and magento/inventory):
+
+| Resource | For |
+|---|---|
+| `Magento_Backend::store` | store views (names and codes) |
+| `Magento_Sales::actions_view` | orders |
+| `Magento_Sales::shipment` | shipments and tracking, optional. Magento has no read-only variant: the same resource allows adding shipments and tracks. The connector never does |
+| `Magento_InventoryApi::source` | stock per source (Magento's inventory modules, the default since 2.3) |
+| `Magento_Catalog::catalog_inventory` + `Magento_Catalog::products` | stock on stores with the inventory modules off |
+| `Magento_Catalog::products` | product names and attributes, optional |
+| `Magento_Customer::customer` | customers |
+
+`magento.Check` signs in, reads the store views and tries one small read per resource. A host shows the owner what the Integration allows before saving it, and keeps the allowed resources on the profile. `magento.Capabilities(resources)` turns them into capabilities.
+
+What `magento` can't do, also in `connect.Providers["magento"].Limits`:
+- No writes: refunds, credit memos, cancellations and returns are left to the owner in the Magento admin.
+- Polling only. Adobe I/O Events and Commerce webhooks are Adobe Commerce only.
+- Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS and is not supported.
+- Magento records no delivery: `shipped` means the store shipped it.
+- Not yet verified against a live store: how Magento checks the signature of nested `searchCriteria[...]` query keys. If a store refuses them, the fallback is the Bearer setting.
 
 ## Connecting accounts (OAuth)
 
@@ -266,12 +308,15 @@ packets/*.schema.json  packet schemas; _defs.json holds shared parts
 profiles/*.schema.json account profile kinds
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
-mail/, calendar/       provider-neutral interfaces; providers register here
+mail/, calendar/, shop/  provider-neutral interfaces; providers register here
 nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
 gmail/                 Gmail provider (Gmail API)
 gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
+shop/                  provider-neutral shop interface (shop-* nodes)
+magento/               Magento Open Source / Adobe Commerce provider (REST, read-only)
+egress/                public-address guard for connectors that call an address the owner typed
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate

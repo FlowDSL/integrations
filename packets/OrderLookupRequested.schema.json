@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OrderLookupRequested.schema.json",
+  "title": "OrderLookupRequested",
+  "description": "Find an order for the person who asked. The order is returned only when its email matches theirs.",
+  "type": "object",
+  "required": [
+    "email"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "email": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254,
+      "description": "The address the question came from. The order's email must match it."
+    },
+    "orderNumber": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "The order number the person gave, e.g. 000000145. Empty: their most recent order."
+    }
+  }
+}

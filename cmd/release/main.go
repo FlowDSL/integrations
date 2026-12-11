@@ -30,6 +30,7 @@ import (
 	"github.com/flowdsl/flowdsl-go/pkg/semver"
 
 	"github.com/flowdsl/integrations/connect"
+	"github.com/flowdsl/integrations/magento"
 	"github.com/flowdsl/integrations/oauth"
 )
 
@@ -79,6 +80,7 @@ type ScopesDoc struct {
 
 // ProviderTable is one provider's scope table.
 type ProviderTable struct {
+	Kinds   []string            `json:"kinds"`
 	Base    []string            `json:"base"`
 	Nodes   map[string][]string `json:"nodes"`
 	Implies map[string][]string `json:"implies"`
@@ -94,9 +96,19 @@ func scopesDoc() ScopesDoc {
 		if !ok {
 			continue
 		}
-		doc.Providers[p] = ProviderTable{Base: orEmpty(t.Base), Nodes: t.Nodes, Implies: t.Implies}
+		doc.Providers[p] = ProviderTable{Kinds: t.Kinds, Base: orEmpty(t.Base), Nodes: t.Nodes, Implies: t.Implies}
 	}
+	// Not OAuth, but the same idea: the Magento admin resources each shop
+	// node reads with.
+	doc.Providers[connect.Magento] = ProviderTable{Kinds: magento.ACL.Kinds, Base: magento.ACL.Base, Nodes: magento.ACL.Nodes, Implies: orEmptyMap(magento.ACL.Implies)}
 	return doc
+}
+
+func orEmptyMap(m map[string][]string) map[string][]string {
+	if m == nil {
+		return map[string][]string{}
+	}
+	return m
 }
 
 func orEmpty(s []string) []string {

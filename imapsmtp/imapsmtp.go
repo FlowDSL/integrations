@@ -28,6 +28,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"github.com/flowdsl/integrations/egress"
 	"net"
 	"net/netip"
 	"strconv"
@@ -230,45 +231,15 @@ func (c *Client) dial(ctx context.Context, e endpoint) (net.Conn, error) {
 
 // guard runs after DNS resolution, on the address actually dialled, so a
 // name that resolves (or re-resolves) to a private address is refused.
-func guard(_, address string, _ syscall.RawConn) error {
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		return ErrBlockedHost
-	}
-	ip, err := netip.ParseAddr(host)
-	if err != nil || !Public(ip) {
+func guard(network, address string, c syscall.RawConn) error {
+	if egress.Guard(network, address, c) != nil {
 		return ErrBlockedHost
 	}
 	return nil
 }
 
-var nonPublic = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"),
-	netip.MustParsePrefix("100.64.0.0/10"), // carrier-grade NAT, tailnets
-	netip.MustParsePrefix("192.0.0.0/24"),
-	netip.MustParsePrefix("192.0.2.0/24"),
-	netip.MustParsePrefix("198.18.0.0/15"),
-	netip.MustParsePrefix("198.51.100.0/24"),
-	netip.MustParsePrefix("203.0.113.0/24"),
-	netip.MustParsePrefix("240.0.0.0/4"),
-	netip.MustParsePrefix("64:ff9b::/96"), // NAT64 can reach private IPv4
-	netip.MustParsePrefix("2001:db8::/32"),
-}
-
-// Public reports whether ip is a public unicast address.
-func Public(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	if !ip.IsValid() || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
-		return false
-	}
-	for _, p := range nonPublic {
-		if p.Contains(ip) {
-			return false
-		}
-	}
-	return true
-}
+// Public reports whether ip is a public unicast address (egress.Public).
+func Public(ip netip.Addr) bool { return egress.Public(ip) }
 
 // session opens an authenticated IMAP connection, runs fn and logs out.
 func (c *Client) session(ctx context.Context, fn func(s *session) error) error {

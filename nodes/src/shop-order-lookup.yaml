@@ -1,0 +1,49 @@
+# Source for nodes/shop-order-lookup.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-order-lookup
+name: "Shop: find an order"
+version: 0.1.0
+summary: Finds the asker's order, its status and tracking, only if the order's email is theirs.
+description: >-
+  Looks the order up by its number, or takes the asker's newest order when they gave none. The order comes back only
+  when its email matches the email of the person who asked; on a mismatch the node says so and returns nothing about
+  the order, so another customer's order can never reach a model or a reply. Returns what an answer needs (status,
+  items, totals, shipments and tracking numbers), never addresses, phone numbers or payment details. Read-only.
+kind: integration
+language: go
+icon: package-search
+color: "#F97316"
+tags: [shop, ecommerce, orders, tracking, read]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopOrderLookup
+  supports: [proc, grpc]
+inputs:
+  - name: OrderLookupRequested
+    description: Who asked, and the order number if they gave one.
+outputs:
+  - name: OrderLookup
+    description: The order when it is theirs; otherwise only whether it was not found or belongs to another email.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    trackingLinks:
+      type: object
+      title: Tracking links
+      description: >-
+        Optional. For each carrier code your shop uses (e.g. ups, dhl, custom), a tracking page with {number} where the
+        tracking number goes, e.g. https://carrier.example/track?n={number}. Carriers without one get the number only.
+      maxProperties: 30
+      propertyNames: { pattern: '^[a-z0-9_-]{1,64}$' }
+      additionalProperties: { type: string, pattern: '^https://.*\{number\}', maxLength: 500 }
+      x-ui: { order: 1 }
+published: false
+x-providers:
+  magento: planned

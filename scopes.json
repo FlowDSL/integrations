@@ -2,6 +2,10 @@
   "$comment": "Generated from oauth/providers.go by `go run ./cmd/release scopes`. Do not edit.",
   "providers": {
     "google": {
+      "kinds": [
+        "mail-account",
+        "calendar-account"
+      ],
       "base": [
         "openid",
         "email"
@@ -54,7 +58,33 @@
         ]
       }
     },
+    "magento": {
+      "kinds": [
+        "shop-account"
+      ],
+      "base": [
+        "Magento_Backend::store"
+      ],
+      "nodes": {
+        "flowdsl/shop-customer": [
+          "Magento_Customer::customer"
+        ],
+        "flowdsl/shop-low-stock": [
+          "Magento_InventoryApi::source",
+          "Magento_Catalog::products"
+        ],
+        "flowdsl/shop-order-lookup": [
+          "Magento_Sales::actions_view",
+          "Magento_Sales::shipment"
+        ]
+      },
+      "implies": {}
+    },
     "microsoft-365": {
+      "kinds": [
+        "mail-account",
+        "calendar-account"
+      ],
       "base": [
         "openid",
         "profile",

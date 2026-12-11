@@ -171,3 +171,125 @@ type EventResponded struct {
 	Response string    `json:"response"`
 	SentAt   time.Time `json:"sentAt"`
 }
+
+// OrderLookupRequested asks shop-order-lookup for the order of the person
+// who wrote. Email is theirs; the order is returned only when it matches.
+type OrderLookupRequested struct {
+	Email       string `json:"email"`
+	OrderNumber string `json:"orderNumber,omitempty"`
+}
+
+// Order lookup outcomes.
+const (
+	OrderMatch         = "match"
+	OrderEmailMismatch = "email_mismatch"
+	OrderNotFound      = "not_found"
+)
+
+// OrderLookup is the order when it belongs to the person who asked. On a
+// mismatch or a miss, Order is nil: nothing about any order leaves the
+// node.
+type OrderLookup struct {
+	Match          string     `json:"match"`
+	LookedUpBy     string     `json:"lookedUpBy"`
+	Email          string     `json:"email"`
+	OrderNumber    string     `json:"orderNumber,omitempty"`
+	OrdersForEmail int        `json:"ordersForEmail,omitempty"`
+	Order          *ShopOrder `json:"order,omitempty"`
+}
+
+// ShopOrder is what an answer about an order needs: no address, phone or
+// payment details.
+type ShopOrder struct {
+	Number            string         `json:"number"`
+	Status            string         `json:"status"`
+	StatusCode        string         `json:"statusCode"`
+	PlacedAt          time.Time      `json:"placedAt"`
+	UpdatedAt         *time.Time     `json:"updatedAt,omitempty"`
+	StoreCode         string         `json:"storeCode,omitempty"`
+	StoreName         string         `json:"storeName,omitempty"`
+	Currency          string         `json:"currency"`
+	GrandTotal        string         `json:"grandTotal"`
+	RefundedTotal     string         `json:"refundedTotal,omitempty"`
+	CustomerFirstName string         `json:"customerFirstName,omitempty"`
+	Items             []OrderItem    `json:"items"`
+	Shipments         []ShopShipment `json:"shipments"`
+	Tracking          string         `json:"tracking,omitempty"`
+}
+
+// Shared order states (ShopOrder.Status).
+const (
+	StatusPending       = "pending"
+	StatusProcessing    = "processing"
+	StatusPartlyShipped = "partly_shipped"
+	StatusShipped       = "shipped"
+	StatusOnHold        = "on_hold"
+	StatusCancelled     = "cancelled"
+	StatusRefunded      = "refunded"
+	StatusUnknown       = "unknown"
+)
+
+type OrderItem struct {
+	SKU         string  `json:"sku"`
+	Name        string  `json:"name"`
+	QtyOrdered  float64 `json:"qtyOrdered"`
+	QtyShipped  float64 `json:"qtyShipped,omitempty"`
+	QtyRefunded float64 `json:"qtyRefunded,omitempty"`
+	Price       string  `json:"price,omitempty"`
+}
+
+type ShopShipment struct {
+	Number    string      `json:"number,omitempty"`
+	ShippedAt time.Time   `json:"shippedAt"`
+	Tracks    []ShopTrack `json:"tracks"`
+}
+
+type ShopTrack struct {
+	Carrier     string `json:"carrier"`
+	CarrierCode string `json:"carrierCode,omitempty"`
+	Number      string `json:"number"`
+	URL         string `json:"url,omitempty"`
+}
+
+// StockRequested asks shop-low-stock for products at or below AtOrBelow.
+type StockRequested struct {
+	AtOrBelow float64  `json:"atOrBelow"`
+	SKUs      []string `json:"skus,omitempty"`
+}
+
+type StockLevels struct {
+	CheckedAt time.Time   `json:"checkedAt"`
+	AtOrBelow float64     `json:"atOrBelow"`
+	Inventory string      `json:"inventory,omitempty"`
+	Items     []StockItem `json:"items"`
+	Truncated bool        `json:"truncated"`
+}
+
+type StockItem struct {
+	SKU        string            `json:"sku"`
+	Name       string            `json:"name,omitempty"`
+	Quantity   float64           `json:"quantity"`
+	Source     string            `json:"source,omitempty"`
+	InStock    bool              `json:"inStock"`
+	Attributes map[string]string `json:"attributes,omitempty"`
+}
+
+type CustomerLookupRequested struct {
+	Email string `json:"email"`
+}
+
+type CustomerLookup struct {
+	Found    bool          `json:"found"`
+	Email    string        `json:"email"`
+	Customer *ShopCustomer `json:"customer,omitempty"`
+}
+
+type ShopCustomer struct {
+	ID        string     `json:"id"`
+	FirstName string     `json:"firstName,omitempty"`
+	LastName  string     `json:"lastName,omitempty"`
+	GroupID   string     `json:"groupId,omitempty"`
+	StoreCode string     `json:"storeCode,omitempty"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	CompanyID string     `json:"companyId,omitempty"`
+}

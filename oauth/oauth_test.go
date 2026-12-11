@@ -271,11 +271,17 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 		if !ok {
 			t.Fatalf("no table for %s", p)
 		}
-		if _, missing := tbl.For(ids...); len(missing) > 0 {
+		var covered []string
+		for _, id := range ids {
+			if slices.Contains(tbl.Kinds, connect.NodeNeeds[id].Kind) {
+				covered = append(covered, id)
+			}
+		}
+		if _, missing := tbl.For(covered...); len(missing) > 0 {
 			t.Errorf("%s: no scopes for %v", p, missing)
 		}
-		if len(tbl.Nodes) != len(ids) {
-			t.Errorf("%s: %d entries for %d manifests", p, len(tbl.Nodes), len(ids))
+		if len(tbl.Nodes) != len(covered) {
+			t.Errorf("%s: %d entries for %d manifests of its kinds", p, len(tbl.Nodes), len(covered))
 		}
 	}
 	if _, ok := Scopes(connect.IMAPSMTP); ok {

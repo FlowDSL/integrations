@@ -1,0 +1,46 @@
+# Source for nodes/shop-low-stock.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-low-stock
+name: "Shop: low stock"
+version: 0.1.0
+summary: Lists products whose stock is at or below a quantity, lowest first.
+description: >-
+  Reads stock levels and returns the products at or below the quantity asked, lowest first, with their names and up to
+  five product attributes you name (for example a supplier). Shops that keep stock per source (warehouse) get one line
+  per product and source. Read-only: it changes no stock.
+kind: integration
+language: go
+icon: package-minus
+color: "#F97316"
+tags: [shop, ecommerce, stock, inventory, read]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopLowStock
+  supports: [proc, grpc]
+inputs:
+  - name: StockRequested
+    description: The quantity to compare with, and optionally which products.
+outputs:
+  - name: StockLevels
+    description: The products at or below it.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    maxItems: { type: integer, title: At most, default: 100, minimum: 1, maximum: 300, x-ui: { order: 1 } }
+    attributes:
+      type: array
+      title: Product attributes to include
+      description: Attribute codes, e.g. supplier or manufacturer. Only these are copied.
+      maxItems: 5
+      items: { type: string, pattern: '^[a-z][a-z0-9_]{0,59}$' }
+      x-ui: { order: 2 }
+published: false
+x-providers:
+  magento: planned

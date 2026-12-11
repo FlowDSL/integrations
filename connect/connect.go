@@ -14,11 +14,13 @@ const (
 	Microsoft365 = "microsoft-365"
 	Google       = "google"
 	IMAPSMTP     = "imap-smtp"
+	Magento      = "magento"
 )
 
-// Account is a resolved mail-account or calendar-account profile. Secret
-// fields (AccessToken, RefreshToken, Password) must never be logged, put in a
-// packet or returned to a flow.
+// Account is a resolved mail-account, calendar-account or shop-account
+// profile. Secret fields (AccessToken, RefreshToken, Password, ConsumerKey,
+// ConsumerSecret, TokenSecret) must never be logged, put in a packet or
+// returned to a flow.
 type Account struct {
 	ProfileID string
 	Kind      string // "mail-account" or "calendar-account"
@@ -34,6 +36,16 @@ type Account struct {
 	IMAPPort, SMTPPort int
 	Security           string // "tls" or "starttls"
 	Username, Password string
+
+	// Shops (shop-account). BaseURL is the shop's own address, e.g.
+	// https://shop.example.com; StoreCode picks a store view where the
+	// shop has several (empty: the default). A Magento integration signs
+	// with ConsumerKey/ConsumerSecret and AccessToken/TokenSecret (OAuth
+	// 1.0a); the tokens don't expire, so there is nothing to refresh.
+	BaseURL                     string
+	StoreCode                   string
+	ConsumerKey, ConsumerSecret string
+	TokenSecret                 string
 }
 
 // Credentials is implemented by the host. A node calls Account with the
@@ -62,3 +74,8 @@ var ErrNeedsReconnect = errors.New("account needs reconnecting")
 // ErrNotApproved is returned by nodes that send in the owner's name when a
 // packet carries no approval.
 var ErrNotApproved = errors.New("send refused: no approval from the account owner")
+
+// ErrNotAllowed means the account works but may not use what the node
+// needs (a Magento integration without that resource ticked). The owner
+// widens the account's access, or the flow goes without that part.
+var ErrNotAllowed = errors.New("the connected account is not allowed to do this")

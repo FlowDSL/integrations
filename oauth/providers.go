@@ -55,6 +55,9 @@ func Google() Endpoint {
 // ScopeTable says which scopes each node needs on one provider, so a host
 // asks for the least access an installation's nodes require.
 type ScopeTable struct {
+	// Kinds are the profile kinds whose nodes the table covers; it has an
+	// entry for every node of those kinds and none for others.
+	Kinds []string
 	// Base is asked for on every connection (sign-in, refresh token).
 	Base []string
 	// Nodes maps a node manifest id to the scopes it needs.
@@ -107,7 +110,8 @@ func (t ScopeTable) For(nodeIDs ...string) (scopes []string, missing []string) {
 // flowdsl/mail-* and flowdsl/calendar-* nodes on Microsoft Graph. Short
 // scope names default to Graph on the v2.0 endpoint.
 var MicrosoftGraph = ScopeTable{
-	Base: []string{"openid", "profile", "email", "offline_access", "User.Read"},
+	Kinds: []string{connect.KindMail, connect.KindCalendar},
+	Base:  []string{"openid", "profile", "email", "offline_access", "User.Read"},
 	Nodes: map[string][]string{
 		"flowdsl/mail-new":              {"Mail.Read"},
 		"flowdsl/mail-get-thread":       {"Mail.Read"},
@@ -136,7 +140,8 @@ var MicrosoftGraph = ScopeTable{
 // verification and security assessment. calendar.freebusy and
 // calendar.events are sensitive scopes: public use needs app verification.
 var GoogleWorkspace = ScopeTable{
-	Base: []string{"openid", "email"},
+	Kinds: []string{connect.KindMail, connect.KindCalendar},
+	Base:  []string{"openid", "email"},
 	Nodes: map[string][]string{
 		"flowdsl/mail-new":         {"https://www.googleapis.com/auth/gmail.readonly"},
 		"flowdsl/mail-get-thread":  {"https://www.googleapis.com/auth/gmail.readonly"},

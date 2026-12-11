@@ -1,0 +1,145 @@
+{
+  "id": "flowdsl/shop-customer",
+  "name": "Shop: find a customer",
+  "version": "0.1.0",
+  "summary": "Finds the shop's customer record for an email.",
+  "description": "Says whether the shop has a customer account with that email and returns its name, customer group, store view and, on Adobe Commerce B2B, its company. Never addresses, phone numbers or dates of birth. Read-only.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "user-search",
+  "color": "#F97316",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "customers",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopCustomer",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "CustomerLookupRequested",
+      "description": "The email to look up.",
+      "schema": {
+        "title": "CustomerLookupRequested",
+        "description": "Find the shop's customer record for an email.",
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "CustomerLookup",
+      "description": "The customer, if the shop has one with that email.",
+      "schema": {
+        "title": "CustomerLookup",
+        "description": "The customer with that email, if the shop has one. No address, phone or date of birth.",
+        "type": "object",
+        "required": [
+          "found",
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "customer": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "firstName": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "lastName": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "groupId": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The customer group, e.g. wholesale; prices and terms may depend on it."
+              },
+              "storeCode": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "companyId": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "Adobe Commerce B2B: the company the customer belongs to."
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here.",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "magento": [
+      "Magento_Customer::customer"
+    ]
+  },
+  "x-providers": {
+    "magento": "planned"
+  }
+}

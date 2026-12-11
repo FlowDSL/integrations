@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/flowdsl/flowdsl-go/pkg/compat"
+	"github.com/flowdsl/integrations/connect"
 )
 
 func chdirRoot(t *testing.T) {
@@ -19,8 +21,8 @@ func chdirRoot(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(wd) })
 }
 
-// Every manifest has scopes on every OAuth provider, and every scope table
-// entry names a manifest that exists.
+// Every manifest has scopes on every provider table that covers its
+// profile kind, and every scope table entry names a manifest of those kinds.
 func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	chdirRoot(t)
 	ms, err := workingManifests()
@@ -29,13 +31,16 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	}
 	for prov, table := range scopesDoc().Providers {
 		for id := range ms {
-			if len(table.Nodes[id]) == 0 {
+			if covers(table, id) && len(table.Nodes[id]) == 0 {
 				t.Errorf("%s: no scopes for %s", prov, id)
 			}
 		}
 		for id := range table.Nodes {
 			if _, ok := ms[id]; !ok {
 				t.Errorf("%s: scopes for %s, which has no manifest", prov, id)
+			}
+			if !covers(table, id) {
+				t.Errorf("%s: scopes for %s, whose profile kind the table doesn't cover", prov, id)
 			}
 		}
 	}
@@ -55,7 +60,9 @@ func TestManifestScopesMatchTables(t *testing.T) {
 		json.Unmarshal(b, &got)
 		want := map[string][]string{}
 		for prov, table := range doc.Providers {
-			want[prov] = table.Nodes[id]
+			if covers(table, id) {
+				want[prov] = table.Nodes[id]
+			}
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: x-scopes %v, want %v (run go run ./cmd/release scopes && npm run build)", id, got, want)
@@ -146,7 +153,8 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 11 {
+	ms, _ := workingManifests()
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != len(ms) || len(ms) < 14 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {
@@ -154,4 +162,8 @@ func TestIndex(t *testing.T) {
 			t.Errorf("entry %+v", n)
 		}
 	}
+}
+
+func covers(t ProviderTable, id string) bool {
+	return slices.Contains(t.Kinds, connect.NodeNeeds[id].Kind)
 }

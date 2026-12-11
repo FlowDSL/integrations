@@ -40,6 +40,9 @@ func Set() component.Set {
 			Effect: component.EffectActsAsPerson, DryRunVerb: "create_event", Change: "event_created"},
 		{ID: "flowdsl/calendar-respond", Input: component.FieldsOf(packet.EventResponseApproved{}), New: build("flowdsl/calendar-respond"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "respond", Change: "responded"},
+		{ID: "flowdsl/shop-order-lookup", Input: component.FieldsOf(packet.OrderLookupRequested{}), New: build("flowdsl/shop-order-lookup")},
+		{ID: "flowdsl/shop-low-stock", Input: component.FieldsOf(packet.StockRequested{}), New: build("flowdsl/shop-low-stock")},
+		{ID: "flowdsl/shop-customer", Input: component.FieldsOf(packet.CustomerLookupRequested{}), New: build("flowdsl/shop-customer")},
 	}}
 }
 

@@ -1,0 +1,194 @@
+{
+  "id": "flowdsl/shop-low-stock",
+  "name": "Shop: low stock",
+  "version": "0.1.0",
+  "summary": "Lists products whose stock is at or below a quantity, lowest first.",
+  "description": "Reads stock levels and returns the products at or below the quantity asked, lowest first, with their names and up to five product attributes you name (for example a supplier). Shops that keep stock per source (warehouse) get one line per product and source. Read-only: it changes no stock.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "package-minus",
+  "color": "#F97316",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "stock",
+    "inventory",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopLowStock",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "StockRequested",
+      "description": "The quantity to compare with, and optionally which products.",
+      "schema": {
+        "title": "StockRequested",
+        "description": "Which stock to check.",
+        "type": "object",
+        "required": [
+          "atOrBelow"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "atOrBelow": {
+            "type": "number",
+            "description": "Return items whose quantity is at or below this."
+          },
+          "skus": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Only these products. Empty: every product."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "StockLevels",
+      "description": "The products at or below it.",
+      "schema": {
+        "title": "StockLevels",
+        "description": "Products at or below the asked quantity.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "atOrBelow",
+          "items",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atOrBelow": {
+            "type": "number"
+          },
+          "inventory": {
+            "enum": [
+              "sources",
+              "single"
+            ],
+            "description": "sources: quantities per source (Magento inventory with sources); single: one quantity per product."
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 300,
+            "items": {
+              "type": "object",
+              "required": [
+                "sku",
+                "quantity",
+                "inStock"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "The source (warehouse) code, with inventory by source."
+                },
+                "inStock": {
+                  "type": "boolean"
+                },
+                "attributes": {
+                  "type": "object",
+                  "maxProperties": 5,
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "description": "The product attributes named in the node's attributes setting, e.g. a supplier."
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More items matched than the node returns; the rest come next time or with a narrower list."
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here.",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "maxItems": {
+        "type": "integer",
+        "title": "At most",
+        "default": 100,
+        "minimum": 1,
+        "maximum": 300,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "attributes": {
+        "type": "array",
+        "title": "Product attributes to include",
+        "description": "Attribute codes, e.g. supplier or manufacturer. Only these are copied.",
+        "maxItems": 5,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,59}$"
+        },
+        "x-ui": {
+          "order": 2
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "magento": [
+      "Magento_InventoryApi::source",
+      "Magento_Catalog::products"
+    ]
+  },
+  "x-providers": {
+    "magento": "planned"
+  }
+}

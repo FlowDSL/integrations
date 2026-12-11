@@ -21,6 +21,9 @@ var types = map[string]any{
 	"MailSent": MailSent{}, "TimeRange": TimeRange{}, "BusySlots": BusySlots{},
 	"EventRequested": EventRequested{}, "EventCreated": EventCreated{},
 	"EventResponseApproved": EventResponseApproved{}, "EventResponded": EventResponded{},
+	"OrderLookupRequested": OrderLookupRequested{}, "OrderLookup": OrderLookup{},
+	"StockRequested": StockRequested{}, "StockLevels": StockLevels{},
+	"CustomerLookupRequested": CustomerLookupRequested{}, "CustomerLookup": CustomerLookup{},
 }
 
 func TestPacketsMatchSchemas(t *testing.T) {
