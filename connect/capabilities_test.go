@@ -76,7 +76,7 @@ func TestGoogleCalendarIsFreeBusyOnly(t *testing.T) {
 }
 
 func TestShopsOfferOrdersOnly(t *testing.T) {
-	for _, p := range []string{WooCommerce, Shopify} {
+	for _, p := range []string{WooCommerce, Shopify, Magento} {
 		info := Providers[p]
 		if info.OAuth || len(info.Kinds()) != 1 || info.Kinds()[0] != KindShop {
 			t.Errorf("%s: %+v", p, info)

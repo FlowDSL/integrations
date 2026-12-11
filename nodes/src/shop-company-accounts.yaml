@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-company-accounts
 name: 'Shop: B2B company accounts'
-version: 0.1.0
+version: 0.1.1
 summary: Lists new B2B company accounts, and those over their credit limit, overdue or high risk. Changes nothing.
 description: 'Reads the customer accounts that have a company (PrestaShop''s B2B mode fields: company, SIRET, APE, allowed
   outstanding, payment days, risk), with each one''s unpaid orders. Returns the accounts created in the period (default: the
@@ -44,3 +44,4 @@ settingsSchema:
 published: false
 x-providers:
   prestashop: planned
+  magento: planned

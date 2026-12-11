@@ -17,11 +17,12 @@ const (
 	WooCommerce  = "woocommerce"
 	Shopify      = "shopify"
 	PrestaShop   = "prestashop"
+	Magento      = "magento"
 )
 
 // Account is a resolved mail-account, calendar-account or shop-account
-// profile. Secret fields (AccessToken, RefreshToken, Password, APISecret)
-// must never be logged, put in a packet or returned to a flow.
+// profile. Secret fields (AccessToken, RefreshToken, Password, APISecret,
+// TokenSecret) must never be logged, put in a packet or returned to a flow.
 type Account struct {
 	ProfileID string
 	Kind      string // "mail-account", "calendar-account" or "shop-account"
@@ -54,6 +55,11 @@ type Account struct {
 	// TimeZone is the shop's IANA time zone, for providers whose dates carry
 	// none (PrestaShop). Empty means UTC.
 	TimeZone string
+	// Magento: an Integration's four keys are APIKey (consumer key),
+	// APISecret (consumer secret), AccessToken and TokenSecret (access
+	// token secret), used to sign requests (OAuth 1.0a). StoreCode is the
+	// store view code there (empty: the default).
+	TokenSecret string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

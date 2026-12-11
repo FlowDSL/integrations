@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-orders-review
 name: 'Shop: orders that need you'
-version: 0.1.0
+version: 0.1.1
 summary: 'Finds the open orders that need the shop''s owner: unpaid too long, not shipped in time, payment errors, backorders,
   on hold. Changes nothing.'
 description: 'Reads the shop''s unfinished orders placed in the lookback (not shipped, delivered, cancelled or refunded) and
@@ -89,3 +89,4 @@ settingsSchema:
 published: false
 x-providers:
   prestashop: planned
+  magento: planned
