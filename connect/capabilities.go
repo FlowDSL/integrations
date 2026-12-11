@@ -175,6 +175,22 @@ var Providers = map[string]ProviderInfo{
 			"Orders are found by order number, or by the order's email. An order whose email is not the sender's is never shown.",
 		},
 	},
+	Magento: {
+		Name:  Magento,
+		Title: "Magento Open Source / Adobe Commerce",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindShop: {CapOrders},
+		},
+		Limits: []string{
+			"Needs an Integration the store owner creates in the Magento admin (System > Extensions > Integrations) with Resource Access set to Custom and only the read resources ticked; its four keys sign every request (OAuth 1.0a, HMAC-SHA256). Only GET requests are ever sent.",
+			"Magento has no read-only permission for shipments: the resource that lets the connector read tracking (Magento_Sales::shipment) also lets the keys add shipments. Without it, orders are found but come without tracking.",
+			"The order number must be written in full (000000145, not 145): Magento numbers orders per store view and pads them with zeros.",
+			"Magento records no delivery: an order is shipped once the store has shipped it; the carrier's page says whether it arrived.",
+			"Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS instead of an Integration and is not supported. Adobe I/O Events and Commerce webhooks are not used.",
+			"The store must be on HTTPS at a public address, on the standard port. Redirects are not followed: give the address the store answers on (with /index.php if its addresses have it).",
+		},
+	},
 }
 
 // NeedsFor returns the capabilities a set of nodes needs, per profile kind,

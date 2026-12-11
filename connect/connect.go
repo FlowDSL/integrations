@@ -16,11 +16,12 @@ const (
 	IMAPSMTP     = "imap-smtp"
 	WooCommerce  = "woocommerce"
 	Shopify      = "shopify"
+	Magento      = "magento"
 )
 
 // Account is a resolved mail-account, calendar-account or shop-account
-// profile. Secret fields (AccessToken, RefreshToken, Password, APISecret)
-// must never be logged, put in a packet or returned to a flow.
+// profile. Secret fields (AccessToken, RefreshToken, Password, APISecret,
+// TokenSecret) must never be logged, put in a packet or returned to a flow.
 type Account struct {
 	ProfileID string
 	Kind      string // "mail-account", "calendar-account" or "shop-account"
@@ -46,6 +47,12 @@ type Account struct {
 	// API access token instead: AccessToken, with no APIKey or APISecret.
 	StoreURL          string
 	APIKey, APISecret string
+	// Magento: an Integration's four keys are APIKey (consumer key),
+	// APISecret (consumer secret), AccessToken and TokenSecret (access
+	// token secret), used to sign requests (OAuth 1.0a). StoreCode picks a
+	// store view where the store has several (empty: the default).
+	TokenSecret string
+	StoreCode   string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

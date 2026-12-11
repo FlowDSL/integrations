@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/shop-account.schema.json",
   "title": "shop-account",
-  "description": "Profile kind for a connected shop, read-only. The host keeps the profile encrypted and resolves it for a node at run time; nodes never store it. WooCommerce: the shop's address and a REST API key with Read permission. Shopify: the store's myshopify.com address and either a Dev Dashboard app's client id and secret (the node gets a token with the client credentials grant) or a fixed Admin API token from a custom app made in the store admin before 2026; read_orders only.",
+  "description": "Profile kind for a connected shop, read-only. The host keeps the profile encrypted and resolves it for a node at run time; nodes never store it. WooCommerce: the shop's address and a REST API key with Read permission. Shopify: the store's myshopify.com address and either a Dev Dashboard app's client id and secret (the node gets a token with the client credentials grant) or a fixed Admin API token from a custom app made in the store admin before 2026; read_orders only. Magento Open Source / Adobe Commerce: the store's address and the four keys of an Integration the store owner creates in the Magento admin with read resources only.",
   "type": "object",
   "required": [
     "provider",
@@ -13,7 +13,8 @@
       "type": "string",
       "enum": [
         "woocommerce",
-        "shopify"
+        "shopify",
+        "magento"
       ],
       "x-ui": {
         "order": 0
@@ -23,7 +24,7 @@
       "type": "string",
       "format": "uri",
       "title": "Shop address",
-      "description": "https only. WooCommerce: the shop's own address, e.g. https://shop.example.com. Shopify: https://<store>.myshopify.com.",
+      "description": "https only. WooCommerce: the shop's own address, e.g. https://shop.example.com. Shopify: https://<store>.myshopify.com. Magento: the store's own address, with /index.php if its addresses have it.",
       "x-ui": {
         "order": 1
       }
@@ -31,7 +32,7 @@
     "apiKey": {
       "type": "string",
       "title": "Key / client id",
-      "description": "WooCommerce consumer key (ck_…), or the Shopify app's client id.",
+      "description": "WooCommerce consumer key (ck_…), or the Shopify app's client id. Magento: the Integration's consumer key.",
       "x-ui": {
         "order": 2
       }
@@ -39,7 +40,7 @@
     "apiSecret": {
       "type": "string",
       "title": "Secret",
-      "description": "WooCommerce consumer secret (cs_…), or the Shopify app's client secret.",
+      "description": "WooCommerce consumer secret (cs_…), or the Shopify app's client secret. Magento: the Integration's consumer secret.",
       "format": "password",
       "x-ui": {
         "secret": true,
@@ -49,12 +50,33 @@
     "accessToken": {
       "type": "string",
       "title": "Admin API access token",
-      "description": "Shopify only, for a custom app made in the store admin before 2026, instead of a client id and secret.",
+      "description": "Shopify only, for a custom app made in the store admin before 2026, instead of a client id and secret. Magento: the Integration's access token.",
       "format": "password",
       "x-ui": {
         "secret": true,
         "order": 4,
         "group": "Shopify (older apps)"
+      }
+    },
+    "tokenSecret": {
+      "type": "string",
+      "title": "Access token secret",
+      "description": "Magento only: the Integration's access token secret.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 5,
+        "group": "Magento"
+      }
+    },
+    "storeCode": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "title": "Store view",
+      "description": "Magento only, for stores with several store views: the code of the one to read in. Empty: the default.",
+      "x-ui": {
+        "order": 6,
+        "group": "Magento"
       }
     }
   }

@@ -99,6 +99,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
 | WooCommerce | [`woocommerce`](woocommerce) | — | — | shop (orders): tested against made-up answers in the REST API's shape; no live shop test yet |
 | Shopify | [`shopify`](shopify) | — | — | shop (orders): tested against made-up GraphQL answers; no live store test yet |
+| Magento Open Source / Adobe Commerce | [`magento`](magento) | — | — | shop (orders); stock and customers read by the package for owner flows: tested against a fake store built from Magento's documented service contracts; no live store test yet |
 
 ### Capabilities: one account, many flows
 
@@ -207,9 +208,18 @@ Providers, both read-only and both behind [`egress`](egress):
 - **`woocommerce`**: wc/v3 REST API with a key the owner makes with **Read** permission, sent in HTTP Basic auth over HTTPS (never in the query string). Only GET requests. Asks for the fields it reads (`_fields`), the billing email only for the buyer check. Order number = id unless a plugin numbers orders; both are handled. Tracking from the Shipment Tracking extension's `wc-shipment-tracking/v3` route when installed, else none.
 - **`shopify`**: GraphQL Admin API `2026-10`. The store owner creates an app for their own store in the Dev Dashboard (custom distribution: no Shopify review), with `read_orders` and access to customer data; the client gets a 24-hour token with the client credentials grant and keeps it in memory. A fixed token from a custom app made in the store admin before 2026 also works. Only queries are sent, and **a token with any `write_` scope is refused** (`shop.ErrWriteAccess`). Without `read_all_orders`, Shopify shows the last 60 days of orders.
 
+- **`magento`**: Magento 2.4 REST API (Magento Open Source, Adobe Commerce on-premises and on cloud infrastructure).
+  - **Access.** The store owner creates an **Integration** in the Magento admin (System > Extensions > Integrations), sets Resource Access to Custom and ticks only read resources. No Adobe review or Marketplace listing is involved. Its four keys sign every request with OAuth 1.0a HMAC-SHA256 in the `Authorization` header: `APIKey`, `APISecret`, `AccessToken` and `TokenSecret`, the last new in `connect.Account`. An account with only an `AccessToken` is sent as a Bearer token, for stores that allow that.
+  - **Read-only.** Only GET requests: `call` refuses anything else.
+  - **Order lookup.** `OrdersByNumber` searches `increment_id`; two store views can share a number, and `shop.Lookup` keeps the asker's. `OrdersByEmail` searches `customer_email`, newest first. `Track` reads `/V1/shipments` by order. Magento pads numbers (`000000145`), so a short number finds nothing rather than a guessed order.
+  - **Permissions.** Magento's ACL has no read-only shipment permission: `Magento_Sales::shipment` also allows adding shipments. Without it, `Track` leaves the order without tracking. A 401 naming a resource is `magento.ErrNotAllowed`. Magento answers wrong keys as if from a guest, so `Check` reports "nothing allowed" as `ErrNothingAllowed`, which matches `connect.ErrNeedsReconnect`.
+  - **Owner reads.** `LowStock` reads inventory by source (`/V1/inventory/source-items`), else the single stock. `Customer` returns name, group, store view and B2B company, never address, phone or date of birth. Neither is a node yet: they become the provider side of the shared owner reads when those land.
+  - **Connect check.** `Check` reads the store views and tries one small read per resource, so a host shows what the Integration allows before saving it. `magento.Res*` names each resource, with its route's `webapi.xml` source.
+  - **Not supported.** Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS. Adobe I/O Events and Commerce webhooks are Adobe Commerce only, so stores are polled.
+
 ### Egress: addresses an owner typed
 
-[`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved. `imapsmtp` uses the same `egress.Public` ranges.
+[`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved (`magento.ParseStoreURL` first cuts a pasted `/rest/V1`). `imapsmtp` uses the same `egress.Public` ranges.
 
 ## Connecting accounts (OAuth)
 
@@ -297,6 +307,7 @@ gmail/                 Gmail provider (Gmail API)
 gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
 woocommerce/, shopify/ shop providers (orders, read-only)
+magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
