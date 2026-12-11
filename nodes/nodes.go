@@ -34,6 +34,7 @@ import (
 	_ "github.com/flowdsl/integrations/gcal"
 	_ "github.com/flowdsl/integrations/gmail"
 	_ "github.com/flowdsl/integrations/imapsmtp"
+	_ "github.com/flowdsl/integrations/magento"
 	_ "github.com/flowdsl/integrations/msgraph"
 	_ "github.com/flowdsl/integrations/prestashop"
 	_ "github.com/flowdsl/integrations/shopify"

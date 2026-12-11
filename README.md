@@ -105,6 +105,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | WooCommerce | [`woocommerce`](woocommerce) | — | — | shop (orders): tested against made-up answers in the REST API's shape; no live shop test yet |
 | Shopify | [`shopify`](shopify) | — | — | shop (orders): tested against made-up GraphQL answers; no live store test yet |
 | PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders) and the owner's reports: tested against a fake Webservice serving made-up data with PrestaShop's list rules; no live shop test yet |
+| Magento Open Source / Adobe Commerce | [`magento`](magento) | — | — | shop (orders); stock and customers read by the package for owner flows: tested against a fake store built from Magento's documented service contracts; no live store test yet |
 
 ### Capabilities: one account, many flows
 
@@ -220,10 +221,18 @@ Providers, both read-only and both behind [`egress`](egress):
 ### PrestaShop
 
 **`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Only GET requests. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
+- **`magento`**: Magento 2.4 REST API (Magento Open Source, Adobe Commerce on-premises and on cloud infrastructure).
+  - **Access.** The store owner creates an **Integration** in the Magento admin (System > Extensions > Integrations), sets Resource Access to Custom and ticks only read resources. No Adobe review or Marketplace listing is involved. Its four keys sign every request with OAuth 1.0a HMAC-SHA256 in the `Authorization` header: `APIKey`, `APISecret`, `AccessToken` and `TokenSecret`, the last new in `connect.Account`. An account with only an `AccessToken` is sent as a Bearer token, for stores that allow that.
+  - **Read-only.** Only GET requests: `call` refuses anything else.
+  - **Order lookup.** `OrdersByNumber` searches `increment_id`; two store views can share a number, and `shop.Lookup` keeps the asker's. `OrdersByEmail` searches `customer_email`, newest first. `Track` reads `/V1/shipments` by order. Magento pads numbers (`000000145`), so a short number finds nothing rather than a guessed order.
+  - **Permissions.** Magento's ACL has no read-only shipment permission: `Magento_Sales::shipment` also allows adding shipments. Without it, `Track` leaves the order without tracking. A 401 naming a resource is `magento.ErrNotAllowed`. Magento answers wrong keys as if from a guest, so `Check` reports "nothing allowed" as `ErrNothingAllowed`, which matches `connect.ErrNeedsReconnect`.
+  - **Owner reads.** `LowStock` reads inventory by source (`/V1/inventory/source-items`), else the single stock. `Customer` returns name, group, store view and B2B company, never address, phone or date of birth. Neither is a node yet: they become the provider side of the shared owner reads when those land.
+  - **Connect check.** `Check` reads the store views and tries one small read per resource, so a host shows what the Integration allows before saving it. `magento.Res*` names each resource, with its route's `webapi.xml` source.
+  - **Not supported.** Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS. Adobe I/O Events and Commerce webhooks are Adobe Commerce only, so stores are polled.
 
 ### Egress: addresses an owner typed
 
-[`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved. `imapsmtp` uses the same `egress.Public` ranges.
+[`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved (`magento.ParseStoreURL` first cuts a pasted `/rest/V1`). `imapsmtp` uses the same `egress.Public` ranges.
 
 ## Connecting accounts (OAuth)
 
@@ -313,6 +322,7 @@ gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
 woocommerce/, shopify/ shop providers (orders, read-only)
 prestashop/            shop provider (orders and the owner's reports, read-only; Webservice)
+magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
