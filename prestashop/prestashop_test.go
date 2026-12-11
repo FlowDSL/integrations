@@ -175,7 +175,7 @@ func TestFilterSyntaxNeverSent(t *testing.T) {
 
 func TestMultistoreReadsOneShop(t *testing.T) {
 	f := newFake(t)
-	got := lookup(t, client(t, f, connect.Account{StoreID: "2"}), packet.OrderLookupRequested{Email: "lea@example.ch", OrderNumber: "LKJHGFDSA"})
+	got := lookup(t, client(t, f, connect.Account{StoreCode: "2"}), packet.OrderLookupRequested{Email: "lea@example.ch", OrderNumber: "LKJHGFDSA"})
 	if got.Match != packet.OrderMatch {
 		t.Fatalf("shop 2: %+v", got)
 	}
@@ -189,7 +189,7 @@ func TestMultistoreReadsOneShop(t *testing.T) {
 		}
 	}
 	f.shops = map[string]bool{"1": true}
-	_, err := client(t, f, connect.Account{StoreID: "2"}).OrdersByNumber(ctx, "LKJHGFDSA")
+	_, err := client(t, f, connect.Account{StoreCode: "2"}).OrdersByNumber(ctx, "LKJHGFDSA")
 	var ae *AccessError
 	if !errors.As(err, &ae) || ae.Shop != "2" || !errors.Is(err, connect.ErrNeedsReconnect) {
 		t.Errorf("%v", err)

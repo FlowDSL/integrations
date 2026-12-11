@@ -99,8 +99,8 @@ func New(a connect.Account, opts ...Option) (*Client, error) {
 	if !keyRE.MatchString(a.APIKey) {
 		return nil, fmt.Errorf("prestashop: %w: the Webservice key is missing or is not 32 letters and digits", connect.ErrNeedsReconnect)
 	}
-	if a.StoreID != "" && !digitsRE.MatchString(a.StoreID) {
-		return nil, fmt.Errorf("prestashop: the shop id %q is not a number", a.StoreID)
+	if a.StoreCode != "" && !digitsRE.MatchString(a.StoreCode) {
+		return nil, fmt.Errorf("prestashop: the shop id %q is not a number", a.StoreCode)
 	}
 	loc := time.UTC
 	if a.TimeZone != "" {
@@ -108,7 +108,7 @@ func New(a connect.Account, opts ...Option) (*Client, error) {
 			return nil, fmt.Errorf("prestashop: time zone %q: %w", a.TimeZone, err)
 		}
 	}
-	c := &Client{base: base, key: a.APIKey, shopID: a.StoreID, loc: loc, http: egress.Client(egress.Options{})}
+	c := &Client{base: base, key: a.APIKey, shopID: a.StoreCode, loc: loc, http: egress.Client(egress.Options{})}
 	for _, o := range opts {
 		o(c)
 	}

@@ -47,10 +47,10 @@ type Account struct {
 	// API access token instead: AccessToken, with no APIKey or APISecret.
 	StoreURL          string
 	APIKey, APISecret string
-	// StoreID picks one shop of a multistore installation: PrestaShop's
-	// id_shop. Empty means the shop the address answers for. A PrestaShop
-	// Webservice key is APIKey, with no APISecret.
-	StoreID string
+	// StoreCode picks one store where the shop has several: PrestaShop's
+	// multistore shop id (id_shop, digits). Empty means the shop the address
+	// answers for. A PrestaShop Webservice key is APIKey, with no APISecret.
+	StoreCode string
 	// TimeZone is the shop's IANA time zone, for providers whose dates carry
 	// none (PrestaShop). Empty means UTC.
 	TimeZone string
