@@ -37,6 +37,8 @@ import (
 	_ "github.com/flowdsl/integrations/imapsmtp"
 	_ "github.com/flowdsl/integrations/magento"
 	_ "github.com/flowdsl/integrations/msgraph"
+	_ "github.com/flowdsl/integrations/shopify"
+	_ "github.com/flowdsl/integrations/woocommerce"
 )
 
 // Deps are what the host gives every handler.

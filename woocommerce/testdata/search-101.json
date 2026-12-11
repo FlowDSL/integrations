@@ -1,0 +1,1 @@
+[{"id": 388, "number": "101", "status": "completed", "date_created_gmt": "2026-12-03T12:00:00", "billing": {"email": "ana@example.com", "first_name": "Jonas"}, "line_items": [{"name": "Cups", "quantity": 4, "sku": "SKU-1", "price": 10}], "shipping_lines": [], "currency": "EUR", "total": "49.00", "date_modified_gmt": "2026-12-02T09:00:00"}]

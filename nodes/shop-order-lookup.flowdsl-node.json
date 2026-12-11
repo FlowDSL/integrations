@@ -3,7 +3,7 @@
   "name": "Shop: find an order",
   "version": "0.1.0",
   "summary": "Finds the asker's order, its status and tracking, only if the order's email is theirs.",
-  "description": "Looks the order up by its number, or takes the asker's newest order when they gave none. The order comes back only when its email matches the email of the person who asked; on a mismatch the node says so and returns nothing about the order, so another customer's order can never reach a model or a reply. Returns what an answer needs (status, items, totals, shipments and tracking numbers), never addresses, phone numbers or payment details. Read-only.",
+  "description": "Looks the order up by its number, or takes the asker's newest order when they gave none. The order comes back only when its email matches the email of the person who asked; on a mismatch the node says so and returns nothing about the order, so another customer's order can never reach a model or a reply. Returns what an answer needs (status, items, totals, shipments and tracking numbers), never addresses, phone numbers or payment details. When the question's Reply-To is another address, nothing is looked up (reply_elsewhere): an answer would go there. Read-only. Magento: an Integration's keys. WooCommerce: a REST API key with Read permission; tracking from the Shipment Tracking extension when installed. Shopify: a Dev Dashboard app with read_orders and customer data access, or a pre-2026 admin custom app's token; a token with any write scope is refused; without read_all_orders, the last 60 days.",
   "kind": "integration",
   "language": "go",
   "author": {
@@ -32,7 +32,7 @@
   "inputs": [
     {
       "name": "OrderLookupRequested",
-      "description": "Who asked, and the order number if they gave one.",
+      "description": "Who asked, the question's Reply-To, and the order number if they gave one.",
       "schema": {
         "title": "OrderLookupRequested",
         "description": "Find an order for the person who asked. The order is returned only when its email matches theirs.",
@@ -52,6 +52,27 @@
             "type": "string",
             "maxLength": 64,
             "description": "The order number the person gave, e.g. 000000145. Empty: their most recent order."
+          },
+          "replyTo": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "The question's Reply-To addresses, when it has any. A reply goes there first, so when one is not the asker's address no order is looked up (match reply_elsewhere).",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
           }
         }
       }
@@ -76,9 +97,10 @@
             "enum": [
               "match",
               "email_mismatch",
-              "not_found"
+              "not_found",
+              "reply_elsewhere"
             ],
-            "description": "email_mismatch: an order with that number exists but under another email; nothing about it is returned."
+            "description": "email_mismatch: an order with that number exists but under another email; nothing about it is returned. reply_elsewhere: the question's Reply-To is another address, so nothing was looked up."
           },
           "lookedUpBy": {
             "enum": [
@@ -130,9 +152,10 @@
                   "on_hold",
                   "cancelled",
                   "refunded",
-                  "unknown"
+                  "unknown",
+                  "delivered"
                 ],
-                "description": "The order's state in words every shop shares. Shipped means the shop shipped it; delivery is the carrier's to say."
+                "description": "The order's state in words every shop shares. Shipped means the shop shipped it; delivery is the carrier's to say. delivered only where the shop records delivery (Shopify)."
               },
               "statusCode": {
                 "type": "string",
@@ -268,6 +291,16 @@
                           }
                         }
                       }
+                    },
+                    "estimatedDelivery": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the shop or carrier expects it to arrive, where the shop records it."
+                    },
+                    "deliveredAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When it was delivered, where the shop records it."
                     }
                   }
                 }
@@ -328,6 +361,8 @@
     ]
   },
   "x-providers": {
-    "magento": "planned"
+    "magento": "planned",
+    "woocommerce": "planned",
+    "shopify": "planned"
   }
 }

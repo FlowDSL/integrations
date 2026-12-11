@@ -72,6 +72,15 @@ func (h *ShopOrderLookup) Handle(ctx context.Context, in node.NodeInput) (node.N
 	if err := emailField("OrderLookupRequested", req.Email); err != nil {
 		return node.NodeOutput{}, err
 	}
+	if shop.ReplyElsewhere(req) {
+		// An answer would go to someone else: the shop is not even asked.
+		lookedUpBy := "email"
+		if strings.TrimSpace(req.OrderNumber) != "" {
+			lookedUpBy = "orderNumber"
+		}
+		return emit("OrderLookup", packet.OrderLookup{Match: packet.OrderReplyElsewhere, LookedUpBy: lookedUpBy,
+			Email: strings.TrimSpace(req.Email), OrderNumber: strings.TrimSpace(req.OrderNumber)})
+	}
 	s, err := openShop(ctx, h.deps, h.account)
 	if err != nil {
 		return node.NodeOutput{}, err

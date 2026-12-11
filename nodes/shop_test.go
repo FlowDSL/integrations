@@ -14,6 +14,7 @@ import (
 // fakeShop answers with whatever it is given, including a careless
 // provider that hands over an order on a mismatch.
 type fakeShop struct {
+	calls  int
 	lookup packet.OrderLookup
 	opt    shop.LookupOptions
 	stock  shop.StockOptions
@@ -27,6 +28,7 @@ func init() {
 }
 
 func (f *fakeShop) LookupOrder(_ context.Context, req packet.OrderLookupRequested, opt shop.LookupOptions) (packet.OrderLookup, error) {
+	f.calls++
 	f.opt = opt
 	out := f.lookup
 	out.Email = req.Email
@@ -110,5 +112,27 @@ func TestShopErrorsAreClassified(t *testing.T) {
 	}
 	if len(creds.invalid) != 1 {
 		t.Errorf("reconnect not reported: %v", creds.invalid)
+	}
+}
+
+// A Reply-To that is not the asker: an answer would go to someone else, so
+// the shop is not asked at all.
+func TestOrderLookupReplyElsewhereAsksNoShop(t *testing.T) {
+	creds, hs := setup(t)
+	*shopBox = fakeShop{lookup: packet.OrderLookup{Match: packet.OrderMatch, Order: &packet.ShopOrder{Number: "145"}}}
+	h := initH(t, hs["flowdsl/shop-order-lookup"], nil)
+	out, err := h.Handle(ctx, node.NewMockInput("OrderLookupRequested", map[string]any{"email": "jonas.k@example.com", "orderNumber": "145",
+		"replyTo": []any{map[string]any{"address": "attacker@example.net"}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := out.Packet("OrderLookup")
+	if p.GetStringOr("match", "") != packet.OrderReplyElsewhere || p.Data()["order"] != nil || shopBox.calls != 0 || creds.accountCalls != 0 {
+		t.Fatalf("output %v, shop calls %d, account calls %d", p.Data(), shopBox.calls, creds.accountCalls)
+	}
+	out, err = h.Handle(ctx, node.NewMockInput("OrderLookupRequested", map[string]any{"email": "jonas.k@example.com",
+		"replyTo": []any{map[string]any{"address": "Jonas.K@example.com"}}}))
+	if err != nil || out.Packet("OrderLookup").GetStringOr("match", "") != packet.OrderMatch {
+		t.Errorf("same address as Reply-To: %v %v", err, out.Packets())
 	}
 }

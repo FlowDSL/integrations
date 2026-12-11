@@ -15,6 +15,8 @@ const (
 	Google       = "google"
 	IMAPSMTP     = "imap-smtp"
 	Magento      = "magento"
+	WooCommerce  = "woocommerce"
+	Shopify      = "shopify"
 )
 
 // Account is a resolved mail-account, calendar-account or shop-account
@@ -23,7 +25,7 @@ const (
 // returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account" or "calendar-account"
+	Kind      string // "mail-account", "calendar-account" or "shop-account"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -42,6 +44,12 @@ type Account struct {
 	// shop has several (empty: the default). A Magento integration signs
 	// with ConsumerKey/ConsumerSecret and AccessToken/TokenSecret (OAuth
 	// 1.0a); the tokens don't expire, so there is nothing to refresh.
+	// WooCommerce: ConsumerKey/ConsumerSecret are a REST API key's (Read
+	// permission). Shopify: BaseURL is https://<store>.myshopify.com, and
+	// ConsumerKey/ConsumerSecret are a Dev Dashboard app's client id and
+	// secret (the provider gets a token with the client credentials grant),
+	// or AccessToken is a fixed Admin API token from a custom app made in
+	// the store admin before 2026.
 	BaseURL                     string
 	StoreCode                   string
 	ConsumerKey, ConsumerSecret string

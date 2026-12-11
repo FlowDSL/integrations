@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/shop-account.schema.json",
   "title": "shop-account",
-  "description": "Profile kind for a connected online shop. The host keeps it, secrets encrypted, and resolves it for a node at run time. Today: Magento Open Source / Adobe Commerce, through an Integration the store owner creates in the Magento admin.",
+  "description": "Profile kind for a connected online shop, read-only. The host keeps it, secrets encrypted, and resolves it for a node at run time. Magento Open Source / Adobe Commerce: an Integration the store owner creates in the Magento admin. WooCommerce: a REST API key with Read permission. Shopify: a Dev Dashboard app with read_orders (client id and secret, client credentials grant), or a fixed Admin API token from a custom app made in the store admin before 2026.",
   "type": "object",
   "required": [
     "provider",
@@ -12,7 +12,9 @@
     "provider": {
       "type": "string",
       "enum": [
-        "magento"
+        "magento",
+        "woocommerce",
+        "shopify"
       ],
       "x-ui": {
         "order": 0
@@ -23,7 +25,7 @@
       "format": "uri",
       "pattern": "^https://",
       "title": "Store address",
-      "description": "The shop's own address, e.g. https://shop.example.com. HTTPS only, a public domain name.",
+      "description": "The shop's own address, e.g. https://shop.example.com. HTTPS only, a public domain name. Shopify: https://<store>.myshopify.com.",
       "x-ui": {
         "order": 1
       }
@@ -45,7 +47,8 @@
         "secret": true,
         "order": 3,
         "group": "Integration"
-      }
+      },
+      "description": "Magento Integration consumer key; WooCommerce REST API consumer key (ck_…); Shopify app client id."
     },
     "consumerSecret": {
       "type": "string",
@@ -55,7 +58,8 @@
         "secret": true,
         "order": 4,
         "group": "Integration"
-      }
+      },
+      "description": "Magento Integration consumer secret; WooCommerce consumer secret (cs_…); Shopify app client secret."
     },
     "accessToken": {
       "type": "string",
@@ -65,7 +69,8 @@
         "secret": true,
         "order": 5,
         "group": "Integration"
-      }
+      },
+      "description": "Magento Integration access token; Shopify fixed Admin API token (custom app made in the store admin before 2026). Unused for WooCommerce."
     },
     "tokenSecret": {
       "type": "string",

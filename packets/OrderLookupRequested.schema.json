@@ -19,6 +19,14 @@
       "type": "string",
       "maxLength": 64,
       "description": "The order number the person gave, e.g. 000000145. Empty: their most recent order."
+    },
+    "replyTo": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "The question's Reply-To addresses, when it has any. A reply goes there first, so when one is not the asker's address no order is looked up (match reply_elsewhere).",
+      "items": {
+        "$ref": "_defs.json#/Address"
+      }
     }
   }
 }

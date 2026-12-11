@@ -175,8 +175,9 @@ type EventResponded struct {
 // OrderLookupRequested asks shop-order-lookup for the order of the person
 // who wrote. Email is theirs; the order is returned only when it matches.
 type OrderLookupRequested struct {
-	Email       string `json:"email"`
-	OrderNumber string `json:"orderNumber,omitempty"`
+	Email       string    `json:"email"`
+	OrderNumber string    `json:"orderNumber,omitempty"`
+	ReplyTo     []Address `json:"replyTo,omitempty"`
 }
 
 // Order lookup outcomes.
@@ -184,6 +185,9 @@ const (
 	OrderMatch         = "match"
 	OrderEmailMismatch = "email_mismatch"
 	OrderNotFound      = "not_found"
+	// OrderReplyElsewhere: the question's Reply-To is not the asker, so
+	// nothing was looked up (an answer would go to someone else).
+	OrderReplyElsewhere = "reply_elsewhere"
 )
 
 // OrderLookup is the order when it belongs to the person who asked. On a
@@ -227,6 +231,8 @@ const (
 	StatusCancelled     = "cancelled"
 	StatusRefunded      = "refunded"
 	StatusUnknown       = "unknown"
+	// StatusDelivered only where the shop records delivery (Shopify).
+	StatusDelivered = "delivered"
 )
 
 type OrderItem struct {
@@ -239,9 +245,11 @@ type OrderItem struct {
 }
 
 type ShopShipment struct {
-	Number    string      `json:"number,omitempty"`
-	ShippedAt time.Time   `json:"shippedAt"`
-	Tracks    []ShopTrack `json:"tracks"`
+	Number            string      `json:"number,omitempty"`
+	ShippedAt         time.Time   `json:"shippedAt"`
+	Tracks            []ShopTrack `json:"tracks"`
+	EstimatedDelivery *time.Time  `json:"estimatedDelivery,omitempty"`
+	DeliveredAt       *time.Time  `json:"deliveredAt,omitempty"`
 }
 
 type ShopTrack struct {

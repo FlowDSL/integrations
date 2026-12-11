@@ -15,9 +15,10 @@
       "enum": [
         "match",
         "email_mismatch",
-        "not_found"
+        "not_found",
+        "reply_elsewhere"
       ],
-      "description": "email_mismatch: an order with that number exists but under another email; nothing about it is returned."
+      "description": "email_mismatch: an order with that number exists but under another email; nothing about it is returned. reply_elsewhere: the question's Reply-To is another address, so nothing was looked up."
     },
     "lookedUpBy": {
       "enum": [
@@ -69,9 +70,10 @@
             "on_hold",
             "cancelled",
             "refunded",
-            "unknown"
+            "unknown",
+            "delivered"
           ],
-          "description": "The order's state in words every shop shares. Shipped means the shop shipped it; delivery is the carrier's to say."
+          "description": "The order's state in words every shop shares. Shipped means the shop shipped it; delivery is the carrier's to say. delivered only where the shop records delivery (Shopify)."
         },
         "statusCode": {
           "type": "string",
@@ -207,6 +209,16 @@
                     }
                   }
                 }
+              },
+              "estimatedDelivery": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the shop or carrier expects it to arrive, where the shop records it."
+              },
+              "deliveredAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was delivered, where the shop records it."
               }
             }
           }

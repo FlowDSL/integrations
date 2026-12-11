@@ -100,6 +100,8 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Google Calendar | [`gcal`](gcal) | — | free/busy only | `FreeBusy` done, tested against a fake Calendar API; adding events and answering invitations not built; no live calendar test yet |
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
 | Magento Open Source / Adobe Commerce | [`magento`](magento) | shop (read-only) | — | library done, tested against a fake store built from Magento's documented service contracts; no live store test yet |
+| WooCommerce | [`woocommerce`](woocommerce) | shop (orders, read-only) | — | tested against made-up answers in the wc/v3 REST API's shape; no live shop test yet |
+| Shopify | [`shopify`](shopify) | shop (orders, read-only) | — | tested against made-up GraphQL Admin API answers; no live store test yet |
 
 ### Capabilities: one account, many flows
 
@@ -229,6 +231,30 @@ What `magento` can't do, also in `connect.Providers["magento"].Limits`:
 - Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS and is not supported.
 - Magento records no delivery: `shipped` means the store shipped it.
 - Not yet verified against a live store: how Magento checks the signature of nested `searchCriteria[...]` query keys. If a store refuses them, the fallback is the Bearer setting.
+
+**The buyer check for WooCommerce and Shopify** is `shop.FindOrder`, one implementation over a provider's loose searches (a WooCommerce or Shopify search for `1001` also finds `11001`; for `jo@x.com` also `not.jo@x.com`):
+- by number, only an order with exactly that number; when it exists under another email, `email_mismatch` and **no order**, and its tracking is never read;
+- by email, the asker's newest order among orders whose email is exactly theirs, with `ordersForEmail`;
+- a "number" that doesn't look like one (a model may read an instruction as one) is never sent to the shop: `not_found`;
+- tracking links are kept only when they are plain https.
+
+Before any provider is asked, the node checks the question's **Reply-To** (`shop.ReplyElsewhere`): a reply goes there first, so a Reply-To that is not the asker's address answers `reply_elsewhere` and nothing is looked up.
+
+**How `woocommerce` keeps the rules:**
+- A REST API key with **Read** permission (WooCommerce > Settings > Advanced > REST API), sent in HTTP Basic auth over HTTPS as WooCommerce documents for HTTPS, never in the query string. Only GET requests. WooCommerce can't tell a client a key's permission, so a Read/Write key is not refused; it is never used to change anything.
+- Asks only for the fields it reads (`_fields`); the billing email only for the buyer check.
+- Order number = id unless a plugin numbers orders: digits are read by id and kept only if the number matches, then the search covers plugin numbers.
+- Tracking from the Shipment Tracking extension's `wc-shipment-tracking/v3` route when installed (404: no tracking). No delivery date: WooCommerce doesn't record one.
+- The shop's address goes through `egress.StoreURL` and `egress.HTTPClient`: HTTPS, a public host name, no redirects (`egress.RedirectError` says where it pointed, without its query), 4 MiB per answer.
+
+**How `shopify` keeps the rules** (GraphQL Admin API `2026-10`):
+- **No Shopify review needed.** The store owner creates an app for their own store in the Dev Dashboard (custom distribution: no approval) with `read_orders` and access to protected customer data (required of new custom apps from 2026-12-10), installs it and gives its client id and secret. The client gets a 24-hour token with the client credentials grant, which works only when app and store are in the same Shopify organization, keeps it in memory and gets a new one once after a 401. A fixed token from a custom app created in the store admin before 2026 also works. Sources: shopify.dev/docs/apps/launch/distribution, …/authentication-authorization/client-credentials-grant, …/api/usage/access-scopes, shopify.dev/changelog (fetched 2026-12-11).
+- **Read-only, enforced.** Only GraphQL queries are built, and a token with any `write_` scope is refused (`shop.ErrWriteAccess`), from the grant's `scope` or `currentAppInstallation.accessScopes`.
+- `ACCESS_DENIED` (no customer data access) is `ErrCustomerData`, a reconnect with what to do. Without `read_all_orders`, Shopify shows the last 60 days of orders.
+- Records delivery: `delivered` when every fulfillment is, with `estimatedDelivery` and `deliveredAt` per shipment.
+- Not confirmed against the docs yet: the `FulfillmentTrackingInfo` sub-fields and how `name:` matches the `#`; both forms are asked for and the exact number kept.
+
+What `woocommerce` and `shopify` can't do: stock and customer look-ups (`shop.ErrNotSupported`; `connect.Providers` offers only `orders`); a public Shopify app (one install link for every store) needs Shopify's app review and is not built.
 
 ## Connecting accounts (OAuth)
 

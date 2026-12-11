@@ -1,0 +1,1 @@
+{"id": 4420, "number": "4420", "status": "on-hold", "date_created_gmt": "2026-12-08T16:40:00", "billing": {"email": "mila@example.com", "first_name": "Mila"}, "line_items": [{"name": "Linen apron", "quantity": 2, "sku": "SKU-LINE", "price": 19.5}], "shipping_lines": [{"method_title": "Courier"}], "currency": "EUR", "total": "49.00", "date_modified_gmt": "2026-12-02T09:00:00"}

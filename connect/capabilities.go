@@ -170,6 +170,36 @@ var Providers = map[string]ProviderInfo{
 			"Magento does not record delivery: an order is shipped once the store has shipped it; the carrier's own page says whether it arrived.",
 		},
 	},
+	WooCommerce: {
+		Name:  WooCommerce,
+		Title: "WooCommerce",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindShop: {CapOrders},
+		},
+		Limits: []string{
+			"Read-only: needs a REST API key with Read permission (WooCommerce > Settings > Advanced > REST API), and sends only GET requests. WooCommerce can't tell us a key's permission, so a Read/Write key is not refused, but it is never used to change anything.",
+			"Orders only: stock and customer look-ups are not built for WooCommerce.",
+			"Tracking numbers come from the WooCommerce Shipment Tracking extension when it is installed; without it an order has a status but no tracking.",
+			"WooCommerce does not record delivery: completed means the shop marked it done (shipped).",
+			"The shop must be on HTTPS at a public address. Shops on private or loopback addresses are refused unless the host allows them, and redirects are not followed: give the address the shop answers on.",
+		},
+	},
+	Shopify: {
+		Name:  Shopify,
+		Title: "Shopify",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindShop: {CapOrders},
+		},
+		Limits: []string{
+			"Read-only: needs an app the store owner creates for their own store in Shopify's Dev Dashboard with only the read_orders scope and access to customer data, or an Admin API token from a custom app made in the store admin before 2026. Only queries are sent, and a token with any write scope is refused.",
+			"Orders only: stock and customer look-ups are not built for Shopify.",
+			"Without the read_all_orders scope, Shopify shows only orders from the last 60 days.",
+			"Tracking comes from the order's fulfillments: carrier, number and link as the shop or its shipping app recorded them.",
+			"A public Shopify app (one install link for every store) needs Shopify's app review and is not built.",
+		},
+	},
 }
 
 // NeedsFor returns the capabilities a set of nodes needs, per profile kind,
