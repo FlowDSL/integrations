@@ -1,6 +1,6 @@
 # FlowDSL integrations
 
-Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts: Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP.
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts: Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP. Also a Telegram node, to message a chat the owner linked.
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
@@ -21,6 +21,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
 | `flowdsl/calendar-create-event` | action | `EventRequested` → `EventCreated` | Add to the owner's own calendar, no invitations sent |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
+| `flowdsl/telegram-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Message the Telegram chat the owner linked, as a bot. Plain text, escaped; a long text becomes up to 4 messages |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -96,6 +97,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Gmail | [`gmail`](gmail) | ✓ | — | library done, passes the conformance suite against a stateful fake of the Gmail API; no live mailbox test yet |
 | Google Calendar | [`gcal`](gcal) | — | free/busy only | `FreeBusy` done, tested against a fake Calendar API; adding events and answering invitations not built; no live calendar test yet |
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
+| Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
 
 ### Capabilities: one account, many flows
 
@@ -113,6 +115,7 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `freebusy` | calendar-account | calendar-freebusy |
 | `write` | calendar-account | calendar-create-event |
 | `send` | calendar-account | calendar-respond (with approval) |
+| `notify` | chat-account | telegram-send (speaks as the bot, to the chat the owner linked) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
@@ -220,6 +223,26 @@ tok, err = cfg.Refresh(ctx, tok.RefreshToken, nil) // rotating refresh tokens ar
   Error text drops Microsoft's trace lines and never contains tokens.
 - **Unverified ID token.** `Token.IDToken` is returned as-is. Read the account's address from the provider's user endpoint (Graph `/me`) instead of trusting unverified claims.
 
+## Linking a Telegram chat
+
+A chat isn't signed in to: the owner presses **Start** on a bot. [`telegram`](telegram) is a small Bot API client for the host's side of that, and for sending.
+
+```go
+c := &telegram.Client{Token: botToken}             // from the host's secret store; never logged, never in an error
+link := telegram.StartLink("my_bot", code)         // https://t.me/my_bot?start=<code>, code: 1-64 of A-Z a-z 0-9 _ -
+// The owner opens the link and presses Start; the host gets "/start <code>"
+// through a webhook (SetWebhook + CheckSecret) or GetUpdates, and stores the
+// chat id as a chat-account profile.
+code, ok := telegram.StartPayload(update.Message.Text)
+sent, err := c.Send(ctx, chatID, telegram.Text{Title: "Sort my email", Body: "New email in My boss", LinkURL: "https://example.com"})
+```
+
+- **Plain text in, escaped HTML out.** `Send` escapes `<`, `>`, `&` and `"`, puts the title in bold, turns link previews off and adds the link as one button. Text longer than 4096 characters (counted in UTF-16 code units, the unit Telegram counts in) becomes up to 4 messages, cut at a blank line, line break or space; the rest is cut with "…".
+- **Errors say what to do.** `(*telegram.Error).ChatGone()` (403, the owner blocked the bot, or 400 "chat not found"): the link must be made again, and the error unwraps to `connect.ErrNeedsReconnect`. `RateLimited()` (429) carries `RetryAfter`; `MaxRetryWait` waits short ones out. `Temporary()`: no answer, 429 or 5xx.
+- **The token never leaks.** It is in every request URL, so transport errors are reduced to "request failed": no error text holds the URL. A test checks it.
+- **What leaves the host:** the message text, to Telegram's servers. Telegram does not say where it keeps bot chats.
+- Limits used here, from the [Bot API](https://core.telegram.org/bots/api) (10.5, 2026-11-22) and the [bots FAQ](https://core.telegram.org/bots/faq), read 2026-12-11: 4096 characters per message; about 1 message a second per chat, 20 a minute in a group, 30 a second overall; a deep-link parameter of up to 64 characters; a webhook secret token of 1-256 characters, sent back in `X-Telegram-Bot-Api-Secret-Token`; `getUpdates` doesn't work while a webhook is set.
+
 ## Credentials stay with the host
 
 Nodes never store tokens or passwords. The host (for example the app that runs your flows) keeps each account profile, encrypted as it sees fit. It gives the node a resolved account at run time through [`connect.Credentials`](connect/connect.go), and refreshes OAuth tokens before handing them over. When a provider rejects an account, the node reports it through `Credentials.Invalid` and the host asks the owner to reconnect.
@@ -230,7 +253,7 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 - **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
-- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs.
+- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes: its node only messages the one chat the owner linked.
 
 ## Versions and releases
 
@@ -272,6 +295,7 @@ msgraph/               Microsoft 365 provider (Graph)
 gmail/                 Gmail provider (Gmail API)
 gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
+telegram/              Telegram Bot API client: send, link updates, webhook
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate

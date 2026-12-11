@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/flowdsl/flowdsl-go/pkg/compat"
+	"github.com/flowdsl/integrations/connect"
 )
 
 func chdirRoot(t *testing.T) {
@@ -29,6 +30,12 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	}
 	for prov, table := range scopesDoc().Providers {
 		for id := range ms {
+			if !connect.OAuthKind(connect.NodeNeeds[id].Kind) {
+				if len(table.Nodes[id]) > 0 {
+					t.Errorf("%s: scopes for %s, whose account takes none", prov, id)
+				}
+				continue
+			}
 			if len(table.Nodes[id]) == 0 {
 				t.Errorf("%s: no scopes for %s", prov, id)
 			}
@@ -54,10 +61,12 @@ func TestManifestScopesMatchTables(t *testing.T) {
 		b, _ := json.Marshal(m["x-scopes"])
 		json.Unmarshal(b, &got)
 		want := map[string][]string{}
-		for prov, table := range doc.Providers {
-			want[prov] = table.Nodes[id]
+		if connect.OAuthKind(connect.NodeNeeds[id].Kind) {
+			for prov, table := range doc.Providers {
+				want[prov] = table.Nodes[id]
+			}
 		}
-		if !reflect.DeepEqual(got, want) {
+		if !reflect.DeepEqual(got, want) && (len(got) > 0 || len(want) > 0) {
 			t.Errorf("%s: x-scopes %v, want %v (run go run ./cmd/release scopes && npm run build)", id, got, want)
 		}
 	}
@@ -146,11 +155,12 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 11 {
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 12 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {
-		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || len(n.Scopes) == 0 {
+		oauthKind := connect.OAuthKind(connect.NodeNeeds[n.ID].Kind)
+		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || (len(n.Scopes) == 0) == oauthKind {
 			t.Errorf("entry %+v", n)
 		}
 	}
