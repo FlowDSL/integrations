@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OrderLookup.schema.json",
+  "title": "OrderLookup",
+  "description": "What the shop says about the asker's orders. orders is empty unless match is match: an order whose email is not the asker's never leaves the node.",
+  "type": "object",
+  "required": [
+    "match",
+    "lookedUpBy",
+    "orders"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "match": {
+      "type": "string",
+      "enum": [
+        "match",
+        "not_found",
+        "email_mismatch",
+        "reply_elsewhere"
+      ],
+      "description": "match: the asker's orders are in orders. not_found: no such order (by number), or none for the asker's email. email_mismatch: the order exists but its email is not the asker's. reply_elsewhere: the question's Reply-To is another address, so no order is looked up."
+    },
+    "lookedUpBy": {
+      "type": "string",
+      "enum": [
+        "orderNumber",
+        "email"
+      ]
+    },
+    "orderNumber": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "The order number looked up, without #, when one was given."
+    },
+    "orders": {
+      "type": "array",
+      "maxItems": 5,
+      "description": "Newest first.",
+      "items": {
+        "$ref": "_defs.json#/ShopOrder"
+      }
+    }
+  }
+}

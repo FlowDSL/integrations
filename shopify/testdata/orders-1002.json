@@ -1,0 +1,1 @@
+{"data":{"orders":{"nodes":[{"id":"gid://shopify/Order/5550002","name":"#1002","email":"mila@example.com","createdAt":"2026-12-08T16:40:00Z","cancelledAt":null,"displayFinancialStatus":"PAID","displayFulfillmentStatus":"UNFULFILLED","shippingLine":{"title":"Express"},"lineItems":{"nodes":[{"name":"Linen apron","quantity":2}]},"fulfillments":[]}]}}}

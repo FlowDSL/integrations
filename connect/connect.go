@@ -14,14 +14,16 @@ const (
 	Microsoft365 = "microsoft-365"
 	Google       = "google"
 	IMAPSMTP     = "imap-smtp"
+	WooCommerce  = "woocommerce"
+	Shopify      = "shopify"
 )
 
-// Account is a resolved mail-account or calendar-account profile. Secret
-// fields (AccessToken, RefreshToken, Password) must never be logged, put in a
-// packet or returned to a flow.
+// Account is a resolved mail-account, calendar-account or shop-account
+// profile. Secret fields (AccessToken, RefreshToken, Password, APISecret)
+// must never be logged, put in a packet or returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account" or "calendar-account"
+	Kind      string // "mail-account", "calendar-account" or "shop-account"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -34,6 +36,16 @@ type Account struct {
 	IMAPPort, SMTPPort int
 	Security           string // "tls" or "starttls"
 	Username, Password string
+
+	// Shop accounts (shop-account). StoreURL is the shop's HTTPS address:
+	// https://example.com for WooCommerce, https://<name>.myshopify.com for
+	// Shopify. APIKey and APISecret are a WooCommerce REST API key's consumer
+	// key and secret, or a Shopify Dev Dashboard app's client id and secret
+	// (the provider gets a token with the client credentials grant). A
+	// Shopify app created in the store admin before 2026 has a fixed Admin
+	// API access token instead: AccessToken, with no APIKey or APISecret.
+	StoreURL          string
+	APIKey, APISecret string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

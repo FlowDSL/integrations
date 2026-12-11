@@ -74,3 +74,22 @@ func TestGoogleCalendarIsFreeBusyOnly(t *testing.T) {
 		t.Errorf("google must not offer calendar write or send until gcal builds them: missing = %v", m)
 	}
 }
+
+func TestShopsOfferOrdersOnly(t *testing.T) {
+	for _, p := range []string{WooCommerce, Shopify} {
+		info := Providers[p]
+		if info.OAuth || len(info.Kinds()) != 1 || info.Kinds()[0] != KindShop {
+			t.Errorf("%s: %+v", p, info)
+		}
+		if m := info.Covers(KindShop, []string{CapOrders}); len(m) != 0 {
+			t.Errorf("%s misses %v", p, m)
+		}
+		if m := info.Covers(KindMail, []string{CapRead}); len(m) == 0 {
+			t.Errorf("%s offers mail", p)
+		}
+	}
+	needs, unknown := NeedsFor("flowdsl/shop-order-lookup", "flowdsl/mail-new")
+	if len(unknown) != 0 || len(needs[KindShop]) != 1 || needs[KindShop][0] != CapOrders {
+		t.Errorf("needs %v unknown %v", needs, unknown)
+	}
+}

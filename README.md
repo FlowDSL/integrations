@@ -1,6 +1,6 @@
 # FlowDSL integrations
 
-Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts: Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP.
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify).
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
@@ -21,6 +21,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
 | `flowdsl/calendar-create-event` | action | `EventRequested` → `EventCreated` | Add to the owner's own calendar, no invitations sent |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
+| `flowdsl/shop-order-lookup` | integration | `OrderLookupRequested` → `OrderLookup` | A customer's order and its tracking, **only when the order's email is the asker's**. Read-only |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -96,6 +97,8 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Gmail | [`gmail`](gmail) | ✓ | — | library done, passes the conformance suite against a stateful fake of the Gmail API; no live mailbox test yet |
 | Google Calendar | [`gcal`](gcal) | — | free/busy only | `FreeBusy` done, tested against a fake Calendar API; adding events and answering invitations not built; no live calendar test yet |
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
+| WooCommerce | [`woocommerce`](woocommerce) | — | — | shop (orders): tested against made-up answers in the REST API's shape; no live shop test yet |
+| Shopify | [`shopify`](shopify) | — | — | shop (orders): tested against made-up GraphQL answers; no live store test yet |
 
 ### Capabilities: one account, many flows
 
@@ -113,6 +116,7 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `freebusy` | calendar-account | calendar-freebusy |
 | `write` | calendar-account | calendar-create-event |
 | `send` | calendar-account | calendar-respond (with approval) |
+| `orders` | shop-account | shop-order-lookup (read-only) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
@@ -187,6 +191,25 @@ What `imapsmtp` can't do, also listed in `connect.Providers["imap-smtp"].Limits`
 - Polling only, no IMAP IDLE yet.
 
 Graph permissions each operation needs (delegated): `Mail.Read` for reading, `Mail.ReadWrite` for labels, moves and drafts, `Mail.Send` for send and forward, `Calendars.ReadBasic` for free/busy, `Calendars.ReadWrite` for events and answers.
+
+### Shops: read-only order lookup
+
+[`shop`](shop) is the provider-neutral interface (`shop.Open`, `OrdersByNumber`, `OrdersByEmail`, `Track`) and **the buyer check every provider shares**, `shop.Lookup`:
+- a question whose Reply-To is another address gets no lookup at all (`reply_elsewhere`): an answer goes to Reply-To first;
+- by number, the order must have exactly that number and its email must be the asker's, else `email_mismatch` with **no order in the output**, not even its status;
+- by email, only orders whose email is exactly the asker's (shop searches are loose: a search for `jo@x.com` can find `not.jo@x.com`);
+- a "number" that is not an order number (a model may read anything from an email) is dropped, and the lookup goes by email;
+- the output never holds the customer's address, phone, payment or notes; tracking links must be plain http(s).
+
+[`shop/shoptest`](shop/shoptest) is an in-memory shop with loose searches, for hosts' tests.
+
+Providers, both read-only and both behind [`egress`](egress):
+- **`woocommerce`**: wc/v3 REST API with a key the owner makes with **Read** permission, sent in HTTP Basic auth over HTTPS (never in the query string). Only GET requests. Asks for the fields it reads (`_fields`), the billing email only for the buyer check. Order number = id unless a plugin numbers orders; both are handled. Tracking from the Shipment Tracking extension's `wc-shipment-tracking/v3` route when installed, else none.
+- **`shopify`**: GraphQL Admin API `2026-10`. The store owner creates an app for their own store in the Dev Dashboard (custom distribution: no Shopify review), with `read_orders` and access to customer data; the client gets a 24-hour token with the client credentials grant and keeps it in memory. A fixed token from a custom app made in the store admin before 2026 also works. Only queries are sent, and **a token with any `write_` scope is refused** (`shop.ErrWriteAccess`). Without `read_all_orders`, Shopify shows the last 60 days of orders.
+
+### Egress: addresses an owner typed
+
+[`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved. `imapsmtp` uses the same `egress.Public` ranges.
 
 ## Connecting accounts (OAuth)
 
@@ -263,15 +286,17 @@ go run ./cmd/release index -tag v0.2.0
 nodes/src/*.yaml       manifest sources (edit these)
 nodes/*.flowdsl-node.json   built manifests (npm run build)
 packets/*.schema.json  packet schemas; _defs.json holds shared parts
-profiles/*.schema.json account profile kinds
+profiles/*.schema.json account profile kinds (mail, calendar, shop)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
-mail/, calendar/       provider-neutral interfaces; providers register here
+mail/, calendar/, shop/ provider-neutral interfaces; providers register here
+egress/                HTTP client for owner-typed addresses (public HTTPS only)
 nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
 gmail/                 Gmail provider (Gmail API)
 gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
+woocommerce/, shopify/ shop providers (orders, read-only)
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate

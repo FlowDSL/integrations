@@ -19,8 +19,18 @@ func chdirRoot(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(wd) })
 }
 
-// Every manifest has scopes on every OAuth provider, and every scope table
-// entry names a manifest that exists.
+// oauthNode: the node's account is connected by OAuth sign-in (mail and
+// calendar accounts), so it has scope tables. Shop accounts don't.
+func oauthNode(m map[string]any) bool {
+	ss, _ := m["settingsSchema"].(map[string]any)
+	props, _ := ss["properties"].(map[string]any)
+	acct, _ := props["account"].(map[string]any)
+	k, _ := acct["x-profile-kind"].(string)
+	return k == "mail-account" || k == "calendar-account"
+}
+
+// Every manifest on an OAuth account has scopes on every OAuth provider, and
+// every scope table entry names such a manifest.
 func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	chdirRoot(t)
 	ms, err := workingManifests()
@@ -28,7 +38,13 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for prov, table := range scopesDoc().Providers {
-		for id := range ms {
+		for id, m := range ms {
+			if !oauthNode(m) {
+				if _, ok := table.Nodes[id]; ok {
+					t.Errorf("%s: scopes for %s, which is not on an OAuth account", prov, id)
+				}
+				continue
+			}
 			if len(table.Nodes[id]) == 0 {
 				t.Errorf("%s: no scopes for %s", prov, id)
 			}
@@ -54,10 +70,12 @@ func TestManifestScopesMatchTables(t *testing.T) {
 		b, _ := json.Marshal(m["x-scopes"])
 		json.Unmarshal(b, &got)
 		want := map[string][]string{}
-		for prov, table := range doc.Providers {
-			want[prov] = table.Nodes[id]
+		if oauthNode(m) {
+			for prov, table := range doc.Providers {
+				want[prov] = table.Nodes[id]
+			}
 		}
-		if !reflect.DeepEqual(got, want) {
+		if (len(got) > 0 || len(want) > 0) && !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: x-scopes %v, want %v (run go run ./cmd/release scopes && npm run build)", id, got, want)
 		}
 	}
@@ -146,11 +164,11 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 11 {
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 12 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {
-		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || len(n.Scopes) == 0 {
+		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || (len(n.Scopes) == 0) != strings.HasPrefix(n.ID, "flowdsl/shop-") {
 			t.Errorf("entry %+v", n)
 		}
 	}

@@ -250,8 +250,10 @@ func TestNonJSONTokenResponseIsRejected(t *testing.T) {
 	}
 }
 
-// Every node manifest has scopes in every OAuth provider's table, so a new
-// node can't ship without deciding what access it needs.
+// Every node manifest on an account connected by OAuth (mail-account,
+// calendar-account) has scopes in every OAuth provider's table, so a new node
+// can't ship without deciding what access it needs. Shop accounts are not
+// OAuth: their access is a key or app the owner makes.
 func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	files, _ := filepath.Glob("../nodes/*.flowdsl-node.json")
 	if len(files) == 0 {
@@ -260,10 +262,20 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	var ids []string
 	for _, f := range files {
 		var m struct {
-			ID string `json:"id"`
+			ID             string `json:"id"`
+			SettingsSchema struct {
+				Properties struct {
+					Account struct {
+						Kind string `json:"x-profile-kind"`
+					} `json:"account"`
+				} `json:"properties"`
+			} `json:"settingsSchema"`
 		}
 		raw, _ := os.ReadFile(f)
 		_ = json.Unmarshal(raw, &m)
+		if k := m.SettingsSchema.Properties.Account.Kind; k != connect.KindMail && k != connect.KindCalendar {
+			continue
+		}
 		ids = append(ids, m.ID)
 	}
 	for _, p := range []string{connect.Microsoft365, connect.Google} {

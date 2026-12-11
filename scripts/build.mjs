@@ -22,7 +22,11 @@ const defs = readJson('packets/_defs.json')
 const scopeTables = readJson('scopes.json').providers
 
 // x-scopes: provider -> scopes this node needs there (sign-in scopes excluded).
-function scopesFor(id) {
+// Only nodes on accounts connected by OAuth sign-in (mail and calendar) have
+// scope tables; a shop account's access is a key or app the owner makes.
+const OAUTH_KINDS = new Set(['mail-account', 'calendar-account'])
+function scopesFor(id, settingsSchema) {
+  if (!OAUTH_KINDS.has(settingsSchema?.properties?.account?.['x-profile-kind'])) return undefined
   const out = {}
   for (const provider of Object.keys(scopeTables).sort()) {
     const s = scopeTables[provider].nodes[id]
@@ -72,7 +76,7 @@ for (const f of readdirSync(join(root, 'nodes/src')).filter(f => f.endsWith('.ya
     author: AUTHOR, license: 'Apache-2.0', repoUrl: REPO, docsUrl: `${REPO}/blob/main/README.md#nodes`,
     icon, color, tags, runtime,
     inputs: inputs.map(port), outputs: outputs.map(port),
-    settingsSchema, published, 'x-scopes': scopesFor(id), ...ext,
+    settingsSchema, published, 'x-scopes': scopesFor(id, settingsSchema), ...ext,
   }
   const out = `nodes/${slug}.flowdsl-node.json`
   const text = `${JSON.stringify(manifest, null, 2)}\n`
