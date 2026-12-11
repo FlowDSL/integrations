@@ -2,6 +2,8 @@ package nodes
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"github.com/flowdsl/flowdsl-go/pkg/node"
 	"github.com/flowdsl/integrations/calendar"
@@ -53,8 +55,9 @@ func (h *CalendarFreeBusy) Handle(ctx context.Context, in node.NodeInput) (node.
 	return emit("BusySlots", busy)
 }
 
-// CalendarCreateEvent is flowdsl/calendar-create-event: EventRequested →
-// EventCreated. Sends no invitations.
+// CalendarCreateEvent is flowdsl/calendar-create-event: EventApproved →
+// EventCreated. It refuses without the owner's approval, and invites the
+// attendees.
 type CalendarCreateEvent struct {
 	deps       Deps
 	account    string
@@ -71,15 +74,21 @@ func (h *CalendarCreateEvent) Init(s node.Settings) (err error) {
 }
 
 func (h *CalendarCreateEvent) Handle(ctx context.Context, in node.NodeInput) (node.NodeOutput, error) {
-	req, err := decode[packet.EventRequested](in, "EventRequested")
+	req, err := decode[packet.EventApproved](in, "EventApproved")
 	if err != nil {
 		return node.NodeOutput{}, err
 	}
-	if err := required("EventRequested", map[string]string{"title": req.Title, "idempotencyKey": req.IdempotencyKey}); err != nil {
+	if err := approvedBy("EventApproved", req.Approval); err != nil {
 		return node.NodeOutput{}, err
 	}
-	if !req.End.After(req.Start) {
-		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input EventRequested: end must be after start", nil)
+	if err := required("EventApproved", map[string]string{"title": strings.TrimSpace(req.Title), "idempotencyKey": req.IdempotencyKey}); err != nil {
+		return node.NodeOutput{}, err
+	}
+	if _, err := calendar.TimesOf(req.Start, req.End, req.TimeZone, req.AllDay); err != nil {
+		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input EventApproved: "+reason(err), err)
+	}
+	if _, err := calendar.Guests(req.Attendees, ""); err != nil {
+		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input EventApproved: "+reason(err), err)
 	}
 	c, err := openCalendar(ctx, h.deps, h.account)
 	if err != nil {
@@ -90,6 +99,14 @@ func (h *CalendarCreateEvent) Handle(ctx context.Context, in node.NodeInput) (no
 		return node.NodeOutput{}, classify(ctx, h.deps, h.account, err)
 	}
 	return emit("EventCreated", ev)
+}
+
+func reason(err error) string {
+	var ie *calendar.InvalidError
+	if errors.As(err, &ie) {
+		return ie.Reason
+	}
+	return err.Error()
 }
 
 // CalendarRespond is flowdsl/calendar-respond: EventResponseApproved →

@@ -59,8 +59,9 @@ type fakeBox struct {
 	create   bool
 	sent     packet.DraftApproved
 	sendHits int
-	event    packet.EventRequested
+	event    packet.EventApproved
 	calID    string
+	creates  int
 }
 
 var box = &fakeBox{}
@@ -106,8 +107,8 @@ func (b *fakeBox) Forward(_ context.Context, r packet.ForwardApproved) (packet.M
 func (b *fakeBox) FreeBusy(_ context.Context, r packet.TimeRange) (packet.BusySlots, error) {
 	return packet.BusySlots{Start: r.Start, End: r.End, Busy: []packet.BusySlot{}}, b.err
 }
-func (b *fakeBox) CreateEvent(_ context.Context, id string, r packet.EventRequested) (packet.EventCreated, error) {
-	b.event, b.calID = r, id
+func (b *fakeBox) CreateEvent(_ context.Context, id string, r packet.EventApproved) (packet.EventCreated, error) {
+	b.event, b.calID, b.creates = r, id, b.creates+1
 	return packet.EventCreated{EventID: "e1", Start: r.Start, End: r.End}, b.err
 }
 func (b *fakeBox) Respond(_ context.Context, r packet.EventResponseApproved) (packet.EventResponded, error) {
@@ -411,9 +412,9 @@ func TestLabelMoveAndCalendarPassSettingsThrough(t *testing.T) {
 	if _, err := initH(t, hs["flowdsl/mail-label"], nil).Handle(ctx, node.NewMockInput("MailChangeRequested", req)); code(err) != node.ErrCodeValidation {
 		t.Errorf("label without a label: %v", err)
 	}
-	ev := asMap(t, packet.EventRequested{Title: "Call", Start: now, End: now.Add(time.Hour), IdempotencyKey: "k1234567"})
+	ev := asMap(t, packet.EventApproved{Title: "Call", Start: now, End: now.Add(time.Hour), Approval: packet.Approval{By: "owner", At: now}, IdempotencyKey: "k1234567"})
 	ch := initH(t, hs["flowdsl/calendar-create-event"], node.Settings{"calendarId": "work"})
-	if _, err := ch.Handle(ctx, node.NewMockInput("EventRequested", ev)); err != nil || box.calID != "work" {
+	if _, err := ch.Handle(ctx, node.NewMockInput("EventApproved", ev)); err != nil || box.calID != "work" {
 		t.Errorf("create event: %v calendar=%q", err, box.calID)
 	}
 	bad := asMap(t, packet.TimeRange{Start: now, End: now})
@@ -451,6 +452,7 @@ func TestClassify(t *testing.T) {
 		{refused, node.ErrCodeTemporary},
 		{context.DeadlineExceeded, node.ErrCodeTimeout},
 		{connect.ErrNotApproved, node.ErrCodePermanent},
+		{&calendar.InvalidError{Reason: "x"}, node.ErrCodeValidation},
 		{errors.New("bug"), node.ErrCodePermanent},
 	}
 	for _, c := range cases {
@@ -468,4 +470,51 @@ func TestErrorsDoNotLeakTheToken(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), "tok") {
 		t.Fatalf("err = %v", err)
 	}
+}
+
+func TestCreateEventNeedsApprovalAndAValidEvent(t *testing.T) {
+	_, hs := setup(t)
+	h := initH(t, hs["flowdsl/calendar-create-event"], nil)
+	ok := packet.Approval{By: "owner", At: now}
+	warsawMidnight := time.Date(2026, 12, 20, 0, 0, 0, 0, mustZone(t, "Europe/Warsaw"))
+	cases := []struct {
+		name string
+		ev   packet.EventApproved
+		want node.ErrorCode
+	}{
+		{"no approval", packet.EventApproved{Title: "Call", Start: now, End: now.Add(time.Hour), IdempotencyKey: "k1234567"}, node.ErrCodePermanent},
+		{"no title", packet.EventApproved{Title: " ", Start: now, End: now.Add(time.Hour), Approval: ok, IdempotencyKey: "k1234567"}, node.ErrCodeValidation},
+		{"end before start", packet.EventApproved{Title: "Call", Start: now, End: now, Approval: ok, IdempotencyKey: "k1234567"}, node.ErrCodeValidation},
+		{"unknown zone", packet.EventApproved{Title: "Call", Start: now, End: now.Add(time.Hour), TimeZone: "Mars/Olympus", Approval: ok, IdempotencyKey: "k1234567"}, node.ErrCodeValidation},
+		{"all day without zone", packet.EventApproved{Title: "Due", Start: warsawMidnight, End: warsawMidnight.AddDate(0, 0, 1), AllDay: true, Approval: ok, IdempotencyKey: "k1234567"}, node.ErrCodeValidation},
+		{"all day not at midnight", packet.EventApproved{Title: "Due", Start: warsawMidnight.Add(time.Hour), End: warsawMidnight.AddDate(0, 0, 1), AllDay: true, TimeZone: "Europe/Warsaw", Approval: ok, IdempotencyKey: "k1234567"}, node.ErrCodeValidation},
+		{"bad attendee", packet.EventApproved{Title: "Call", Start: now, End: now.Add(time.Hour), Attendees: []packet.Address{{Address: "not an address"}}, Approval: ok, IdempotencyKey: "k1234567"}, node.ErrCodeValidation},
+	}
+	for _, c := range cases {
+		_, err := h.Handle(ctx, node.NewMockInput("EventApproved", asMap(t, c.ev)))
+		if code(err) != c.want {
+			t.Errorf("%s: %v, want %s", c.name, err, c.want)
+		}
+	}
+	if box.creates != 0 {
+		t.Fatalf("a refused event reached the calendar %d times", box.creates)
+	}
+	day := packet.EventApproved{Title: "Due", Start: warsawMidnight, End: warsawMidnight.AddDate(0, 0, 1), AllDay: true, TimeZone: "Europe/Warsaw", Approval: ok, IdempotencyKey: "k1234567"}
+	if _, err := h.Handle(ctx, node.NewMockInput("EventApproved", asMap(t, day))); err != nil || box.creates != 1 || !box.event.AllDay {
+		t.Fatalf("all-day event: %v creates=%d", err, box.creates)
+	}
+	// The proposal packet (no approval field) does not decode as EventApproved
+	// once it carries anything the approved packet doesn't know.
+	if _, err := h.Handle(ctx, node.NewMockInput("EventApproved", map[string]any{"title": "x", "sendInvites": true})); code(err) != node.ErrCodeValidation {
+		t.Errorf("unknown field: %v", err)
+	}
+}
+
+func mustZone(t *testing.T, name string) *time.Location {
+	t.Helper()
+	l, err := time.LoadLocation(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
 }
