@@ -166,12 +166,14 @@ func (c *Client) Check(ctx context.Context) (Access, error) {
 		return Access{}, err
 	}
 	var doc struct {
-		API struct {
+		XMLName xml.Name
+		API     *struct {
 			ShopName string     `xml:"shopName,attr"`
 			Items    []resource `xml:",any"`
 		} `xml:"api"`
 	}
-	if err := xml.Unmarshal(body, &doc); err != nil || doc.API.Items == nil {
+	// A key that may use nothing still gets <prestashop><api/>.
+	if err := xml.Unmarshal(body, &doc); err != nil || doc.XMLName.Local != "prestashop" || doc.API == nil {
 		return Access{}, fmt.Errorf("%w: the answer is not a PrestaShop Webservice resource list", ErrNotPrestaShop)
 	}
 	acc := Access{ShopName: strings.TrimSpace(doc.API.ShopName), Version: strings.TrimSpace(hdr.Get("Psws-Version")), Resources: map[string]Methods{}}

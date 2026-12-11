@@ -70,6 +70,15 @@ func TestNoFriendlyURLsUsesTheDispatcher(t *testing.T) {
 	}
 }
 
+func TestCheckKeyThatMayReadNothing(t *testing.T) {
+	f := newFake(t)
+	f.allowed = map[string]bool{}
+	acc, err := client(t, f, connect.Account{}).Check(ctx)
+	if err != nil || len(acc.Resources) != 0 || len(acc.Missing([]string{"orders"})) != 1 {
+		t.Fatalf("%+v %v", acc, err)
+	}
+}
+
 func TestCheckFailures(t *testing.T) {
 	f := newFake(t)
 	_, err := client(t, f, connect.Account{APIKey: "WRONGKEY000000000000000000000001"}).Check(ctx)
