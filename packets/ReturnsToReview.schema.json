@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/ReturnsToReview.schema.json",
+  "title": "ReturnsToReview",
+  "description": "Merchandise returns opened or changed in the period, oldest first. supported is false when the shop does not expose returns.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "supported",
+    "returns",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "supported": {
+      "type": "boolean"
+    },
+    "returns": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "_defs.json#/ShopReturn"
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

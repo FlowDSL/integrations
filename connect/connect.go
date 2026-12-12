@@ -16,6 +16,7 @@ const (
 	IMAPSMTP     = "imap-smtp"
 	WooCommerce  = "woocommerce"
 	Shopify      = "shopify"
+	PrestaShop   = "prestashop"
 	Telegram     = "telegram"
 	Magento      = "magento"
 )
@@ -41,20 +42,26 @@ type Account struct {
 	Username, Password string
 
 	// Shop accounts (shop-account). StoreURL is the shop's HTTPS address:
-	// https://example.com for WooCommerce, https://<name>.myshopify.com for
-	// Shopify. APIKey and APISecret are a WooCommerce REST API key's consumer
+	// https://example.com for WooCommerce and PrestaShop,
+	// https://<name>.myshopify.com for Shopify. APIKey and APISecret are a WooCommerce REST API key's consumer
 	// key and secret, or a Shopify Dev Dashboard app's client id and secret
 	// (the provider gets a token with the client credentials grant). A
 	// Shopify app created in the store admin before 2026 has a fixed Admin
 	// API access token instead: AccessToken, with no APIKey or APISecret.
 	StoreURL          string
 	APIKey, APISecret string
+	// StoreCode picks one store where the shop has several: PrestaShop's
+	// multistore shop id (id_shop, digits), or Magento's store view code.
+	// Empty means the shop the address answers for (Magento: the default
+	// store view). A PrestaShop Webservice key is APIKey, with no APISecret.
+	StoreCode string
+	// TimeZone is the shop's IANA time zone, for providers whose dates carry
+	// none (PrestaShop). Empty means UTC.
+	TimeZone string
 	// Magento: an Integration's four keys are APIKey (consumer key),
 	// APISecret (consumer secret), AccessToken and TokenSecret (access
-	// token secret), used to sign requests (OAuth 1.0a). StoreCode picks a
-	// store view where the store has several (empty: the default).
+	// token secret), used to sign requests (OAuth 1.0a).
 	TokenSecret string
-	StoreCode   string
 
 	// chat-account (Telegram): the bot that sends, the chat it sends to and,
 	// optionally, a self-hosted Bot API server (empty: api.telegram.org).

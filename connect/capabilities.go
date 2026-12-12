@@ -24,6 +24,7 @@ const (
 	CapFreeBusy = "freebusy" // calendar-freebusy
 	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
 	CapOrders   = "orders"   // shop-order-lookup: read orders and their tracking, never change them
+	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts: the owner's own reads, never change anything
 	// CapNotify messages the chat the owner linked: themselves, or a group
 	// they added the bot to. It speaks as the bot, never as the person.
 	CapNotify = "notify" // telegram-send
@@ -54,6 +55,11 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/calendar-create-event": {KindCalendar, CapWrite},
 	"flowdsl/calendar-respond":      {KindCalendar, CapSend},
 	"flowdsl/shop-order-lookup":     {KindShop, CapOrders},
+	"flowdsl/shop-orders-review":    {KindShop, CapReports},
+	"flowdsl/shop-stock-low":        {KindShop, CapReports},
+	"flowdsl/shop-sales-summary":    {KindShop, CapReports},
+	"flowdsl/shop-returns-list":     {KindShop, CapReports},
+	"flowdsl/shop-company-accounts": {KindShop, CapReports},
 	"flowdsl/telegram-send":         {KindChat, CapNotify},
 }
 
@@ -222,6 +228,22 @@ var Providers = map[string]ProviderInfo{
 			"Without the read_all_orders scope, Shopify shows only orders from the last 60 days.",
 			"Tracking comes from the order's fulfillments: carrier, number and link as the shop or its shipping app recorded them.",
 			"Orders are found by order number, or by the order's email. An order whose email is not the sender's is never shown.",
+		},
+	},
+	PrestaShop: {
+		Name:  PrestaShop,
+		Title: "PrestaShop",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindShop: {CapOrders, CapReports},
+		},
+		Limits: []string{
+			"Needs a Webservice key the shop owner makes (Advanced Parameters > Webservice), with View (GET) ticked only on the resources the automations read. Only GET requests are ever sent; a key that may also change things is not refused, but nothing is ever changed with it.",
+			"The shop must be on HTTPS, at a public address. Redirects are not followed: give the address the shop answers on. Without friendly URLs the client uses /webservice/dispatcher.php.",
+			"Multistore: one connection reads one shop (its id_shop). Never all shops at once.",
+			"Orders are found by order reference or number, or by the customer's account email. An order whose customer email is not the sender's is never shown.",
+			"Tracking comes from the order's carrier record (tracking number) and the carrier's tracking link.",
+			"Merchandise returns are read from order_returns, which not every PrestaShop version exposes; without it the returns list is empty and says so.",
 		},
 	},
 	Telegram: {

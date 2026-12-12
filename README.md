@@ -1,6 +1,6 @@
 # FlowDSL integrations
 
-Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify). Also a Telegram node, to message a chat the owner linked.
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify, Magento / Adobe Commerce, PrestaShop) and, for the owner, its open orders, sales, stock, returns and B2B accounts (PrestaShop). Also a Telegram node, to message a chat the owner linked.
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
@@ -22,6 +22,11 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/calendar-create-event` | action | `EventApproved` → `EventCreated` | Add to the owner's own calendar and invite the attendees, **only with the owner's approval** |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
 | `flowdsl/shop-order-lookup` | integration | `OrderLookupRequested` → `OrderLookup` | A customer's order and its tracking, **only when the order's email is the asker's**. Read-only |
+| `flowdsl/shop-orders-review` | integration | `ShopReportRequested` → `OrdersToReview` | For the owner: open orders unpaid too long, not shipped in time, payment errors, backorders, on hold. Read-only |
+| `flowdsl/shop-stock-low` | integration | `ShopReportRequested` → `LowStock` | For the owner: products and variants at or below their low-stock level. Read-only |
+| `flowdsl/shop-sales-summary` | integration | `ShopReportRequested` → `SalesSummary` | For the owner: a period's orders, takings per currency (exact decimals), statuses, best sellers. Read-only |
+| `flowdsl/shop-returns-list` | integration | `ShopReportRequested` → `ReturnsToReview` | For the owner: merchandise returns opened or changed; the customer's text is data for the host to screen. Read-only |
+| `flowdsl/shop-company-accounts` | integration | `ShopReportRequested` → `CompanyAccounts` | For the owner: new B2B company accounts, and those over their credit limit, overdue or high risk. Read-only |
 | `flowdsl/telegram-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Message the Telegram chat the owner linked, as a bot. Plain text, escaped; a long text becomes up to 4 messages |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
@@ -100,8 +105,9 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
 | WooCommerce | [`woocommerce`](woocommerce) | — | — | shop (orders): tested against made-up answers in the REST API's shape; no live shop test yet |
 | Shopify | [`shopify`](shopify) | — | — | shop (orders): tested against made-up GraphQL answers; no live store test yet |
-| Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
 | Magento Open Source / Adobe Commerce | [`magento`](magento) | — | — | shop (orders); stock and customers read by the package for owner flows: tested against a fake store built from Magento's documented service contracts; no live store test yet |
+| PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders) and the owner's reports: tested against a fake Webservice serving made-up data with PrestaShop's list rules; no live shop test yet |
+| Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
 
 ### Capabilities: one account, many flows
 
@@ -214,7 +220,7 @@ Graph permissions each operation needs (delegated): `Mail.Read` for reading, `Ma
 
 [`shop/shoptest`](shop/shoptest) is an in-memory shop with loose searches, for hosts' tests.
 
-Providers, both read-only and both behind [`egress`](egress):
+Providers, all read-only and all behind [`egress`](egress):
 - **`woocommerce`**: wc/v3 REST API with a key the owner makes with **Read** permission, sent in HTTP Basic auth over HTTPS (never in the query string). Only GET requests. Asks for the fields it reads (`_fields`), the billing email only for the buyer check. Order number = id unless a plugin numbers orders; both are handled. Tracking from the Shipment Tracking extension's `wc-shipment-tracking/v3` route when installed, else none.
 - **`shopify`**: GraphQL Admin API `2026-10`. The store owner creates an app for their own store in the Dev Dashboard (custom distribution: no Shopify review), with `read_orders` and access to customer data; the client gets a 24-hour token with the client credentials grant and keeps it in memory. A fixed token from a custom app made in the store admin before 2026 also works. Only queries are sent, and **a token with any `write_` scope is refused** (`shop.ErrWriteAccess`). Without `read_all_orders`, Shopify shows the last 60 days of orders.
 
@@ -226,6 +232,14 @@ Providers, both read-only and both behind [`egress`](egress):
   - **Owner reads.** `LowStock` reads inventory by source (`/V1/inventory/source-items`), else the single stock. `Customer` returns name, group, store view and B2B company, never address, phone or date of birth. Neither is a node yet: they become the provider side of the shared owner reads when those land.
   - **Connect check.** `Check` reads the store views and tries one small read per resource, so a host shows what the Integration allows before saving it. `magento.Res*` names each resource, with its route's `webapi.xml` source.
   - **Not supported.** Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS. Adobe I/O Events and Commerce webhooks are Adobe Commerce only, so stores are polled.
+
+### Owner's reports (shopops)
+
+[`shopops`](shopops) is the provider-neutral side of the owner's own reads: a provider's shop also implements `shopops.Reports` (`OpenOrders`, `LowStock`, `OrdersPlaced`, `Returns`, `CompanyAccounts`), and the rules live in `shopops` so every shop answers alike: which open orders need the owner (`Review`), takings added up exactly per currency over valid orders (`Sales`), a B2B account's unpaid total against its credit limit and payment days (`Credit`; not worked out across currencies). These reads go to the shop's owner, never to a customer, and carry no customer address, phone or payment details.
+
+### PrestaShop
+
+**`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Only GET requests. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
 
 ### Egress: addresses an owner typed
 
@@ -330,6 +344,7 @@ profiles/*.schema.json account profile kinds (mail, calendar, shop)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
+shopops/               the owner's reports: provider-neutral rules over shop providers
 egress/                HTTP client for owner-typed addresses (public HTTPS only)
 nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)
@@ -337,8 +352,9 @@ gmail/                 Gmail provider (Gmail API)
 gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
 woocommerce/, shopify/ shop providers (orders, read-only)
-telegram/              Telegram Bot API client: send, link updates, webhook
 magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
+prestashop/            shop provider (orders and the owner's reports, read-only; Webservice)
+telegram/              Telegram Bot API client: send, link updates, webhook
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate

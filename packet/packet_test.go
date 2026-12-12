@@ -22,6 +22,8 @@ var types = map[string]any{
 	"EventRequested": EventRequested{}, "EventApproved": EventApproved{}, "EventCreated": EventCreated{},
 	"EventResponseApproved": EventResponseApproved{}, "EventResponded": EventResponded{},
 	"OrderLookupRequested": OrderLookupRequested{}, "OrderLookup": OrderLookup{},
+	"ShopReportRequested": ShopReportRequested{}, "OrdersToReview": OrdersToReview{}, "LowStock": LowStock{},
+	"SalesSummary": SalesSummary{}, "ReturnsToReview": ReturnsToReview{}, "CompanyAccounts": CompanyAccounts{},
 	"ChatMessageRequested": ChatMessageRequested{}, "ChatMessageSent": ChatMessageSent{},
 }
 

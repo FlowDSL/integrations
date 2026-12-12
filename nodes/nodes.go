@@ -37,6 +37,7 @@ import (
 	_ "github.com/flowdsl/integrations/imapsmtp"
 	_ "github.com/flowdsl/integrations/magento"
 	_ "github.com/flowdsl/integrations/msgraph"
+	_ "github.com/flowdsl/integrations/prestashop"
 	_ "github.com/flowdsl/integrations/shopify"
 	_ "github.com/flowdsl/integrations/woocommerce"
 )
@@ -63,6 +64,8 @@ func New(d Deps) map[string]Handler {
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
 		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d},
 		&ShopOrderLookup{deps: d},
+		&ShopOrdersReview{reportNode: reportNode{deps: d}}, &ShopStockLow{reportNode: reportNode{deps: d}},
+		&ShopSalesSummary{reportNode{deps: d}}, &ShopReturnsList{reportNode{deps: d}}, &ShopCompanyAccounts{reportNode{deps: d}},
 		&TelegramSend{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))

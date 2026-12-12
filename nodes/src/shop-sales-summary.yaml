@@ -1,0 +1,46 @@
+# Source for nodes/shop-sales-summary.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-sales-summary
+name: 'Shop: sales summary'
+version: 0.1.0
+summary: 'Adds up a period''s orders: how many, takings per currency, statuses and the best-selling items. Changes nothing.'
+description: 'Reads the orders placed in the period (default: the last 24 hours), in the shop''s own time zone, and adds them
+  up: orders placed, valid orders, takings per currency (valid orders only: not cancelled, refunded, failed or awaiting payment),
+  orders per status, distinct customers and the ten best-selling items by units. Amounts are the shop''s decimal text, added
+  exactly. Read-only.'
+kind: integration
+language: go
+icon: chart-column
+color: '#7C3AED'
+tags:
+- shop
+- ecommerce
+- owner
+- read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopSalesSummary
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: ShopReportRequested
+  description: The period to read; empty uses the node's default.
+outputs:
+- name: SalesSummary
+  description: The period's numbers.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+published: false
+x-providers:
+  prestashop: planned
