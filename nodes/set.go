@@ -56,6 +56,22 @@ func Set() component.Set {
 		{ID: "flowdsl/shop-carts-left", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-carts-left")},
 		{ID: "flowdsl/shop-order-pace", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-order-pace")},
 		{ID: "flowdsl/shop-invoice-lookup", Input: component.FieldsOf(packet.OrderLookupRequested{}), New: build("flowdsl/shop-invoice-lookup")},
+		{ID: "flowdsl/shop-risky-orders", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-risky-orders")},
+		{ID: "flowdsl/shop-product-texts", Input: component.FieldsOf(packet.ProductsRequested{}), New: build("flowdsl/shop-product-texts")},
+		{ID: "flowdsl/shop-product-images", Input: component.FieldsOf(packet.ProductsRequested{}), New: build("flowdsl/shop-product-images")},
+		{ID: "flowdsl/shop-prices-read", Input: component.FieldsOf(packet.PricesRequested{}), New: build("flowdsl/shop-prices-read")},
+		// Store writes: each changes what the shop's customers see or get, so
+		// the runner's gate requires Your OK before them (EffectActsAsPerson).
+		{ID: "flowdsl/shop-order-cancel", Input: component.FieldsOf(packet.OrderCancelApproved{}), New: build("flowdsl/shop-order-cancel"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "cancel_order", Change: "order_cancelled"},
+		{ID: "flowdsl/shop-order-hold", Input: component.FieldsOf(packet.OrderHoldApproved{}), New: build("flowdsl/shop-order-hold"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "hold_order", Change: "order_held"},
+		{ID: "flowdsl/shop-product-texts-update", Input: component.FieldsOf(packet.ProductTextsApproved{}), New: build("flowdsl/shop-product-texts-update"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "update_product_texts", Change: "product_texts_saved"},
+		{ID: "flowdsl/shop-image-alt-update", Input: component.FieldsOf(packet.ImageAltApproved{}), New: build("flowdsl/shop-image-alt-update"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "update_image_alt", Change: "image_alt_saved"},
+		{ID: "flowdsl/shop-prices-update", Input: component.FieldsOf(packet.PriceChangesApproved{}), New: build("flowdsl/shop-prices-update"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "update_prices", Change: "prices_updated"},
 	}}
 }
 

@@ -1,0 +1,206 @@
+{
+  "id": "flowdsl/shop-image-alt-update",
+  "name": "Shop: save image alt text",
+  "version": "0.1.0",
+  "summary": "Saves approved alt text (labels) for a product's images in one store view, only if the shop still holds what the owner saw.",
+  "description": "Refuses any packet without the owner's approval. Reads the product's images again: an image whose label is no longer what the owner saw, or that was removed, is a conflict, and then nothing is saved. Each image is sent back whole with only its label changed. On Magento this needs Magento_Catalog::catalog.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "image-plus",
+  "color": "#DC2626",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "write",
+    "approval"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopImageAltUpdate",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "ImageAltApproved",
+      "description": "The product, the labels with what the owner saw, and the owner's approval.",
+      "schema": {
+        "title": "ImageAltApproved",
+        "description": "Change the alt text (label) of a product's images in one store view, after the owner's OK. Each change says what the owner saw (was).",
+        "type": "object",
+        "required": [
+          "sku",
+          "changes",
+          "approval",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "storeView": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "A store view's code; empty for the values every store view shares."
+          },
+          "changes": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "imageId",
+                "label",
+                "was"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "imageId": {
+                  "type": "string",
+                  "maxLength": 32,
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "was": {
+                  "type": "string",
+                  "maxLength": 255
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "approval": {
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "Proof that the account owner approved this send. Nodes that send in the owner's name refuse a packet without it.",
+            "properties": {
+              "by": {
+                "type": "string",
+                "description": "Who approved (user id in the host)."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Host's approval record id."
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "ImageAltSaved",
+      "description": "saved, unchanged or conflict, with the image ids.",
+      "schema": {
+        "title": "ImageAltSaved",
+        "description": "What was saved: image ids.",
+        "type": "object",
+        "required": [
+          "sku",
+          "outcome",
+          "saved"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "storeView": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "A store view's code; empty for the values every store view shares."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "unchanged",
+              "conflict"
+            ],
+            "description": "conflict: a value changed in the shop since the owner's OK, and nothing was saved."
+          },
+          "saved": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected shop this node changes, after the owner's OK. The host lists the owner's shop-account profiles whose access allows it."
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "magento": "planned"
+  }
+}

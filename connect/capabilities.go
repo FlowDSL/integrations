@@ -24,7 +24,14 @@ const (
 	CapFreeBusy = "freebusy" // calendar-freebusy
 	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
 	CapOrders   = "orders"   // shop-order-lookup, shop-invoice-lookup: a buyer's own orders, tracking and invoices, never change them
-	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts and the wave-2 reads (shop-shipping-digest, shop-refunds-list, shop-slow-movers, shop-catalog-gaps, shop-coupon-check, shop-carts-left, shop-order-pace): the owner's own reads, never change anything
+	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts and the wave-2 reads (shop-shipping-digest, shop-refunds-list, shop-slow-movers, shop-catalog-gaps, shop-coupon-check, shop-carts-left, shop-order-pace) and the wave-3 reads (shop-risky-orders, shop-product-texts, shop-product-images): the owner's own reads, never change anything
+	// Store writes and the price read (docs/15 §3 of UseCoded/coded). Each
+	// write waits for the owner's OK; read and write access are separate
+	// words, so an installation that only reads never holds write access.
+	CapPrices        = "prices"         // shop-prices-read: the products' prices, never change them
+	CapOrdersWrite   = "orders-write"   // shop-order-cancel, shop-order-hold: always with the owner's approval; never refunds
+	CapProductsWrite = "products-write" // shop-product-texts-update, shop-image-alt-update: always with the owner's approval
+	CapPricesWrite   = "prices-write"   // shop-prices-update: always with the owner's approval
 	// CapNotify messages the chat the owner linked: themselves, or a group
 	// they added the bot to. It speaks as the bot, never as the person.
 	CapNotify = "notify" // telegram-send
@@ -43,32 +50,41 @@ type Need struct {
 
 // NodeNeeds maps every node in this repository to what it needs.
 var NodeNeeds = map[string]Need{
-	"flowdsl/mail-new":              {KindMail, CapRead},
-	"flowdsl/mail-get-thread":       {KindMail, CapRead},
-	"flowdsl/mail-list-recent":      {KindMail, CapRead},
-	"flowdsl/mail-label":            {KindMail, CapLabel},
-	"flowdsl/mail-move":             {KindMail, CapMove},
-	"flowdsl/mail-draft":            {KindMail, CapDraft},
-	"flowdsl/mail-send":             {KindMail, CapSend},
-	"flowdsl/mail-forward":          {KindMail, CapSend},
-	"flowdsl/calendar-freebusy":     {KindCalendar, CapFreeBusy},
-	"flowdsl/calendar-create-event": {KindCalendar, CapWrite},
-	"flowdsl/calendar-respond":      {KindCalendar, CapSend},
-	"flowdsl/shop-order-lookup":     {KindShop, CapOrders},
-	"flowdsl/shop-orders-review":    {KindShop, CapReports},
-	"flowdsl/shop-stock-low":        {KindShop, CapReports},
-	"flowdsl/shop-sales-summary":    {KindShop, CapReports},
-	"flowdsl/shop-returns-list":     {KindShop, CapReports},
-	"flowdsl/shop-company-accounts": {KindShop, CapReports},
-	"flowdsl/telegram-send":         {KindChat, CapNotify},
-	"flowdsl/shop-shipping-digest":  {KindShop, CapReports},
-	"flowdsl/shop-refunds-list":     {KindShop, CapReports},
-	"flowdsl/shop-invoice-lookup":   {KindShop, CapOrders},
-	"flowdsl/shop-slow-movers":      {KindShop, CapReports},
-	"flowdsl/shop-catalog-gaps":     {KindShop, CapReports},
-	"flowdsl/shop-coupon-check":     {KindShop, CapReports},
-	"flowdsl/shop-carts-left":       {KindShop, CapReports},
-	"flowdsl/shop-order-pace":       {KindShop, CapReports},
+	"flowdsl/mail-new":                  {KindMail, CapRead},
+	"flowdsl/mail-get-thread":           {KindMail, CapRead},
+	"flowdsl/mail-list-recent":          {KindMail, CapRead},
+	"flowdsl/mail-label":                {KindMail, CapLabel},
+	"flowdsl/mail-move":                 {KindMail, CapMove},
+	"flowdsl/mail-draft":                {KindMail, CapDraft},
+	"flowdsl/mail-send":                 {KindMail, CapSend},
+	"flowdsl/mail-forward":              {KindMail, CapSend},
+	"flowdsl/calendar-freebusy":         {KindCalendar, CapFreeBusy},
+	"flowdsl/calendar-create-event":     {KindCalendar, CapWrite},
+	"flowdsl/calendar-respond":          {KindCalendar, CapSend},
+	"flowdsl/shop-order-lookup":         {KindShop, CapOrders},
+	"flowdsl/shop-orders-review":        {KindShop, CapReports},
+	"flowdsl/shop-stock-low":            {KindShop, CapReports},
+	"flowdsl/shop-sales-summary":        {KindShop, CapReports},
+	"flowdsl/shop-returns-list":         {KindShop, CapReports},
+	"flowdsl/shop-company-accounts":     {KindShop, CapReports},
+	"flowdsl/telegram-send":             {KindChat, CapNotify},
+	"flowdsl/shop-shipping-digest":      {KindShop, CapReports},
+	"flowdsl/shop-refunds-list":         {KindShop, CapReports},
+	"flowdsl/shop-invoice-lookup":       {KindShop, CapOrders},
+	"flowdsl/shop-slow-movers":          {KindShop, CapReports},
+	"flowdsl/shop-catalog-gaps":         {KindShop, CapReports},
+	"flowdsl/shop-coupon-check":         {KindShop, CapReports},
+	"flowdsl/shop-carts-left":           {KindShop, CapReports},
+	"flowdsl/shop-order-pace":           {KindShop, CapReports},
+	"flowdsl/shop-risky-orders":         {KindShop, CapReports},
+	"flowdsl/shop-product-texts":        {KindShop, CapReports},
+	"flowdsl/shop-product-images":       {KindShop, CapReports},
+	"flowdsl/shop-prices-read":          {KindShop, CapPrices},
+	"flowdsl/shop-order-cancel":         {KindShop, CapOrdersWrite},
+	"flowdsl/shop-order-hold":           {KindShop, CapOrdersWrite},
+	"flowdsl/shop-product-texts-update": {KindShop, CapProductsWrite},
+	"flowdsl/shop-image-alt-update":     {KindShop, CapProductsWrite},
+	"flowdsl/shop-prices-update":        {KindShop, CapPricesWrite},
 }
 
 // ProviderInfo is what one provider offers. It is data, so a host can list
@@ -278,7 +294,8 @@ var Providers = map[string]ProviderInfo{
 			KindShop: {CapOrders},
 		},
 		Limits: []string{
-			"Needs an Integration the store owner creates in the Magento admin (System > Extensions > Integrations) with Resource Access set to Custom and only the read resources ticked; its four keys sign every request (OAuth 1.0a, HMAC-SHA256). Only GET requests are ever sent.",
+			"Needs an Integration the store owner creates in the Magento admin (System > Extensions > Integrations) with Resource Access set to Custom and only the resources its flows need ticked; its four keys sign every request (OAuth 1.0a, HMAC-SHA256). Reads are GET requests (the price read is a POST that changes nothing).",
+			"Writes are few and named: cancel or hold an order, save a product's texts or an image's alt text, save base or special prices. Each is sent only by its own node, after the owner's OK, and only when the Integration has its resource ticked (Magento_Sales::cancel, Magento_Sales::hold, Magento_Catalog::products, Magento_Catalog::catalog). Nothing refunds, invoices, ships or changes a customer.",
 			"Magento has no read-only permission for shipments: the resource that lets the connector read tracking (Magento_Sales::shipment) also lets the keys add shipments. Without it, orders are found but come without tracking.",
 			"The order number must be written in full (000000145, not 145): Magento numbers orders per store view and pads them with zeros.",
 			"Magento records no delivery: an order is shipped once the store has shipped it; the carrier's page says whether it arrived.",

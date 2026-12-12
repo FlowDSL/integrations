@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/ProductTextsApproved.schema.json",
+  "title": "ProductTextsApproved",
+  "description": "Change one product's texts in one store view, after the owner's OK. Each change says what the owner saw (was); if the shop holds something else now, nothing is saved.",
+  "type": "object",
+  "required": [
+    "sku",
+    "changes",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "sku": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1
+    },
+    "storeView": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "A store view's code; empty for the values every store view shares."
+    },
+    "changes": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "field",
+          "value",
+          "was"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "name",
+              "description",
+              "shortDescription",
+              "metaTitle",
+              "metaKeywords",
+              "metaDescription"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 65535
+          },
+          "was": {
+            "type": "string",
+            "maxLength": 65535
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

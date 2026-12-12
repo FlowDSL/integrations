@@ -1,0 +1,184 @@
+{
+  "id": "flowdsl/shop-product-texts",
+  "name": "Shop: product texts",
+  "version": "0.1.0",
+  "summary": "Reads products' name, descriptions and SEO fields in one store view, with short text attributes to write from. Changes nothing.",
+  "description": "For each SKU (at most 50): the name, description and short description as stored (HTML kept), meta title, keywords and description, and up to 30 short text attributes (colour, material and the like; not ids, flags or layout). The store view is a code, or empty for the values every store view shares. SKUs the shop doesn't know are listed apart. Read-only.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "file-text",
+  "color": "#7C3AED",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopProductTexts",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "ProductsRequested",
+      "description": "The SKUs and the store view.",
+      "schema": {
+        "title": "ProductsRequested",
+        "description": "Products by SKU, in one store view.",
+        "type": "object",
+        "required": [
+          "skus"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "skus": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "storeView": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "A store view's code; empty for the values every store view shares."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "ProductTexts",
+      "description": "The products' texts as the shop holds them.",
+      "schema": {
+        "title": "ProductTexts",
+        "description": "Products' texts as the shop holds them in the store view. Read-only.",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "storeView": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "A store view's code; empty for the values every store view shares."
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "sku",
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 65535
+                },
+                "shortDescription": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "metaTitle": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "metaKeywords": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "metaDescription": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "facts": {
+                  "type": "array",
+                  "maxItems": 30,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    }
+                  },
+                  "description": "Short text attributes to write from (code and value)."
+                }
+              }
+            }
+          },
+          "unknownSkus": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here."
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "magento": "planned"
+  }
+}

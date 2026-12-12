@@ -56,7 +56,8 @@ type fakeStore struct {
 	carts     []map[string]any
 	coupons   []map[string]any
 	rules     []map[string]any
-	views     []string // store codes in the paths asked, "" for none
+	views     []string   // store codes in the paths asked, "" for none
+	edits     *fakeEdits // nil: no write routes (enableEdits)
 }
 
 const (
@@ -231,6 +232,9 @@ func (f *fakeStore) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.views = append(f.views, view)
 	f.mu.Unlock()
+	if f.serveEdits(w, r, path, view, guest) {
+		return
+	}
 	if strings.HasPrefix(path, "/customers/") && path != "/customers/search" && !guest && !f.denied[ResCustomers] {
 		for _, cu := range f.customers {
 			if "/customers/"+fmt.Sprint(cu["id"]) == path {

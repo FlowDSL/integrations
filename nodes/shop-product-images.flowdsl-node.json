@@ -1,0 +1,193 @@
+{
+  "id": "flowdsl/shop-product-images",
+  "name": "Shop: product images",
+  "version": "0.1.0",
+  "summary": "Reads products' images with their alt text (label), roles and address, in one store view. Changes nothing.",
+  "description": "For each SKU (at most 50): its images (videos left out), each with its id, file, label, roles (base, small, thumbnail, swatch), position and whether it is hidden, and its address when the store's media address can be read. Read-only.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "image",
+  "color": "#7C3AED",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopProductImages",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "ProductsRequested",
+      "description": "The SKUs and the store view.",
+      "schema": {
+        "title": "ProductsRequested",
+        "description": "Products by SKU, in one store view.",
+        "type": "object",
+        "required": [
+          "skus"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "skus": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "storeView": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "A store view's code; empty for the values every store view shares."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "ProductImages",
+      "description": "The products' images and their labels.",
+      "schema": {
+        "title": "ProductImages",
+        "description": "Products' images with their alt text (label), in the store view. Read-only.",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "storeView": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "A store view's code; empty for the values every store view shares."
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "sku",
+                "name",
+                "images"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "images": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "file",
+                      "label"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "file": {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      "url": {
+                        "type": "string",
+                        "maxLength": 2048,
+                        "format": "uri"
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 255
+                      },
+                      "roles": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "image",
+                            "small_image",
+                            "thumbnail",
+                            "swatch_image"
+                          ]
+                        }
+                      },
+                      "position": {
+                        "type": "integer"
+                      },
+                      "disabled": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "unknownSkus": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here."
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "magento": "planned"
+  }
+}

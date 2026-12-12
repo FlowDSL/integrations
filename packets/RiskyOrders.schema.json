@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/RiskyOrders.schema.json",
+  "title": "RiskyOrders",
+  "description": "Orders placed in the period that the shop flagged, or that the owner's rules find unusual. No name, address or email: countries only.",
+  "type": "object",
+  "required": [
+    "since",
+    "until",
+    "orders"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "orders": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "status",
+          "reasons"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "shopStatus": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "total": {
+            "$ref": "_defs.json#/Money"
+          },
+          "reasons": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "enum": [
+                "flagged_review",
+                "flagged_fraud",
+                "first_order",
+                "high_value",
+                "countries_differ"
+              ]
+            },
+            "minItems": 1
+          },
+          "billingCountry": {
+            "type": "string",
+            "maxLength": 2,
+            "pattern": "^[A-Z]{2}$"
+          },
+          "shippingCountry": {
+            "type": "string",
+            "maxLength": 2,
+            "pattern": "^[A-Z]{2}$"
+          }
+        }
+      }
+    },
+    "notChecked": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Orders whose first-order check was skipped (too many in one read)."
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

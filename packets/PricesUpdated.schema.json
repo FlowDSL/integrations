@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/PricesUpdated.schema.json",
+  "title": "PricesUpdated",
+  "description": "What the price write did. count: prices saved; conflicts: prices that changed since the OK (then count is 0); failed: prices the shop refused, with its message.",
+  "type": "object",
+  "required": [
+    "count"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unchanged": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "conflicts": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "sku",
+          "kind",
+          "now"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "base",
+              "special"
+            ]
+          },
+          "now": {
+            "type": "string",
+            "maxLength": 30
+          }
+        }
+      }
+    },
+    "failed": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+# Source for nodes/shop-order-hold.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-order-hold
+name: 'Shop: hold an order'
+version: 0.1.0
+summary: Puts an order on hold after the owner's OK, so it is not shipped while they check it. Never refunds or cancels.
+description: Refuses any packet without the owner's approval. Holds the order with that number; a number two orders share
+  is refused. An order already on hold is "already"; a cancelled, finished or payment-review order is refused with the reason.
+  Taking the hold off stays in the shop's admin.
+kind: action
+language: go
+icon: pause-circle
+color: '#DC2626'
+tags:
+- shop
+- ecommerce
+- owner
+- write
+- approval
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopOrderHold
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: OrderHoldApproved
+  description: The order and the owner's approval.
+outputs:
+- name: OrderHoldResult
+  description: done, already or refused, with the reason.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected shop this node changes, after the owner's OK. The host lists the owner's shop-account profiles
+        whose access allows it.
+published: false
+x-providers:
+  magento: planned

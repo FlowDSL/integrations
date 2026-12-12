@@ -1,0 +1,160 @@
+{
+  "id": "flowdsl/shop-order-cancel",
+  "name": "Shop: cancel an order",
+  "version": "0.1.0",
+  "summary": "Cancels a customer's order after the owner's OK: only the asker's own order, and never one that is paid or shipped. Never refunds.",
+  "description": "Refuses any packet without the owner's approval. Finds the order by number and keeps it only when its email is the asker's (the order lookup's buyer check); otherwise nothing changes. An order that is invoiced (paid), partly or fully shipped, complete, on hold or in payment review is refused with that reason: it needs a refund or a return, which the owner makes by hand. Otherwise the shop is asked to cancel; the shop may still decline. Cancelling twice changes nothing (already).",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "circle-x",
+  "color": "#DC2626",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "write",
+    "approval"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopOrderCancel",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "OrderCancelApproved",
+      "description": "The order, the asker's address and the owner's approval.",
+      "schema": {
+        "title": "OrderCancelApproved",
+        "description": "Cancel a customer's order, after the owner's OK. email is the customer who asked: the order's email must be theirs, or the node refuses.",
+        "type": "object",
+        "required": [
+          "orderNumber",
+          "email",
+          "approval",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3
+          },
+          "approval": {
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "Proof that the account owner approved this send. Nodes that send in the owner's name refuse a packet without it.",
+            "properties": {
+              "by": {
+                "type": "string",
+                "description": "Who approved (user id in the host)."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Host's approval record id."
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "OrderCancelResult",
+      "description": "done, already or refused, with the reason.",
+      "schema": {
+        "title": "OrderCancelResult",
+        "description": "What happened to the cancellation. Money never moves: a paid order is refused with reason paid.",
+        "type": "object",
+        "required": [
+          "orderNumber",
+          "outcome",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "done",
+              "already",
+              "refused"
+            ],
+            "description": "done: changed now; already: it already was, nothing changed; refused: not possible, nothing changed (reason says why)."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "shipped",
+              "closed",
+              "on_hold",
+              "payment_review",
+              "shop_refused"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 32
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected shop this node changes, after the owner's OK. The host lists the owner's shop-account profiles whose access allows it."
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "magento": "planned"
+  }
+}

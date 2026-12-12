@@ -1,0 +1,46 @@
+# Source for nodes/shop-product-texts.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-product-texts
+name: 'Shop: product texts'
+version: 0.1.0
+summary: Reads products' name, descriptions and SEO fields in one store view, with short text attributes to write from. Changes
+  nothing.
+description: 'For each SKU (at most 50): the name, description and short description as stored (HTML kept), meta title, keywords
+  and description, and up to 30 short text attributes (colour, material and the like; not ids, flags or layout). The store
+  view is a code, or empty for the values every store view shares. SKUs the shop doesn''t know are listed apart. Read-only.'
+kind: integration
+language: go
+icon: file-text
+color: '#7C3AED'
+tags:
+- shop
+- ecommerce
+- owner
+- read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopProductTexts
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: ProductsRequested
+  description: The SKUs and the store view.
+outputs:
+- name: ProductTexts
+  description: The products' texts as the shop holds them.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+published: false
+x-providers:
+  magento: planned

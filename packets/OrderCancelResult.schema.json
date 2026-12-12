@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OrderCancelResult.schema.json",
+  "title": "OrderCancelResult",
+  "description": "What happened to the cancellation. Money never moves: a paid order is refused with reason paid.",
+  "type": "object",
+  "required": [
+    "orderNumber",
+    "outcome",
+    "status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "orderNumber": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "done",
+        "already",
+        "refused"
+      ],
+      "description": "done: changed now; already: it already was, nothing changed; refused: not possible, nothing changed (reason says why)."
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "paid",
+        "shipped",
+        "closed",
+        "on_hold",
+        "payment_review",
+        "shop_refused"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "maxLength": 32
+    }
+  }
+}

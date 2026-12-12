@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OrderHoldApproved.schema.json",
+  "title": "OrderHoldApproved",
+  "description": "Put an order on hold, after the owner's OK.",
+  "type": "object",
+  "required": [
+    "orderNumber",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "orderNumber": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}
