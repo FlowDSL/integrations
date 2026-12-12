@@ -12,12 +12,15 @@ import (
 // Calendar is one connected calendar.
 //
 // FreeBusy returns availability only: never titles, attendees or bodies.
-// CreateEvent adds to the owner's own calendar and sends no invitations.
-// Respond must return connect.ErrNotApproved when the approval is empty.
-// Writes are idempotent per IdempotencyKey.
+// CreateEvent adds to the owner's own calendar and invites the attendees
+// (an email from the owner to each).
+// CreateEvent and Respond must return connect.ErrNotApproved when the
+// approval is empty, before any call to the provider.
+// Writes are idempotent per IdempotencyKey: a retry returns what the first
+// call did and sends no second invitation.
 type Calendar interface {
 	FreeBusy(ctx context.Context, r packet.TimeRange) (packet.BusySlots, error)
-	CreateEvent(ctx context.Context, calendarID string, req packet.EventRequested) (packet.EventCreated, error)
+	CreateEvent(ctx context.Context, calendarID string, req packet.EventApproved) (packet.EventCreated, error)
 	Respond(ctx context.Context, req packet.EventResponseApproved) (packet.EventResponded, error)
 }
 

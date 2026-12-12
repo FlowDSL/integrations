@@ -36,7 +36,7 @@ func Set() component.Set {
 		{ID: "flowdsl/mail-forward", Input: component.FieldsOf(packet.ForwardApproved{}), New: build("flowdsl/mail-forward"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "forward", Change: "forwarded"},
 		{ID: "flowdsl/calendar-freebusy", Input: component.FieldsOf(packet.TimeRange{}), New: build("flowdsl/calendar-freebusy")},
-		{ID: "flowdsl/calendar-create-event", Input: component.FieldsOf(packet.EventRequested{}), New: build("flowdsl/calendar-create-event"),
+		{ID: "flowdsl/calendar-create-event", Input: component.FieldsOf(packet.EventApproved{}), New: build("flowdsl/calendar-create-event"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "create_event", Change: "event_created"},
 		{ID: "flowdsl/calendar-respond", Input: component.FieldsOf(packet.EventResponseApproved{}), New: build("flowdsl/calendar-respond"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "respond", Change: "responded"},

@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/EventApproved.schema.json",
+  "title": "EventApproved",
+  "description": "An event to add to the owner's own calendar after their OK. Invitations go to every attendee.",
+  "type": "object",
+  "required": [
+    "title",
+    "start",
+    "end",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Start instant. For an all-day event, midnight at the start of the first day in timeZone."
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time",
+      "description": "End instant, after start. For an all-day event, midnight at the start of the day after the last day in timeZone (exclusive)."
+    },
+    "allDay": {
+      "type": "boolean",
+      "description": "A whole-day event (a deadline, a day off): the days from start to end in timeZone, with no time of day."
+    },
+    "timeZone": {
+      "type": "string",
+      "description": "IANA time zone, e.g. Europe/Warsaw. The event is shown in this zone; start and end stay the same instants. Required for an all-day event."
+    },
+    "location": {
+      "type": "string"
+    },
+    "attendees": {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/Address"
+      },
+      "description": "Other people on the event. When the event is added they receive an invitation from the owner, so the approval screen must say so. Empty: nobody is told."
+    },
+    "notes": {
+      "type": "string",
+      "description": "The event's description."
+    },
+    "sourceMessageId": {
+      "type": "string",
+      "description": "Email the event came from."
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

@@ -19,7 +19,7 @@ var types = map[string]any{
 	"DraftRequested": DraftRequested{}, "DraftSaved": DraftSaved{},
 	"DraftApproved": DraftApproved{}, "ForwardApproved": ForwardApproved{},
 	"MailSent": MailSent{}, "TimeRange": TimeRange{}, "BusySlots": BusySlots{},
-	"EventRequested": EventRequested{}, "EventCreated": EventCreated{},
+	"EventRequested": EventRequested{}, "EventApproved": EventApproved{}, "EventCreated": EventCreated{},
 	"EventResponseApproved": EventResponseApproved{}, "EventResponded": EventResponded{},
 	"ChatMessageRequested": ChatMessageRequested{}, "ChatMessageSent": ChatMessageSent{},
 }

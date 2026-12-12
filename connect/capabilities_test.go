@@ -74,3 +74,23 @@ func TestGoogleCalendarIsFreeBusyOnly(t *testing.T) {
 		t.Errorf("google must not offer calendar write or send until gcal builds them: missing = %v", m)
 	}
 }
+
+func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
+	g := Providers[Google]
+	if m := g.Covers(KindCalendar, []string{CapWrite}); len(m) != 1 {
+		t.Fatalf("write offered before Google's review: missing = %v", m)
+	}
+	on := g.WithPending()
+	if m := on.Covers(KindCalendar, []string{CapFreeBusy, CapWrite}); len(m) != 0 {
+		t.Errorf("with pending: missing %v", m)
+	}
+	if m := on.Covers(KindCalendar, []string{CapSend}); len(m) != 1 {
+		t.Errorf("answering invitations is not built for Google: missing = %v", m)
+	}
+	if len(Providers[Google].Offers[KindCalendar]) != 1 {
+		t.Error("WithPending changed the shared table")
+	}
+	if ms := Providers[Microsoft365]; !reflect.DeepEqual(ms.WithPending(), ms) {
+		t.Error("a provider without pending capabilities changed")
+	}
+}
