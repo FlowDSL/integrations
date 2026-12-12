@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-order-lookup
 name: "Shop: look up a customer's order"
-version: 0.1.0
+version: 0.1.1
 summary: Finds a customer's order and its tracking, only when the order is theirs. Changes nothing.
 description: >-
   Looks an order up by the number the customer gave, or finds their latest orders by email. An order is returned only
@@ -13,7 +13,8 @@ description: >-
   write scope is refused. WooCommerce needs a REST API key with Read permission; tracking comes from the WooCommerce
   Shipment Tracking extension when it is installed. Shopify needs a Dev Dashboard app with read_orders and access to
   customer data (or an Admin API token from a custom app made before 2026); without read_all_orders Shopify shows only
-  the last 60 days of orders.
+  the last 60 days of orders. Magento / Adobe Commerce needs an Integration with Magento_Sales::actions_view (orders)
+  and, for tracking, Magento_Sales::shipment; order numbers must be written in full (000000145).
 kind: integration
 language: go
 icon: package-search
@@ -51,3 +52,5 @@ published: false
 x-providers:
   woocommerce: planned
   shopify: planned
+  magento: planned
+  prestashop: planned

@@ -17,12 +17,13 @@ const (
 	WooCommerce  = "woocommerce"
 	Shopify      = "shopify"
 	Telegram     = "telegram"
+	Magento      = "magento"
 )
 
 // Account is a resolved mail-account, calendar-account, shop-account or
 // chat-account profile. Secret fields (AccessToken, RefreshToken, Password,
-// APISecret, BotToken) must never be logged, put in a packet or returned to a
-// flow.
+// APISecret, TokenSecret, BotToken) must never be logged, put in a packet or
+// returned to a flow.
 type Account struct {
 	ProfileID string
 	Kind      string // "mail-account", "calendar-account", "shop-account" or "chat-account"
@@ -48,6 +49,12 @@ type Account struct {
 	// API access token instead: AccessToken, with no APIKey or APISecret.
 	StoreURL          string
 	APIKey, APISecret string
+	// Magento: an Integration's four keys are APIKey (consumer key),
+	// APISecret (consumer secret), AccessToken and TokenSecret (access
+	// token secret), used to sign requests (OAuth 1.0a). StoreCode picks a
+	// store view where the store has several (empty: the default).
+	TokenSecret string
+	StoreCode   string
 
 	// chat-account (Telegram): the bot that sends, the chat it sends to and,
 	// optionally, a self-hosted Bot API server (empty: api.telegram.org).
