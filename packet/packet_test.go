@@ -27,6 +27,10 @@ var types = map[string]any{
 	"ChatMessageRequested": ChatMessageRequested{}, "ChatMessageSent": ChatMessageSent{},
 	"ShippingDigest": ShippingDigest{}, "RefundsToMake": RefundsToMake{}, "InvoiceLookup": InvoiceLookup{}, "SlowMovers": SlowMovers{},
 	"CatalogGaps": CatalogGaps{}, "CouponReport": CouponReport{}, "CartsLeft": CartsLeft{}, "OrderPace": OrderPace{},
+	"RiskyOrders": RiskyOrders{}, "ProductsRequested": ProductsRequested{}, "ProductTexts": ProductTexts{}, "ProductImages": ProductImages{},
+	"PricesRequested": PricesRequested{}, "Prices": Prices{}, "OrderCancelApproved": OrderCancelApproved{}, "OrderCancelResult": OrderCancelResult{},
+	"OrderHoldApproved": OrderHoldApproved{}, "OrderHoldResult": OrderHoldResult{}, "ProductTextsApproved": ProductTextsApproved{}, "ProductTextsSaved": ProductTextsSaved{},
+	"ImageAltApproved": ImageAltApproved{}, "ImageAltSaved": ImageAltSaved{}, "PriceChangesApproved": PriceChangesApproved{}, "PricesUpdated": PricesUpdated{},
 }
 
 func TestPacketsMatchSchemas(t *testing.T) {

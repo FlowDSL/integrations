@@ -1,0 +1,47 @@
+# Source for nodes/shop-prices-read.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-prices-read
+name: 'Shop: prices'
+version: 0.1.0
+summary: Reads products' prices and special prices by SKU. Changes nothing.
+description: 'For each SKU (at most 200): the price every website shares, its special prices with their dates, the shop''s
+  base currency, and whether the shop keeps prices per website (then the price writes refuse it). Products without a price
+  of their own (configurable, grouped, dynamic bundles) are listed with the unknown SKUs. A price list (customer group, B2B)
+  is not read yet. Read-only; on Magento the price read is a POST that changes nothing.'
+kind: integration
+language: go
+icon: tag
+color: '#7C3AED'
+tags:
+- shop
+- ecommerce
+- owner
+- read
+- prices
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopPricesRead
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: PricesRequested
+  description: The SKUs (and, later, a price list).
+outputs:
+- name: Prices
+  description: The prices as the shop holds them.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+published: false
+x-providers:
+  magento: planned

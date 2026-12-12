@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/PricesRequested.schema.json",
+  "title": "PricesRequested",
+  "description": "Prices by SKU (docs/15 §3). priceList names a customer group's or B2B price list; empty is the product's own price.",
+  "type": "object",
+  "required": [
+    "skus"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "priceList": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "skus": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  }
+}

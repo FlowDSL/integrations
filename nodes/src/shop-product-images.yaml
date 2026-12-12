@@ -1,0 +1,44 @@
+# Source for nodes/shop-product-images.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-product-images
+name: 'Shop: product images'
+version: 0.1.0
+summary: Reads products' images with their alt text (label), roles and address, in one store view. Changes nothing.
+description: 'For each SKU (at most 50): its images (videos left out), each with its id, file, label, roles (base, small,
+  thumbnail, swatch), position and whether it is hidden, and its address when the store''s media address can be read. Read-only.'
+kind: integration
+language: go
+icon: image
+color: '#7C3AED'
+tags:
+- shop
+- ecommerce
+- owner
+- read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopProductImages
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: ProductsRequested
+  description: The SKUs and the store view.
+outputs:
+- name: ProductImages
+  description: The products' images and their labels.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+published: false
+x-providers:
+  magento: planned

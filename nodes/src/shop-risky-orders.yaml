@@ -1,0 +1,68 @@
+# Source for nodes/shop-risky-orders.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-risky-orders
+name: 'Shop: risky orders'
+version: 0.1.0
+summary: 'Open orders in the period that the shop flagged (payment review, suspected fraud) or that your rules find unusual:
+  first order, high value, billing and shipping countries differ. Changes nothing.'
+description: 'Reads open orders placed in the period (default: the last 24 hours). The shop''s own flags are always listed;
+  the owner''s rules add first orders (no earlier order with that email; at most 50 checks per read, the rest counted as not
+  checked), orders at or above an amount in the shop''s base currency, and orders whose billing and shipping countries differ.
+  No name, address or email leaves the node: the countries only. Orders already on hold, cancelled or finished are left out.
+  Read-only.'
+kind: integration
+language: go
+icon: shield-alert
+color: '#7C3AED'
+tags:
+- shop
+- ecommerce
+- owner
+- read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopRiskyOrders
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: ShopReportRequested
+  description: The period to read; empty is the last 24 hours.
+outputs:
+- name: RiskyOrders
+  description: The flagged orders, each with its reasons.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+    highValue:
+      type: string
+      title: High value at or above
+      description: In the shop's base currency, e.g. 500. Empty turns this check off.
+      pattern: ^([0-9]+(\.[0-9]+)?)?$
+      default: ''
+      x-ui:
+        order: 1
+    firstOrder:
+      type: boolean
+      title: Flag a buyer's first order
+      default: true
+      x-ui:
+        order: 2
+    countriesDiffer:
+      type: boolean
+      title: Flag billing and shipping in different countries
+      default: true
+      x-ui:
+        order: 3
+published: false
+x-providers:
+  magento: planned

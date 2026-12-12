@@ -36,6 +36,15 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-coupon-check` | integration | `ShopReportRequested` → `CouponReport` | For the owner: coupons used more than expected, by new accounts, above a discount or near their limit. Read-only |
 | `flowdsl/shop-carts-left` | integration | `ShopReportRequested` → `CartsLeft` | For the owner: carts left without an order, with value; never who the shopper is. Read-only |
 | `flowdsl/shop-order-pace` | integration | `ShopReportRequested` → `OrderPace` | For the owner: orders in the last hours against the same hours in past weeks (stopped, low, spike). Read-only |
+| `flowdsl/shop-risky-orders` | integration | `ShopReportRequested` → `RiskyOrders` | For the owner: open orders the shop flagged (payment review, suspected fraud) or the owner's rules find unusual (first order, high value, countries differ). Countries only, no name or address. Read-only |
+| `flowdsl/shop-product-texts` | integration | `ProductsRequested` → `ProductTexts` | Products' name, descriptions and SEO fields in one store view, with short text attributes. Read-only |
+| `flowdsl/shop-product-images` | integration | `ProductsRequested` → `ProductImages` | Products' images with their alt text, roles and address. Read-only |
+| `flowdsl/shop-prices-read` | integration | `PricesRequested` → `Prices` | Products' prices and special prices. Read-only |
+| `flowdsl/shop-order-cancel` | action | `OrderCancelApproved` → `OrderCancelResult` | Cancels a customer's own order after the owner's OK; refuses paid or shipped orders (a refund is made by hand). Requires approval |
+| `flowdsl/shop-order-hold` | action | `OrderHoldApproved` → `OrderHoldResult` | Puts an order on hold after the owner's OK. Requires approval |
+| `flowdsl/shop-product-texts-update` | action | `ProductTextsApproved` → `ProductTextsSaved` | Saves a product's texts in one store view after the owner's OK, only if they are still what the owner saw. Requires approval |
+| `flowdsl/shop-image-alt-update` | action | `ImageAltApproved` → `ImageAltSaved` | Saves images' alt text after the owner's OK, only if it is still what the owner saw. Requires approval |
+| `flowdsl/shop-prices-update` | action | `PriceChangesApproved` → `PricesUpdated` | Saves base and special prices after the owner's OK; if any price changed since, nothing is saved. Requires approval |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -133,7 +142,12 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `freebusy` | calendar-account | calendar-freebusy |
 | `write` | calendar-account | calendar-create-event |
 | `send` | calendar-account | calendar-respond (with approval) |
-| `orders` | shop-account | shop-order-lookup (read-only) |
+| `orders` | shop-account | shop-order-lookup, shop-invoice-lookup (read-only) |
+| `reports` | shop-account | the owner's reads (shop-orders-review … shop-order-pace, shop-risky-orders, shop-product-texts, shop-product-images) |
+| `prices` | shop-account | shop-prices-read (read-only) |
+| `orders-write` | shop-account | shop-order-cancel, shop-order-hold (with approval; never refunds) |
+| `products-write` | shop-account | shop-product-texts-update, shop-image-alt-update (with approval) |
+| `prices-write` | shop-account | shop-prices-update (with approval) |
 | `notify` | chat-account | telegram-send (speaks as the bot, to the chat the owner linked) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability.
@@ -234,7 +248,7 @@ Providers, all read-only and all behind [`egress`](egress):
 
 - **`magento`**: Magento 2.4 REST API (Magento Open Source, Adobe Commerce on-premises and on cloud infrastructure).
   - **Access.** The store owner creates an **Integration** in the Magento admin (System > Extensions > Integrations), sets Resource Access to Custom and ticks only read resources. No Adobe review or Marketplace listing is involved. Its four keys sign every request with OAuth 1.0a HMAC-SHA256 in the `Authorization` header: `APIKey`, `APISecret`, `AccessToken` and `TokenSecret`, the last new in `connect.Account`. An account with only an `AccessToken` is sent as a Bearer token, for stores that allow that.
-  - **Read-only.** Only GET requests: `call` refuses anything else.
+  - **Reads are GET.** `call` refuses anything else. Writes go only through `send`, which knows a fixed list of routes (`writeRoutes`, below); a refund, invoice, shipment, customer or any other route is refused before a request leaves.
   - **Order lookup.** `OrdersByNumber` searches `increment_id`; two store views can share a number, and `shop.Lookup` keeps the asker's. `OrdersByEmail` searches `customer_email`, newest first. `Track` reads `/V1/shipments` by order. Magento pads numbers (`000000145`), so a short number finds nothing rather than a guessed order.
   - **Permissions.** Magento's ACL has no read-only shipment permission: `Magento_Sales::shipment` also allows adding shipments. Without it, `Track` leaves the order without tracking. A 401 naming a resource is `magento.ErrNotAllowed`. Magento answers wrong keys as if from a guest, so `Check` reports "nothing allowed" as `ErrNothingAllowed`, which matches `connect.ErrNeedsReconnect`.
   - **Owner reads.** The client is a `shopops.Reports`, so the shared `shop-*` report nodes work for Magento:
@@ -244,12 +258,27 @@ Providers, all read-only and all behind [`egress`](egress):
     - `CompanyAccounts` reads Adobe Commerce B2B companies and company credit (`/V1/company/`, `/V1/companyCredits/`). What a company owes is its limit minus `available_limit`. Without B2B: `ErrNotSupported`.
     - The RMA and B2B field names follow Adobe's REST docs and are to be confirmed on an Adobe Commerce store.
     - `StockAtOrBelow` (with attributes and sources) and `Customer` are package methods.
+  - **Store writes (wave 3), each after the owner's OK** (routes and resources from `webapi.xml`, 2.4-develop, read 2026-12-12):
+    - cancel `POST /V1/orders/:id/cancel` (`Magento_Sales::cancel`; Magento's own `canCancel()` still decides) and hold `POST /V1/orders/:id/hold` (`Magento_Sales::hold`);
+    - product texts `PUT /V1/products/:sku` with the changed values only (`Magento_Catalog::products`, the same resource that reads products);
+    - image alt text `PUT /V1/products/:sku/media/:entryId`, the entry sent back whole with a new label (`Magento_Catalog::catalog`, not `::products`);
+    - prices `POST /V1/products/base-prices` and `/V1/products/special-price` at store id 0 (`Magento_Catalog::catalog`), read with the `-information` routes, POSTs that change nothing.
+    - Texts and labels are read and saved in one scope: a store view's code, or `all` for the values every store view shares. Magento treats a path without a code as the default store view, so a write always names one.
+    - `Check` does not try writes; a write the Integration may not make fails with `ErrNotAllowed` naming the resource. To confirm on a demo store: whether a store-view save copies other values to that view, how the price routes word their refusals, and special-price dates on Adobe Commerce (content staging).
   - **Connect check.** `Check` reads the store views and tries one small read per resource, so a host shows what the Integration allows before saving it. `magento.Res*` names each resource, with its route's `webapi.xml` source.
   - **Not supported.** Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS. Adobe I/O Events and Commerce webhooks are Adobe Commerce only, so stores are polled.
 
 ### Owner's reports (shopops)
 
 [`shopops`](shopops) is the provider-neutral side of the owner's own reads: a provider's shop also implements `shopops.Reports` (`OpenOrders`, `LowStock`, `OrdersPlaced`, `Returns`, `CompanyAccounts`), and the rules live in `shopops` so every shop answers alike: which open orders need the owner (`Review`), takings added up exactly per currency over valid orders (`Sales`), a B2B account's unpaid total against its credit limit and payment days (`Credit`; not worked out across currencies). These reads go to the shop's owner, never to a customer, and carry no customer address, phone or payment details.
+
+### Store writes (shopops writes.go)
+
+The writes a provider may offer, each with its interface (`OrderActions`, `ProductEdits`, `PriceEdits`; `RiskReads` for the risky-orders read) and the rules in `shopops`:
+- **Approval first.** The write nodes refuse a packet without the owner's `approval` or an `idempotencyKey` before they resolve the account; the component set marks them `EffectActsAsPerson`, so a host's gate requires an approval step before them.
+- **Money never moves.** `CancelOrder` refuses an invoiced (paid), shipped, finished, held or payment-review order with that reason; a refund is made by hand.
+- **The buyer check.** A customer's cancellation is kept only when the order's email is the asker's; two orders sharing a number are refused.
+- **Compare before saving.** Texts, alt text and prices carry what the owner saw (`was`). The write reads again first; if anything changed since, it saves nothing and answers `conflict` (prices: `conflicts`). Values already at the new one are `unchanged`, so a retried run changes nothing twice.
 
 ### PrestaShop
 
@@ -317,7 +346,7 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 
 ## Safety rules every provider follows
 
-- **Sends need approval.** `mail-send`, `mail-forward`, `calendar-create-event` (its attendees get invitations) and `calendar-respond` refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
+- **Sends and store writes need approval.** `mail-send`, `mail-forward`, `calendar-create-event` (its attendees get invitations), `calendar-respond` and the shop writes (`shop-order-cancel`, `shop-order-hold`, `shop-product-texts-update`, `shop-image-alt-update`, `shop-prices-update`) refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
 - **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
@@ -358,7 +387,7 @@ profiles/*.schema.json account profile kinds (mail, calendar, shop)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
-shopops/               the owner's reports: provider-neutral rules over shop providers
+shopops/               the owner's reports and store writes: provider-neutral rules over shop providers
 egress/                HTTP client for owner-typed addresses (public HTTPS only)
 nodes/*.go             the node handlers (package nodes, next to the manifests)
 msgraph/               Microsoft 365 provider (Graph)

@@ -9,9 +9,13 @@
 //
 // How it keeps the rules:
 //
-//   - Read-only. The client sends GET requests only; call refuses any
-//     other method, so no setting, packet or bug can change an order, a
-//     refund, stock or a customer through it.
+//   - Reads are GET. Every other request goes through send, which knows
+//     a fixed list of routes (writeRoutes): cancel or hold an order, save a
+//     product's texts or an image's label, save base or special prices, and
+//     read prices (Magento's price reads are POSTs that change nothing).
+//     Only the write nodes call it, each after the owner's OK (shopops
+//     writes.go); no refund, credit, payment, shipment or customer write
+//     exists here.
 //   - The store's address is checked by egress.StoreURL (HTTPS, a domain
 //     name, the standard port, no user name, query or fragment); a pasted
 //     REST address (…/rest/V1) is cut back first (ParseStoreURL). Requests
@@ -38,6 +42,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -221,7 +226,7 @@ func (e *Error) Temporary() bool { return e.RateLimited() || e.Status >= 500 }
 func (e *Error) NotFound() bool { return e.Status == http.StatusNotFound }
 
 // get calls GET <base>/rest[/<store>]/V1<path>?<q> and decodes the answer
-// into out. It is the only way the client reaches the store.
+// into out. It is how the client reads; send is the only other way out.
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
 	return c.call(ctx, http.MethodGet, path, q, out)
 }
@@ -251,16 +256,70 @@ func (c *Client) getIn(ctx context.Context, storeCode, path string, q url.Values
 
 func (c *Client) callIn(ctx context.Context, method, storeCode, path string, q url.Values, out any) error {
 	if method != http.MethodGet {
-		return fmt.Errorf("magento: %s refused: this connector only reads", method)
+		return fmt.Errorf("magento: %s refused: reads are GET; writes go through send", method)
+	}
+	return c.do(ctx, method, c.endpointIn(storeCode, path), q, nil, out)
+}
+
+// writeRoutes are the only requests the client sends that are not GET, as
+// in magento/magento2 2.4-develop's Sales and Catalog webapi.xml (read
+// 2026-12-12). The SKU and id segments are path-escaped by send's callers.
+var writeRoutes = []struct {
+	method string
+	path   *regexp.Regexp
+}{
+	{http.MethodPost, regexp.MustCompile(`^/orders/[0-9]+/cancel$`)},               // Magento_Sales::cancel
+	{http.MethodPost, regexp.MustCompile(`^/orders/[0-9]+/hold$`)},                 // Magento_Sales::hold
+	{http.MethodPut, regexp.MustCompile(`^/products/[^/?#]+$`)},                    // Magento_Catalog::products
+	{http.MethodPut, regexp.MustCompile(`^/products/[^/?#]+/media/[0-9]+$`)},       // Magento_Catalog::catalog
+	{http.MethodPost, regexp.MustCompile(`^/products/base-prices$`)},               // Magento_Catalog::catalog
+	{http.MethodPost, regexp.MustCompile(`^/products/special-price$`)},             // Magento_Catalog::catalog
+	{http.MethodPost, regexp.MustCompile(`^/products/base-prices-information$`)},   // a read
+	{http.MethodPost, regexp.MustCompile(`^/products/special-price-information$`)}, // a read
+}
+
+// send sends body as JSON with method to one of writeRoutes, in a store
+// view (storeCode; "all" is the values every store view shares). rawPath
+// is the escaped path after /V1.
+func (c *Client) send(ctx context.Context, method, storeCode, rawPath string, body, out any) error {
+	allowed := false
+	for _, r := range writeRoutes {
+		if r.method == method && r.path.MatchString(rawPath) {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return fmt.Errorf("magento: %s refused: not a route this connector writes to", method)
+	}
+	path, err := url.PathUnescape(rawPath)
+	if err != nil {
+		return fmt.Errorf("magento: bad path: %w", err)
 	}
 	u := c.endpointIn(storeCode, path)
+	u.RawPath = c.endpointIn(storeCode, "").EscapedPath() + rawPath
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, method, u, nil, raw, out)
+}
+
+func (c *Client) do(ctx context.Context, method string, u *url.URL, q url.Values, body []byte, out any) error {
 	u.RawQuery = q.Encode()
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+		var rd io.Reader
+		if body != nil {
+			rd = bytes.NewReader(body)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, u.String(), rd)
 		if err != nil {
 			return err
 		}
 		req.Header.Set("Accept", "application/json")
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		req.Header.Set("Authorization", c.authorization(method, u))
 		resp, err := c.hc.Do(req)
 		if err != nil {
@@ -271,7 +330,7 @@ func (c *Client) callIn(ctx context.Context, method, storeCode, path string, q u
 			if errors.Is(err, egress.ErrBlockedHost) {
 				return fmt.Errorf("magento: %s: %w", u.Host, egress.ErrBlockedHost)
 			}
-			return fmt.Errorf("magento: GET %s: %w", u.Path, err)
+			return fmt.Errorf("magento: %s %s: %w", method, u.Path, err)
 		}
 		if err := egress.CheckRedirect(resp); err != nil {
 			resp.Body.Close()

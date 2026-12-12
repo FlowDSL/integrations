@@ -161,8 +161,20 @@ func TestErrors(t *testing.T) {
 	}
 
 	c := newFakeStore(t).client(t)
-	if err := c.call(ctx, http.MethodPost, "/orders/11/cancel", nil, nil); err == nil || !strings.Contains(err.Error(), "only reads") {
+	if err := c.call(ctx, http.MethodPost, "/orders/11/cancel", nil, nil); err == nil || !strings.Contains(err.Error(), "reads are GET") {
 		t.Errorf("POST: %v", err)
+	}
+	// send knows its routes; refunds, invoices, shipments, customers and
+	// anything else are refused before a request leaves.
+	for _, rt := range []struct{ method, path string }{
+		{http.MethodPost, "/order/11/refund"}, {http.MethodPost, "/order/11/invoice"}, {http.MethodPost, "/order/11/ship"},
+		{http.MethodPut, "/customers/7"}, {http.MethodPost, "/orders/11/comments"}, {http.MethodPost, "/orders/11/unhold"},
+		{http.MethodDelete, "/products/MUG-01"}, {http.MethodPut, "/products/MUG-01/stockItems/1"}, {http.MethodPost, "/orders/11/cancel/x"},
+		{http.MethodPost, "/products/tier-prices"}, {http.MethodPost, "/products/special-price-delete"}, {http.MethodGet, "/orders/11/cancel"},
+	} {
+		if err := c.send(ctx, rt.method, "all", rt.path, struct{}{}, nil); err == nil || !strings.Contains(err.Error(), "not a route this connector writes to") {
+			t.Errorf("%s %s: %v", rt.method, rt.path, err)
+		}
 	}
 }
 

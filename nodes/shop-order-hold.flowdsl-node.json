@@ -1,0 +1,154 @@
+{
+  "id": "flowdsl/shop-order-hold",
+  "name": "Shop: hold an order",
+  "version": "0.1.0",
+  "summary": "Puts an order on hold after the owner's OK, so it is not shipped while they check it. Never refunds or cancels.",
+  "description": "Refuses any packet without the owner's approval. Holds the order with that number; a number two orders share is refused. An order already on hold is \"already\"; a cancelled, finished or payment-review order is refused with the reason. Taking the hold off stays in the shop's admin.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "pause-circle",
+  "color": "#DC2626",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "write",
+    "approval"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopOrderHold",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "OrderHoldApproved",
+      "description": "The order and the owner's approval.",
+      "schema": {
+        "title": "OrderHoldApproved",
+        "description": "Put an order on hold, after the owner's OK.",
+        "type": "object",
+        "required": [
+          "orderNumber",
+          "approval",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "approval": {
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "Proof that the account owner approved this send. Nodes that send in the owner's name refuse a packet without it.",
+            "properties": {
+              "by": {
+                "type": "string",
+                "description": "Who approved (user id in the host)."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Host's approval record id."
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "OrderHoldResult",
+      "description": "done, already or refused, with the reason.",
+      "schema": {
+        "title": "OrderHoldResult",
+        "description": "What happened to the hold.",
+        "type": "object",
+        "required": [
+          "orderNumber",
+          "outcome",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "done",
+              "already",
+              "refused"
+            ],
+            "description": "done: changed now; already: it already was, nothing changed; refused: not possible, nothing changed (reason says why)."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "shipped",
+              "closed",
+              "on_hold",
+              "payment_review",
+              "shop_refused"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 32
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected shop this node changes, after the owner's OK. The host lists the owner's shop-account profiles whose access allows it."
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "magento": "planned"
+  }
+}

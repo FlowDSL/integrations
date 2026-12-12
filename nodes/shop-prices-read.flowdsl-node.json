@@ -1,0 +1,174 @@
+{
+  "id": "flowdsl/shop-prices-read",
+  "name": "Shop: prices",
+  "version": "0.1.0",
+  "summary": "Reads products' prices and special prices by SKU. Changes nothing.",
+  "description": "For each SKU (at most 200): the price every website shares, its special prices with their dates, the shop's base currency, and whether the shop keeps prices per website (then the price writes refuse it). Products without a price of their own (configurable, grouped, dynamic bundles) are listed with the unknown SKUs. A price list (customer group, B2B) is not read yet. Read-only; on Magento the price read is a POST that changes nothing.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "tag",
+  "color": "#7C3AED",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "read",
+    "prices"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopPricesRead",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "PricesRequested",
+      "description": "The SKUs (and, later, a price list).",
+      "schema": {
+        "title": "PricesRequested",
+        "description": "Prices by SKU (docs/15 §3). priceList names a customer group's or B2B price list; empty is the product's own price.",
+        "type": "object",
+        "required": [
+          "skus"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "priceList": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "skus": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "Prices",
+      "description": "The prices as the shop holds them.",
+      "schema": {
+        "title": "Prices",
+        "description": "Products' prices, as the shop holds them. Read-only.",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "sku",
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "price": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                },
+                "currency": {
+                  "type": "string",
+                  "maxLength": 3,
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "perWebsite": {
+                  "type": "boolean",
+                  "description": "The shop keeps prices per website; the price writes refuse it."
+                },
+                "special": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "price"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "from": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "to": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "unknownSkus": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here."
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "magento": "planned"
+  }
+}

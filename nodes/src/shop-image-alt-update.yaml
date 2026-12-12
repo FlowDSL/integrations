@@ -1,0 +1,48 @@
+# Source for nodes/shop-image-alt-update.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-image-alt-update
+name: 'Shop: save image alt text'
+version: 0.1.0
+summary: Saves approved alt text (labels) for a product's images in one store view, only if the shop still holds what the
+  owner saw.
+description: 'Refuses any packet without the owner''s approval. Reads the product''s images again: an image whose label is
+  no longer what the owner saw, or that was removed, is a conflict, and then nothing is saved. Each image is sent back whole
+  with only its label changed. On Magento this needs Magento_Catalog::catalog.'
+kind: action
+language: go
+icon: image-plus
+color: '#DC2626'
+tags:
+- shop
+- ecommerce
+- owner
+- write
+- approval
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopImageAltUpdate
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: ImageAltApproved
+  description: The product, the labels with what the owner saw, and the owner's approval.
+outputs:
+- name: ImageAltSaved
+  description: saved, unchanged or conflict, with the image ids.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected shop this node changes, after the owner's OK. The host lists the owner's shop-account profiles
+        whose access allows it.
+published: false
+x-providers:
+  magento: planned

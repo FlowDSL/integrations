@@ -1,0 +1,230 @@
+{
+  "id": "flowdsl/shop-prices-update",
+  "name": "Shop: save prices",
+  "version": "0.1.0",
+  "summary": "Saves approved base and special prices, only if every price is still what the owner saw; if any changed, nothing is saved.",
+  "description": "Refuses any packet without the owner's approval. Reads the prices again first: any price that is no longer what the owner saw is a conflict, and then nothing is saved. Prices already at the new value are unchanged. Base prices are saved at the price every website shares; a special price needs its from and to dates. A shop that keeps prices per website is refused. The shop's own refusals are listed in failed. At most 200 changes.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "badge-dollar-sign",
+  "color": "#DC2626",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "owner",
+    "write",
+    "approval",
+    "prices"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopPricesUpdate",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "PriceChangesApproved",
+      "description": "The new prices with what the owner saw, and the owner's approval.",
+      "schema": {
+        "title": "PriceChangesApproved",
+        "description": "Change prices after the owner's OK (docs/15 §3). Each change says the price the owner saw (was; for a special price, the special price for the same from and to, or empty when there was none). If any price changed since, nothing is saved.",
+        "type": "object",
+        "required": [
+          "changes",
+          "approval",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "priceList": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "changes": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "sku",
+                "price",
+                "was"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "base",
+                    "special"
+                  ]
+                },
+                "price": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                },
+                "was": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?)?$"
+                },
+                "from": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "to": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "approval": {
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "Proof that the account owner approved this send. Nodes that send in the owner's name refuse a packet without it.",
+            "properties": {
+              "by": {
+                "type": "string",
+                "description": "Who approved (user id in the host)."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Host's approval record id."
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "PricesUpdated",
+      "description": "How many were saved, and any conflicts or refusals.",
+      "schema": {
+        "title": "PricesUpdated",
+        "description": "What the price write did. count: prices saved; conflicts: prices that changed since the OK (then count is 0); failed: prices the shop refused, with its message.",
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unchanged": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "conflicts": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "sku",
+                "kind",
+                "now"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "base",
+                    "special"
+                  ]
+                },
+                "now": {
+                  "type": "string",
+                  "maxLength": 30
+                }
+              }
+            }
+          },
+          "failed": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "reason"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected shop this node changes, after the owner's OK. The host lists the owner's shop-account profiles whose access allows it."
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "magento": "planned"
+  }
+}

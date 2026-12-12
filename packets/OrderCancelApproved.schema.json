@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OrderCancelApproved.schema.json",
+  "title": "OrderCancelApproved",
+  "description": "Cancel a customer's order, after the owner's OK. email is the customer who asked: the order's email must be theirs, or the node refuses.",
+  "type": "object",
+  "required": [
+    "orderNumber",
+    "email",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "orderNumber": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1
+    },
+    "email": {
+      "type": "string",
+      "maxLength": 254,
+      "minLength": 3
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

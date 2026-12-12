@@ -1,0 +1,50 @@
+# Source for nodes/shop-order-cancel.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-order-cancel
+name: 'Shop: cancel an order'
+version: 0.1.0
+summary: 'Cancels a customer''s order after the owner''s OK: only the asker''s own order, and never one that is paid or shipped.
+  Never refunds.'
+description: 'Refuses any packet without the owner''s approval. Finds the order by number and keeps it only when its email
+  is the asker''s (the order lookup''s buyer check); otherwise nothing changes. An order that is invoiced (paid), partly or
+  fully shipped, complete, on hold or in payment review is refused with that reason: it needs a refund or a return, which
+  the owner makes by hand. Otherwise the shop is asked to cancel; the shop may still decline. Cancelling twice changes nothing
+  (already).'
+kind: action
+language: go
+icon: circle-x
+color: '#DC2626'
+tags:
+- shop
+- ecommerce
+- owner
+- write
+- approval
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopOrderCancel
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: OrderCancelApproved
+  description: The order, the asker's address and the owner's approval.
+outputs:
+- name: OrderCancelResult
+  description: done, already or refused, with the reason.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected shop this node changes, after the owner's OK. The host lists the owner's shop-account profiles
+        whose access allows it.
+published: false
+x-providers:
+  magento: planned

@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/ProductTexts.schema.json",
+  "title": "ProductTexts",
+  "description": "Products' texts as the shop holds them in the store view. Read-only.",
+  "type": "object",
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "storeView": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "A store view's code; empty for the values every store view shares."
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "sku",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 65535
+          },
+          "shortDescription": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "metaTitle": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "metaKeywords": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "metaDescription": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "facts": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "value"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              }
+            },
+            "description": "Short text attributes to write from (code and value)."
+          }
+        }
+      }
+    },
+    "unknownSkus": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 1
+      }
+    }
+  }
+}
