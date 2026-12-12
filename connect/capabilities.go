@@ -122,7 +122,7 @@ var Providers = map[string]ProviderInfo{
 			"Reply drafts don't quote the original message (Gmail shows the thread above it).",
 			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",
 			"Gmail's read, modify and compose scopes are restricted: until Google's verification and security assessment are done, only test users added to the Google Cloud project can connect.",
-			"New mail is checked by polling the history API; push through Pub/Sub is not used yet.",
+			"New mail is checked by polling the history API; Pub/Sub push (mail.Pusher) can only wake that poll sooner, it never carries mail.",
 		},
 	},
 	IMAPSMTP: {
