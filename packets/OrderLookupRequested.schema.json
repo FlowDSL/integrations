@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OrderLookupRequested.schema.json",
+  "title": "OrderLookupRequested",
+  "description": "A customer's question about an order: who asked, and the order number if they gave one. An order is shown only when its email is the asker's.",
+  "type": "object",
+  "required": [
+    "email"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "The address the question came from."
+    },
+    "replyTo": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "The question's Reply-To addresses, when it has any. An answer would go there, so each must be the asker's address too.",
+      "items": {
+        "$ref": "_defs.json#/Address"
+      }
+    },
+    "orderNumber": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "As the customer wrote it, with or without #. Empty, or not an order number: the asker's latest orders by email."
+    }
+  }
+}

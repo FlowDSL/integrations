@@ -6,6 +6,7 @@ import "sort"
 const (
 	KindMail     = "mail-account"
 	KindCalendar = "calendar-account"
+	KindShop     = "shop-account"
 	KindChat     = "chat-account"
 )
 
@@ -22,6 +23,7 @@ const (
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
 	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
+	CapOrders   = "orders"   // shop-order-lookup: read orders and their tracking, never change them
 	// CapNotify messages the chat the owner linked: themselves, or a group
 	// they added the bot to. It speaks as the bot, never as the person.
 	CapNotify = "notify" // telegram-send
@@ -51,6 +53,7 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/calendar-freebusy":     {KindCalendar, CapFreeBusy},
 	"flowdsl/calendar-create-event": {KindCalendar, CapWrite},
 	"flowdsl/calendar-respond":      {KindCalendar, CapSend},
+	"flowdsl/shop-order-lookup":     {KindShop, CapOrders},
 	"flowdsl/telegram-send":         {KindChat, CapNotify},
 }
 
@@ -191,6 +194,34 @@ var Providers = map[string]ProviderInfo{
 			"If the process stops after the SMTP server accepted a message and before its copy reached Sent, a retry can send it again. Graph and Gmail don't have this window.",
 			"New mail is checked by polling; IMAP IDLE (push) is not used yet.",
 			"TLS is required: ports 993 and 465 use TLS from the start, 143, 587 and 25 must offer STARTTLS. Servers on private or loopback addresses are refused unless the host allows them.",
+		},
+	},
+	WooCommerce: {
+		Name:  WooCommerce,
+		Title: "WooCommerce",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindShop: {CapOrders},
+		},
+		Limits: []string{
+			"Needs a REST API key with Read permission (WooCommerce > Settings > Advanced > REST API). Only GET requests are ever sent; WooCommerce can't tell us a key's permission, so a Read/Write key is not refused, but it is never used to change anything.",
+			"The shop must be on HTTPS, at a public address. Redirects are not followed: give the address the shop answers on.",
+			"Tracking numbers come from the WooCommerce Shipment Tracking extension when it is installed; without it an order has a status but no tracking.",
+			"Orders are found by order number, or by the customer's billing email. An order whose billing email is not the sender's is never shown.",
+		},
+	},
+	Shopify: {
+		Name:  Shopify,
+		Title: "Shopify",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindShop: {CapOrders},
+		},
+		Limits: []string{
+			"Needs an app the store owner creates for their own store in Shopify's Dev Dashboard with the read_orders scope only and access to customer data, or an Admin API token from a custom app made in the store admin before 2026. A token with any write scope is refused.",
+			"Without the read_all_orders scope, Shopify shows only orders from the last 60 days.",
+			"Tracking comes from the order's fulfillments: carrier, number and link as the shop or its shipping app recorded them.",
+			"Orders are found by order number, or by the order's email. An order whose email is not the sender's is never shown.",
 		},
 	},
 	Telegram: {

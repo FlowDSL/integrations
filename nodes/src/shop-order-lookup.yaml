@@ -1,0 +1,53 @@
+# Source for nodes/shop-order-lookup.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-order-lookup
+name: "Shop: look up a customer's order"
+version: 0.1.0
+summary: Finds a customer's order and its tracking, only when the order is theirs. Changes nothing.
+description: >-
+  Looks an order up by the number the customer gave, or finds their latest orders by email. An order is returned only
+  when its email is the address the question came from, and the question's Reply-To (where an answer would go) is that
+  address too; otherwise the output says why and holds no order at all, so another customer's details never reach the
+  rest of the flow. Returns the status, items, shipping method and tracking (carrier, number, link, dates): never the
+  customer's address, phone, payment or notes. Read-only: it sends only read requests, and a Shopify token with any
+  write scope is refused. WooCommerce needs a REST API key with Read permission; tracking comes from the WooCommerce
+  Shipment Tracking extension when it is installed. Shopify needs a Dev Dashboard app with read_orders and access to
+  customer data (or an Admin API token from a custom app made before 2026); without read_all_orders Shopify shows only
+  the last 60 days of orders.
+kind: integration
+language: go
+icon: package-search
+color: "#7C3AED"
+tags: [shop, ecommerce, orders, tracking, read]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopOrderLookup
+  supports: [proc, grpc]
+inputs:
+  - name: OrderLookupRequested
+    description: Who asked, the question's Reply-To, and the order number if they gave one.
+outputs:
+  - name: OrderLookup
+    description: match and the asker's orders, or why there are none.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    maxOrders:
+      type: integer
+      title: Orders to show when no number is given
+      description: The customer's latest orders, newest first.
+      default: 3
+      minimum: 1
+      maximum: 5
+      x-ui: { order: 1 }
+published: false
+x-providers:
+  woocommerce: planned
+  shopify: planned

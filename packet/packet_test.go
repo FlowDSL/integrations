@@ -21,6 +21,7 @@ var types = map[string]any{
 	"MailSent": MailSent{}, "TimeRange": TimeRange{}, "BusySlots": BusySlots{},
 	"EventRequested": EventRequested{}, "EventApproved": EventApproved{}, "EventCreated": EventCreated{},
 	"EventResponseApproved": EventResponseApproved{}, "EventResponded": EventResponded{},
+	"OrderLookupRequested": OrderLookupRequested{}, "OrderLookup": OrderLookup{},
 	"ChatMessageRequested": ChatMessageRequested{}, "ChatMessageSent": ChatMessageSent{},
 }
 

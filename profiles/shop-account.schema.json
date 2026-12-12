@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/shop-account.schema.json",
+  "title": "shop-account",
+  "description": "Profile kind for a connected shop, read-only. The host keeps the profile encrypted and resolves it for a node at run time; nodes never store it. WooCommerce: the shop's address and a REST API key with Read permission. Shopify: the store's myshopify.com address and either a Dev Dashboard app's client id and secret (the node gets a token with the client credentials grant) or a fixed Admin API token from a custom app made in the store admin before 2026; read_orders only.",
+  "type": "object",
+  "required": [
+    "provider",
+    "storeUrl"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "woocommerce",
+        "shopify"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "storeUrl": {
+      "type": "string",
+      "format": "uri",
+      "title": "Shop address",
+      "description": "https only. WooCommerce: the shop's own address, e.g. https://shop.example.com. Shopify: https://<store>.myshopify.com.",
+      "x-ui": {
+        "order": 1
+      }
+    },
+    "apiKey": {
+      "type": "string",
+      "title": "Key / client id",
+      "description": "WooCommerce consumer key (ck_…), or the Shopify app's client id.",
+      "x-ui": {
+        "order": 2
+      }
+    },
+    "apiSecret": {
+      "type": "string",
+      "title": "Secret",
+      "description": "WooCommerce consumer secret (cs_…), or the Shopify app's client secret.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 3
+      }
+    },
+    "accessToken": {
+      "type": "string",
+      "title": "Admin API access token",
+      "description": "Shopify only, for a custom app made in the store admin before 2026, instead of a client id and secret.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 4,
+        "group": "Shopify (older apps)"
+      }
+    }
+  }
+}

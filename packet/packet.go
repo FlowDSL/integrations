@@ -193,6 +193,71 @@ type EventResponded struct {
 	SentAt   time.Time `json:"sentAt"`
 }
 
+// OrderLookupRequested is a customer's question about an order. An order is
+// shown only when its email is Email, and every ReplyTo address is Email too.
+type OrderLookupRequested struct {
+	Email       string    `json:"email"`
+	ReplyTo     []Address `json:"replyTo,omitempty"`
+	OrderNumber string    `json:"orderNumber,omitempty"`
+}
+
+// Match values of OrderLookup.
+const (
+	OrderMatch          = "match"
+	OrderNotFound       = "not_found"
+	OrderEmailMismatch  = "email_mismatch"
+	OrderReplyElsewhere = "reply_elsewhere"
+)
+
+// OrderLookup is what the shop says about the asker's orders. Orders is
+// empty unless Match is OrderMatch.
+type OrderLookup struct {
+	Match       string      `json:"match"`
+	LookedUpBy  string      `json:"lookedUpBy"`
+	OrderNumber string      `json:"orderNumber,omitempty"`
+	Orders      []ShopOrder `json:"orders"`
+}
+
+// Order statuses every shop shares (ShopOrder.Status).
+const (
+	OrderPendingPayment = "pending_payment"
+	OrderProcessing     = "processing"
+	OrderOnHold         = "on_hold"
+	OrderShipped        = "shipped"
+	OrderPartlyShipped  = "partly_shipped"
+	OrderDelivered      = "delivered"
+	OrderCancelled      = "cancelled"
+	OrderRefunded       = "refunded"
+	OrderFailed         = "failed"
+	OrderUnknown        = "unknown"
+)
+
+// ShopOrder is one order, as much as a customer may be told about it.
+type ShopOrder struct {
+	Number         string      `json:"number"`
+	Status         string      `json:"status"`
+	ShopStatus     string      `json:"shopStatus,omitempty"`
+	PlacedAt       *time.Time  `json:"placedAt,omitempty"`
+	Items          []OrderItem `json:"items,omitempty"`
+	ShippingMethod string      `json:"shippingMethod,omitempty"`
+	Shipments      []Shipment  `json:"shipments,omitempty"`
+}
+
+type OrderItem struct {
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
+}
+
+// Shipment is one parcel with its tracking.
+type Shipment struct {
+	Carrier           string     `json:"carrier,omitempty"`
+	TrackingNumber    string     `json:"trackingNumber,omitempty"`
+	TrackingURL       string     `json:"trackingUrl,omitempty"`
+	ShippedAt         *time.Time `json:"shippedAt,omitempty"`
+	EstimatedDelivery *time.Time `json:"estimatedDelivery,omitempty"`
+	DeliveredAt       *time.Time `json:"deliveredAt,omitempty"`
+}
+
 // ChatMessageRequested is a message for the chat the owner linked
 // (flowdsl/telegram-send). Text is plain: the node escapes it.
 type ChatMessageRequested struct {

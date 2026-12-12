@@ -1,0 +1,3 @@
+[{"id":4501,"number":"4501","status":"processing","date_created_gmt":"2026-12-05T09:00:00","billing":{"email":"jonas.k@example.com"},"line_items":[{"name":"Mittens","quantity":1}],"shipping_lines":[]},
+ {"id":4417,"number":"4417","status":"completed","date_created_gmt":"2026-12-01T10:12:00","billing":{"email":"Jonas.K@example.com"},"line_items":[{"name":"Wool scarf, grey","quantity":1}],"shipping_lines":[{"method_title":"An Post Standard"}]},
+ {"id":4390,"number":"4390","status":"completed","date_created_gmt":"2026-11-20T08:00:00","billing":{"email":"not.jonas.k@example.com"},"line_items":[{"name":"Hat","quantity":1}],"shipping_lines":[]}]

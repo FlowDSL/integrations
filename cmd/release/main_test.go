@@ -20,8 +20,8 @@ func chdirRoot(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(wd) })
 }
 
-// Every manifest has scopes on every OAuth provider, and every scope table
-// entry names a manifest that exists.
+// Every manifest on an OAuth account has scopes on every OAuth provider, and
+// every scope table entry names such a manifest.
 func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	chdirRoot(t)
 	ms, err := workingManifests()
@@ -155,7 +155,7 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 12 {
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 13 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {

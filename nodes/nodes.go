@@ -36,6 +36,8 @@ import (
 	_ "github.com/flowdsl/integrations/gmail"
 	_ "github.com/flowdsl/integrations/imapsmtp"
 	_ "github.com/flowdsl/integrations/msgraph"
+	_ "github.com/flowdsl/integrations/shopify"
+	_ "github.com/flowdsl/integrations/woocommerce"
 )
 
 // Deps are what the host gives every handler.
@@ -59,6 +61,7 @@ func New(d Deps) map[string]Handler {
 		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
 		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d},
+		&ShopOrderLookup{deps: d},
 		&TelegramSend{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))

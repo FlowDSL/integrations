@@ -47,5 +47,111 @@
         "description": "Host's approval record id."
       }
     }
+  },
+  "ShopOrder": {
+    "type": "object",
+    "required": [
+      "number",
+      "status"
+    ],
+    "additionalProperties": false,
+    "description": "One order, as much as a customer may be told about it: no address, phone, payment or other customer details.",
+    "properties": {
+      "number": {
+        "type": "string",
+        "maxLength": 40,
+        "description": "The order number the shop shows the customer, without #."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "pending_payment",
+          "processing",
+          "on_hold",
+          "shipped",
+          "partly_shipped",
+          "delivered",
+          "cancelled",
+          "refunded",
+          "failed",
+          "unknown"
+        ],
+        "description": "The shop's status in words every shop shares."
+      },
+      "shopStatus": {
+        "type": "string",
+        "maxLength": 60,
+        "description": "The shop's own status word, e.g. on-hold, FULFILLED."
+      },
+      "placedAt": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "items": {
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "required": [
+            "name",
+            "quantity"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "shippingMethod": {
+        "type": "string",
+        "maxLength": 200
+      },
+      "shipments": {
+        "type": "array",
+        "maxItems": 10,
+        "items": {
+          "$ref": "_defs.json#/Shipment"
+        }
+      }
+    }
+  },
+  "Shipment": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "One parcel with its tracking, as the shop or its shipping app recorded it.",
+    "properties": {
+      "carrier": {
+        "type": "string",
+        "maxLength": 100
+      },
+      "trackingNumber": {
+        "type": "string",
+        "maxLength": 100
+      },
+      "trackingUrl": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 2000
+      },
+      "shippedAt": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "estimatedDelivery": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "deliveredAt": {
+        "type": "string",
+        "format": "date-time"
+      }
+    }
   }
 }

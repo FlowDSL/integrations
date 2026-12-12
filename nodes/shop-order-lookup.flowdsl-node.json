@@ -1,0 +1,263 @@
+{
+  "id": "flowdsl/shop-order-lookup",
+  "name": "Shop: look up a customer's order",
+  "version": "0.1.0",
+  "summary": "Finds a customer's order and its tracking, only when the order is theirs. Changes nothing.",
+  "description": "Looks an order up by the number the customer gave, or finds their latest orders by email. An order is returned only when its email is the address the question came from, and the question's Reply-To (where an answer would go) is that address too; otherwise the output says why and holds no order at all, so another customer's details never reach the rest of the flow. Returns the status, items, shipping method and tracking (carrier, number, link, dates): never the customer's address, phone, payment or notes. Read-only: it sends only read requests, and a Shopify token with any write scope is refused. WooCommerce needs a REST API key with Read permission; tracking comes from the WooCommerce Shipment Tracking extension when it is installed. Shopify needs a Dev Dashboard app with read_orders and access to customer data (or an Admin API token from a custom app made before 2026); without read_all_orders Shopify shows only the last 60 days of orders.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "package-search",
+  "color": "#7C3AED",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "orders",
+    "tracking",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopOrderLookup",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "OrderLookupRequested",
+      "description": "Who asked, the question's Reply-To, and the order number if they gave one.",
+      "schema": {
+        "title": "OrderLookupRequested",
+        "description": "A customer's question about an order: who asked, and the order number if they gave one. An order is shown only when its email is the asker's.",
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "The address the question came from."
+          },
+          "replyTo": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "The question's Reply-To addresses, when it has any. An answer would go there, so each must be the asker's address too.",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "As the customer wrote it, with or without #. Empty, or not an order number: the asker's latest orders by email."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "OrderLookup",
+      "description": "match and the asker's orders, or why there are none.",
+      "schema": {
+        "title": "OrderLookup",
+        "description": "What the shop says about the asker's orders. orders is empty unless match is match: an order whose email is not the asker's never leaves the node.",
+        "type": "object",
+        "required": [
+          "match",
+          "lookedUpBy",
+          "orders"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "type": "string",
+            "enum": [
+              "match",
+              "not_found",
+              "email_mismatch",
+              "reply_elsewhere"
+            ],
+            "description": "match: the asker's orders are in orders. not_found: no such order (by number), or none for the asker's email. email_mismatch: the order exists but its email is not the asker's. reply_elsewhere: the question's Reply-To is another address, so no order is looked up."
+          },
+          "lookedUpBy": {
+            "type": "string",
+            "enum": [
+              "orderNumber",
+              "email"
+            ]
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "The order number looked up, without #, when one was given."
+          },
+          "orders": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Newest first.",
+            "items": {
+              "type": "object",
+              "required": [
+                "number",
+                "status"
+              ],
+              "additionalProperties": false,
+              "description": "One order, as much as a customer may be told about it: no address, phone, payment or other customer details.",
+              "properties": {
+                "number": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "The order number the shop shows the customer, without #."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending_payment",
+                    "processing",
+                    "on_hold",
+                    "shipped",
+                    "partly_shipped",
+                    "delivered",
+                    "cancelled",
+                    "refunded",
+                    "failed",
+                    "unknown"
+                  ],
+                  "description": "The shop's status in words every shop shares."
+                },
+                "shopStatus": {
+                  "type": "string",
+                  "maxLength": 60,
+                  "description": "The shop's own status word, e.g. on-hold, FULFILLED."
+                },
+                "placedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "items": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "quantity"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "quantity": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "shippingMethod": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "shipments": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One parcel with its tracking, as the shop or its shipping app recorded it.",
+                    "properties": {
+                      "carrier": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "trackingNumber": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "trackingUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 2000
+                      },
+                      "shippedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "estimatedDelivery": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "deliveredAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here.",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "maxOrders": {
+        "type": "integer",
+        "title": "Orders to show when no number is given",
+        "description": "The customer's latest orders, newest first.",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 5,
+        "x-ui": {
+          "order": 1
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "woocommerce": "planned",
+    "shopify": "planned"
+  }
+}
