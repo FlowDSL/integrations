@@ -259,6 +259,7 @@
   "x-providers": {
     "woocommerce": "planned",
     "shopify": "planned",
-    "magento": "planned"
+    "magento": "planned",
+    "prestashop": "planned"
   }
 }

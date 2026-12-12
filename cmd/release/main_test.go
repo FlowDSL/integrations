@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/flowdsl/flowdsl-go/pkg/compat"
+	"github.com/flowdsl/integrations/connect"
 )
 
 func chdirRoot(t *testing.T) {
@@ -19,16 +20,6 @@ func chdirRoot(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(wd) })
 }
 
-// oauthNode: the node's account is connected by OAuth sign-in (mail and
-// calendar accounts), so it has scope tables. Shop accounts don't.
-func oauthNode(m map[string]any) bool {
-	ss, _ := m["settingsSchema"].(map[string]any)
-	props, _ := ss["properties"].(map[string]any)
-	acct, _ := props["account"].(map[string]any)
-	k, _ := acct["x-profile-kind"].(string)
-	return k == "mail-account" || k == "calendar-account"
-}
-
 // Every manifest on an OAuth account has scopes on every OAuth provider, and
 // every scope table entry names such a manifest.
 func TestScopeTablesCoverEveryManifest(t *testing.T) {
@@ -38,10 +29,10 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for prov, table := range scopesDoc().Providers {
-		for id, m := range ms {
-			if !oauthNode(m) {
-				if _, ok := table.Nodes[id]; ok {
-					t.Errorf("%s: scopes for %s, which is not on an OAuth account", prov, id)
+		for id := range ms {
+			if !connect.OAuthKind(connect.NodeNeeds[id].Kind) {
+				if len(table.Nodes[id]) > 0 {
+					t.Errorf("%s: scopes for %s, whose account takes none", prov, id)
 				}
 				continue
 			}
@@ -70,12 +61,12 @@ func TestManifestScopesMatchTables(t *testing.T) {
 		b, _ := json.Marshal(m["x-scopes"])
 		json.Unmarshal(b, &got)
 		want := map[string][]string{}
-		if oauthNode(m) {
+		if connect.OAuthKind(connect.NodeNeeds[id].Kind) {
 			for prov, table := range doc.Providers {
 				want[prov] = table.Nodes[id]
 			}
 		}
-		if (len(got) > 0 || len(want) > 0) && !reflect.DeepEqual(got, want) {
+		if !reflect.DeepEqual(got, want) && (len(got) > 0 || len(want) > 0) {
 			t.Errorf("%s: x-scopes %v, want %v (run go run ./cmd/release scopes && npm run build)", id, got, want)
 		}
 	}
@@ -164,11 +155,12 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 25 {
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 26 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {
-		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || (len(n.Scopes) == 0) != strings.HasPrefix(n.ID, "flowdsl/shop-") {
+		oauthKind := connect.OAuthKind(connect.NodeNeeds[n.ID].Kind)
+		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || (len(n.Scopes) == 0) == oauthKind {
 			t.Errorf("entry %+v", n)
 		}
 	}

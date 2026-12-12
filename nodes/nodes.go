@@ -27,6 +27,7 @@ import (
 	"net"
 
 	"github.com/flowdsl/flowdsl-go/pkg/node"
+	"github.com/flowdsl/integrations/calendar"
 	"github.com/flowdsl/integrations/connect"
 	"github.com/flowdsl/integrations/mail"
 
@@ -65,6 +66,7 @@ func New(d Deps) map[string]Handler {
 		&ShopOrderLookup{deps: d},
 		&ShopOrdersReview{reportNode: reportNode{deps: d}}, &ShopStockLow{reportNode: reportNode{deps: d}},
 		&ShopSalesSummary{reportNode{deps: d}}, &ShopReturnsList{reportNode{deps: d}}, &ShopCompanyAccounts{reportNode{deps: d}},
+		&TelegramSend{deps: d},
 		&ShopShippingDigest{reportNode: reportNode{deps: d}}, &ShopRefundsList{reportNode: reportNode{deps: d}}, &ShopInvoiceLookup{deps: d},
 		&ShopSlowMovers{reportNode: reportNode{deps: d}}, &ShopCatalogGaps{reportNode: reportNode{deps: d}}, &ShopCouponCheck{reportNode: reportNode{deps: d}},
 		&ShopCartsLeft{reportNode: reportNode{deps: d}}, &ShopOrderPace{reportNode: reportNode{deps: d}},
@@ -179,6 +181,8 @@ func classify(ctx context.Context, d Deps, profileID string, err error) error {
 		return node.NewNodeError(node.ErrCodePermanent, "the account needs connecting again", err)
 	case errors.Is(err, connect.ErrNotApproved):
 		return node.NewNodeError(node.ErrCodePermanent, "refused: the owner has not approved this", err)
+	case errors.As(err, new(*calendar.InvalidError)):
+		return node.NewNodeError(node.ErrCodeValidation, err.Error(), err)
 	case errors.Is(err, mail.ErrNoReplyRecipient):
 		return node.NewNodeError(node.ErrCodeValidation, "input DraftRequested: no to, and the original has no Reply-To or sender", err)
 	case errors.Is(err, context.DeadlineExceeded):

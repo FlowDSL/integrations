@@ -273,10 +273,10 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 		}
 		raw, _ := os.ReadFile(f)
 		_ = json.Unmarshal(raw, &m)
-		if k := m.SettingsSchema.Properties.Account.Kind; k != connect.KindMail && k != connect.KindCalendar {
-			continue
+		// A chat-account node needs no OAuth scopes.
+		if connect.OAuthKind(connect.NodeNeeds[m.ID].Kind) {
+			ids = append(ids, m.ID)
 		}
-		ids = append(ids, m.ID)
 	}
 	for _, p := range []string{connect.Microsoft365, connect.Google} {
 		tbl, ok := Scopes(p)

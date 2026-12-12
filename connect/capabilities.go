@@ -7,6 +7,7 @@ const (
 	KindMail     = "mail-account"
 	KindCalendar = "calendar-account"
 	KindShop     = "shop-account"
+	KindChat     = "chat-account"
 )
 
 // Capability words. A flow lists the ones it needs on each account
@@ -21,10 +22,18 @@ const (
 	CapDraft    = "draft"    // mail-draft
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
-	CapWrite    = "write"    // calendar-create-event
+	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
 	CapOrders   = "orders"   // shop-order-lookup, shop-invoice-lookup: a buyer's own orders, tracking and invoices, never change them
 	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts and the wave-2 reads (shop-shipping-digest, shop-refunds-list, shop-slow-movers, shop-catalog-gaps, shop-coupon-check, shop-carts-left, shop-order-pace): the owner's own reads, never change anything
+	// CapNotify messages the chat the owner linked: themselves, or a group
+	// they added the bot to. It speaks as the bot, never as the person.
+	CapNotify = "notify" // telegram-send
 )
+
+// OAuthKind reports whether accounts of kind are connected by signing in with
+// a provider, so their nodes need permission scopes (oauth.ScopeTable). A
+// chat-account is linked by the owner pressing Start on a bot: no scopes.
+func OAuthKind(kind string) bool { return kind == KindMail || kind == KindCalendar }
 
 // Need is the profile kind and capability a node needs on its account.
 type Need struct {
@@ -51,9 +60,10 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/shop-sales-summary":    {KindShop, CapReports},
 	"flowdsl/shop-returns-list":     {KindShop, CapReports},
 	"flowdsl/shop-company-accounts": {KindShop, CapReports},
-	"flowdsl/shop-invoice-lookup":   {KindShop, CapOrders},
+	"flowdsl/telegram-send":         {KindChat, CapNotify},
 	"flowdsl/shop-shipping-digest":  {KindShop, CapReports},
 	"flowdsl/shop-refunds-list":     {KindShop, CapReports},
+	"flowdsl/shop-invoice-lookup":   {KindShop, CapOrders},
 	"flowdsl/shop-slow-movers":      {KindShop, CapReports},
 	"flowdsl/shop-catalog-gaps":     {KindShop, CapReports},
 	"flowdsl/shop-coupon-check":     {KindShop, CapReports},
@@ -73,9 +83,45 @@ type ProviderInfo struct {
 	// Offers lists the capabilities per profile kind. A kind that is
 	// missing is not offered (yet).
 	Offers map[string][]string
+	// Pending lists capabilities per profile kind that are built and tested
+	// but wait for the provider's own review before public use (a scope the
+	// provider must approve). Covers ignores them: a host offers them only
+	// after the review, with WithPending.
+	Pending map[string][]string
 	// Limits says, in plain sentences, what this provider does differently
 	// or can't do, so a host can tell the owner before they connect.
 	Limits []string
+}
+
+// WithPending returns the provider with its Pending capabilities offered
+// too: for a host whose app the provider has approved for them (or for
+// test users while it reviews).
+func (p ProviderInfo) WithPending() ProviderInfo {
+	if len(p.Pending) == 0 {
+		return p
+	}
+	offers := make(map[string][]string, len(p.Offers)+len(p.Pending))
+	for k, caps := range p.Offers {
+		offers[k] = append([]string(nil), caps...)
+	}
+	for k, caps := range p.Pending {
+		for _, c := range caps {
+			if !contains(offers[k], c) {
+				offers[k] = append(offers[k], c)
+			}
+		}
+	}
+	p.Offers, p.Pending = offers, nil
+	return p
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 // Covers reports which of needs the provider does not offer for kind. An
@@ -133,13 +179,16 @@ var Providers = map[string]ProviderInfo{
 			KindMail:     {CapRead, CapLabel, CapMove, CapDraft, CapSend},
 			KindCalendar: {CapFreeBusy},
 		},
+		// Adding events needs calendar.events, a sensitive scope Google
+		// reviews on its own: built and tested, offered once Google approves.
+		Pending: map[string][]string{KindCalendar: {CapWrite}},
 		Limits: []string{
-			"Google Calendar gives free/busy only: adding events and answering invitations are not built yet. Busy times come without tentative or out-of-office status.",
+			"Google Calendar gives free/busy; adding events waits for Google's review of the calendar.events permission, and answering invitations is not built. Busy times come without tentative or out-of-office status.",
 			"Gmail has labels, not folders: a move adds the label and takes the message out of the inbox; other labels stay. Archive only leaves the inbox.",
 			"Reply drafts don't quote the original message (Gmail shows the thread above it).",
 			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",
 			"Gmail's read, modify and compose scopes are restricted: until Google's verification and security assessment are done, only test users added to the Google Cloud project can connect.",
-			"New mail is checked by polling the history API; push through Pub/Sub is not used yet.",
+			"New mail is checked by polling the history API; Pub/Sub push (mail.Pusher) can only wake that poll sooner, it never carries mail.",
 		},
 	},
 	IMAPSMTP: {
@@ -205,12 +254,28 @@ var Providers = map[string]ProviderInfo{
 			"Merchandise returns are read from order_returns, which not every PrestaShop version exposes; without it the returns list is empty and says so.",
 		},
 	},
+	Telegram: {
+		Name:  Telegram,
+		Title: "Telegram",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindChat: {CapNotify},
+		},
+		Limits: []string{
+			"Messages go through Telegram's servers. Telegram does not say where it keeps a bot's chats, so a host that keeps data in one region must say so before the owner links a chat.",
+			"The chat is linked by the owner pressing Start on the bot (a one-time deep link the host makes); a bot can't write first to someone who never started it.",
+			"Sends only: replies typed in the chat are not read by the node.",
+			"Text only, with a bold title and one link button. A long text becomes up to 4 messages of 4096 characters; the rest is cut.",
+			"Telegram asks bots to send no more than about one message a second to a chat and 30 a second overall; above that it answers 429 and the node retries later.",
+			"If the owner blocks the bot, sending fails and the host is told the chat needs linking again.",
+		},
+	},
 	Magento: {
 		Name:  Magento,
 		Title: "Magento Open Source / Adobe Commerce",
 		OAuth: false,
 		Offers: map[string][]string{
-			KindShop: {CapOrders, CapReports},
+			KindShop: {CapOrders},
 		},
 		Limits: []string{
 			"Needs an Integration the store owner creates in the Magento admin (System > Extensions > Integrations) with Resource Access set to Custom and only the read resources ticked; its four keys sign every request (OAuth 1.0a, HMAC-SHA256). Only GET requests are ever sent.",

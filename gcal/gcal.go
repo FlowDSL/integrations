@@ -12,10 +12,19 @@
 //     answers with busy intervals only (no titles, attendees or status), and
 //     the client keeps start and end, so nothing else about the owner's day
 //     can reach a flow.
-//   - CreateEvent and Respond are not built yet (they need the
-//     calendar.events scope). They return ErrNotBuilt, and
-//     connect.Providers does not offer "write" or "send" on a Google
-//     calendar-account, so a host never binds a flow that needs them.
+//   - CreateEvent, on events.insert, with the calendar.events scope (see
+//     events.go). It needs the owner's approval and invites the attendees.
+//     calendar.events is a sensitive scope Google reviews separately, so
+//     connect.Providers lists "write" on a Google calendar-account as
+//     Pending: a host offers it only once it has Google's approval.
+//   - Respond is not built yet. It returns ErrNotBuilt, and connect.Providers
+//     does not offer "send" on a Google calendar-account.
+//
+// REST, not Google's Calendar MCP server: its create_event tool takes no
+// event id and no private properties, so a retry could not find the event
+// the first try made and would invite everyone twice. ADR-027 in coded
+// plans MCP as a second transport behind calendar.Calendar; CreateEvent
+// moves there only with a way to stay idempotent.
 //
 // The token goes only to the Calendar API host. Errors never contain it.
 package gcal
@@ -127,7 +136,7 @@ func (c *Client) FreeBusy(ctx context.Context, r packet.TimeRange) (packet.BusyS
 			} `json:"errors"`
 		} `json:"calendars"`
 	}
-	if err := c.call(ctx, http.MethodPost, "/freeBusy", body, &resp); err != nil {
+	if err := c.call(ctx, http.MethodPost, "/freeBusy", nil, body, &resp); err != nil {
 		return packet.BusySlots{}, err
 	}
 	cal, ok := resp.Calendars[PrimaryCalendar]
@@ -154,11 +163,6 @@ func (c *Client) FreeBusy(ctx context.Context, r packet.TimeRange) (packet.BusyS
 	}
 	sort.Slice(out.Busy, func(i, j int) bool { return out.Busy[i].Start.Before(out.Busy[j].Start) })
 	return out, nil
-}
-
-// CreateEvent is not built yet for Google Calendar.
-func (c *Client) CreateEvent(context.Context, string, packet.EventRequested) (packet.EventCreated, error) {
-	return packet.EventCreated{}, ErrNotBuilt
 }
 
 // Respond is not built yet for Google Calendar. Like every provider it
@@ -201,9 +205,10 @@ func (e *Error) Temporary() bool {
 	return e.RateLimited() || e.Status >= 500 || e.Reason == "internalError" || e.Reason == "backendError"
 }
 
-func (c *Client) call(ctx context.Context, method, path string, body, out any) error {
+func (c *Client) call(ctx context.Context, method, path string, q url.Values, body, out any) error {
 	u := *c.base
 	u.Path = strings.TrimRight(c.base.Path, "/") + path
+	u.RawQuery = q.Encode()
 	var payload []byte
 	if body != nil {
 		var err error

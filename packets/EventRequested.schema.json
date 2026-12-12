@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowdsl.com/schemas/integrations/v0/EventRequested.schema.json",
   "title": "EventRequested",
-  "description": "An event to add to the owner's own calendar.",
+  "description": "An event a flow proposes for the owner's own calendar. It is added only after the owner's OK: an approval step turns it into EventApproved.",
   "type": "object",
   "required": [
     "title",
@@ -17,14 +17,21 @@
     },
     "start": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "Start instant. For an all-day event, midnight at the start of the first day in timeZone."
     },
     "end": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "End instant, after start. For an all-day event, midnight at the start of the day after the last day in timeZone (exclusive)."
+    },
+    "allDay": {
+      "type": "boolean",
+      "description": "A whole-day event (a deadline, a day off): the days from start to end in timeZone, with no time of day."
     },
     "timeZone": {
-      "type": "string"
+      "type": "string",
+      "description": "IANA time zone, e.g. Europe/Warsaw. The event is shown in this zone; start and end stay the same instants. Required for an all-day event."
     },
     "location": {
       "type": "string"
@@ -34,10 +41,11 @@
       "items": {
         "$ref": "_defs.json#/Address"
       },
-      "description": "Recorded on the event. The node never sends invitations; inviting others is a send and needs its own approved step."
+      "description": "Other people on the event. When the event is added they receive an invitation from the owner, so the approval screen must say so. Empty: nobody is told."
     },
     "notes": {
-      "type": "string"
+      "type": "string",
+      "description": "The event's description."
     },
     "sourceMessageId": {
       "type": "string",
