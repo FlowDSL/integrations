@@ -27,6 +27,7 @@ import (
 	"net"
 
 	"github.com/flowdsl/flowdsl-go/pkg/node"
+	"github.com/flowdsl/integrations/calendar"
 	"github.com/flowdsl/integrations/connect"
 	"github.com/flowdsl/integrations/mail"
 
@@ -61,6 +62,7 @@ func New(d Deps) map[string]Handler {
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
 		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d},
 		&ShopOrderLookup{deps: d},
+		&TelegramSend{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {
@@ -172,6 +174,8 @@ func classify(ctx context.Context, d Deps, profileID string, err error) error {
 		return node.NewNodeError(node.ErrCodePermanent, "the account needs connecting again", err)
 	case errors.Is(err, connect.ErrNotApproved):
 		return node.NewNodeError(node.ErrCodePermanent, "refused: the owner has not approved this", err)
+	case errors.As(err, new(*calendar.InvalidError)):
+		return node.NewNodeError(node.ErrCodeValidation, err.Error(), err)
 	case errors.Is(err, mail.ErrNoReplyRecipient):
 		return node.NewNodeError(node.ErrCodeValidation, "input DraftRequested: no to, and the original has no Reply-To or sender", err)
 	case errors.Is(err, context.DeadlineExceeded):

@@ -25,6 +25,17 @@
     "webLink": {
       "type": "string",
       "format": "uri"
+    },
+    "allDay": {
+      "type": "boolean"
+    },
+    "invited": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "email"
+      },
+      "description": "Addresses an invitation went to. Empty when nobody was invited."
     }
   }
 }

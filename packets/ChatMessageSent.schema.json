@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/ChatMessageSent.schema.json",
+  "title": "ChatMessageSent",
+  "description": "What was delivered to the linked chat.",
+  "type": "object",
+  "required": [
+    "messageIds",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "messageIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "maxItems": 4,
+      "description": "The chat's message ids, one per part, in order."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "The text did not fit in 4 messages and was cut."
+    }
+  }
+}
