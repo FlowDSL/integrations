@@ -46,6 +46,9 @@ type fakeStore struct {
 	stock     []map[string]any
 	products  []map[string]any
 	customers []map[string]any
+	returns   []map[string]any // nil: no RMA module (Magento Open Source)
+	companies []map[string]any // nil: no B2B
+	credits   []map[string]any
 }
 
 const (
@@ -82,8 +85,8 @@ func newFakeStore(t *testing.T) *fakeStore {
 		{"sku": "FILTER-2", "source_code": "default", "quantity": 40, "status": 1},
 	}
 	f.stock = []map[string]any{
-		{"item_id": 1, "product_id": 101, "stock_id": 1, "qty": 3, "is_in_stock": true},
-		{"item_id": 2, "product_id": 102, "stock_id": 1, "qty": 0, "is_in_stock": false},
+		{"item_id": 1, "product_id": 101, "stock_id": 1, "qty": 3, "is_in_stock": true, "notify_stock_qty": 2, "use_config_notify_stock_qty": false},
+		{"item_id": 2, "product_id": 102, "stock_id": 1, "qty": 0, "is_in_stock": false, "notify_stock_qty": 1, "use_config_notify_stock_qty": true},
 		{"item_id": 3, "product_id": 103, "stock_id": 1, "qty": 40, "is_in_stock": true},
 	}
 	f.products = []map[string]any{
@@ -214,6 +217,14 @@ func (f *fakeStore) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/rest/V1")
+	if strings.HasPrefix(path, "/customers/") && path != "/customers/search" && !guest && !f.denied[ResCustomers] {
+		for _, cu := range f.customers {
+			if "/customers/"+fmt.Sprint(cu["id"]) == path {
+				json.NewEncoder(w).Encode(cu)
+				return
+			}
+		}
+	}
 	routes := []struct {
 		path, res string
 		list      func() []map[string]any
@@ -225,12 +236,15 @@ func (f *fakeStore) serve(w http.ResponseWriter, r *http.Request) {
 		{"/inventory/source-items", ResSources, func() []map[string]any { return f.sources }},
 		{"/stockItems/lowStock/", ResStock, nil},
 		{"/customers/search", ResCustomers, func() []map[string]any { return f.customers }},
+		{"/returns", "Magento_Rma::rma", func() []map[string]any { return f.returns }},
+		{"/company/", "Magento_Company::index", func() []map[string]any { return f.companies }},
+		{"/companyCredits/", "Magento_CompanyCredit::credit", func() []map[string]any { return f.credits }},
 	}
 	for _, rt := range routes {
 		if path != rt.path {
 			continue
 		}
-		if rt.path == "/inventory/source-items" && f.noMSI {
+		if rt.path == "/inventory/source-items" && f.noMSI || rt.list != nil && rt.list() == nil && strings.HasPrefix(rt.path, "/") && (rt.path == "/returns" || rt.path == "/company/" || rt.path == "/companyCredits/") {
 			break
 		}
 		if guest || f.denied[rt.res] {
@@ -288,6 +302,10 @@ func searchList(q url.Values, all []map[string]any) ([]map[string]any, int) {
 			}
 		case "lteq":
 			return num(json.Number(v)) <= num(json.Number(f.value))
+		case "gteq": // dates: "2026-12-01 10:15:00" compares as text
+			return v >= f.value
+		case "lt":
+			return v < f.value
 		}
 		return false
 	}

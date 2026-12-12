@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/shop-company-accounts",
   "name": "Shop: B2B company accounts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Lists new B2B company accounts, and those over their credit limit, overdue or high risk. Changes nothing.",
   "description": "Reads the customer accounts that have a company (PrestaShop's B2B mode fields: company, SIRET, APE, allowed outstanding, payment days, risk), with each one's unpaid orders. Returns the accounts created in the period (default: the last 7 days) and every account whose unpaid total is over its limit, whose oldest unpaid order is older than its payment days, or which is rated high risk. The unpaid total comes from the orders the shop lists, not from invoices. Read-only.",
   "kind": "integration",
@@ -340,6 +340,7 @@
   },
   "published": false,
   "x-providers": {
-    "prestashop": "planned"
+    "prestashop": "planned",
+    "magento": "planned"
   }
 }

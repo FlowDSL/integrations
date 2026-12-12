@@ -168,7 +168,7 @@ func TestErrors(t *testing.T) {
 
 func TestLowStockBySource(t *testing.T) {
 	c := newFakeStore(t).client(t)
-	res, err := c.LowStock(ctx, 5, StockOptions{Attributes: []string{"supplier"}})
+	res, err := c.StockAtOrBelow(ctx, 5, StockOptions{Attributes: []string{"supplier"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,11 +181,11 @@ func TestLowStockBySource(t *testing.T) {
 	if it := res.Items[1]; it.SKU != "BEAN-1K" || it.Quantity != 3 || !it.InStock || it.Attributes["supplier"] != "Roastery Nord" || it.Attributes["cost"] != "" {
 		t.Errorf("second (only the asked attribute): %+v", it)
 	}
-	res, err = c.LowStock(ctx, 50, StockOptions{SKUs: []string{"FILTER-2"}, MaxItems: 10})
+	res, err = c.StockAtOrBelow(ctx, 50, StockOptions{SKUs: []string{"FILTER-2"}, MaxItems: 10})
 	if err != nil || len(res.Items) != 1 || res.Items[0].SKU != "FILTER-2" {
 		t.Errorf("one sku: %+v %v", res, err)
 	}
-	res, err = c.LowStock(ctx, 50, StockOptions{MaxItems: 2})
+	res, err = c.StockAtOrBelow(ctx, 50, StockOptions{MaxItems: 2})
 	if err != nil || len(res.Items) != 2 || !res.Truncated {
 		t.Errorf("max 2: %+v %v", res, err)
 	}
@@ -194,7 +194,7 @@ func TestLowStockBySource(t *testing.T) {
 func TestLowStockSingleStock(t *testing.T) {
 	f := newFakeStore(t)
 	f.noMSI = true
-	res, err := f.client(t).LowStock(ctx, 5, StockOptions{})
+	res, err := f.client(t).StockAtOrBelow(ctx, 5, StockOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestCheck(t *testing.T) {
 	if strings.Join(a.Resources, " ") != "Magento_Backend::store Magento_Catalog::products Magento_InventoryApi::source Magento_Sales::actions_view" {
 		t.Errorf("resources %v", a.Resources)
 	}
-	if strings.Join(a.Capabilities, " ") != "orders" || a.Inventory != "sources" || len(a.StoreViews) != 2 || a.StoreViews[1].Code != "ch_de" {
+	if strings.Join(a.Capabilities, " ") != "orders reports" || a.Inventory != "sources" || len(a.StoreViews) != 2 || a.StoreViews[1].Code != "ch_de" {
 		t.Errorf("access %+v", a)
 	}
 	f = newFakeStore(t)

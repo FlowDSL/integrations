@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-stock-low
 name: 'Shop: low stock'
-version: 0.1.0
+version: 0.1.1
 summary: Lists the products and variants at or below their low-stock level. Changes nothing.
 description: Reads stock levels and keeps every active product, or variant of one, whose quantity is at or below its own low-stock
   level, or the node's level when the product has none; lowest first, with its SKU, supplier and level. Read-only.
@@ -59,3 +59,4 @@ settingsSchema:
 published: false
 x-providers:
   prestashop: planned
+  magento: planned

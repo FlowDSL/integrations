@@ -229,7 +229,13 @@ Providers, all read-only and all behind [`egress`](egress):
   - **Read-only.** Only GET requests: `call` refuses anything else.
   - **Order lookup.** `OrdersByNumber` searches `increment_id`; two store views can share a number, and `shop.Lookup` keeps the asker's. `OrdersByEmail` searches `customer_email`, newest first. `Track` reads `/V1/shipments` by order. Magento pads numbers (`000000145`), so a short number finds nothing rather than a guessed order.
   - **Permissions.** Magento's ACL has no read-only shipment permission: `Magento_Sales::shipment` also allows adding shipments. Without it, `Track` leaves the order without tracking. A 401 naming a resource is `magento.ErrNotAllowed`. Magento answers wrong keys as if from a guest, so `Check` reports "nothing allowed" as `ErrNothingAllowed`, which matches `connect.ErrNeedsReconnect`.
-  - **Owner reads.** `LowStock` reads inventory by source (`/V1/inventory/source-items`), else the single stock. `Customer` returns name, group, store view and B2B company, never address, phone or date of birth. Neither is a node yet: they become the provider side of the shared owner reads when those land.
+  - **Owner reads.** The client is a `shopops.Reports`, so the shared `shop-*` report nodes work for Magento:
+    - `OpenOrders` and `OrdersPlaced` read `/V1/orders`.
+    - `LowStock` reads stock per source (`/V1/inventory/source-items`), else the single stock. The owner's level is the threshold: Magento's own levels aren't exposed per item. A product low in a non-default source names the source as its variant.
+    - `Returns` reads Adobe Commerce's returns (`/V1/returns`). Open Source: `ErrNotSupported`.
+    - `CompanyAccounts` reads Adobe Commerce B2B companies and company credit (`/V1/company/`, `/V1/companyCredits/`). What a company owes is its limit minus `available_limit`. Without B2B: `ErrNotSupported`.
+    - The RMA and B2B field names follow Adobe's REST docs and are to be confirmed on an Adobe Commerce store.
+    - `StockAtOrBelow` (with attributes and sources) and `Customer` are package methods.
   - **Connect check.** `Check` reads the store views and tries one small read per resource, so a host shows what the Integration allows before saving it. `magento.Res*` names each resource, with its route's `webapi.xml` source.
   - **Not supported.** Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS. Adobe I/O Events and Commerce webhooks are Adobe Commerce only, so stores are polled.
 

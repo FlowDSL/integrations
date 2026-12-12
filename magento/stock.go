@@ -15,11 +15,15 @@ import (
 // StockLine is one product (and, with inventory by source, one source) at
 // or below the asked quantity.
 type StockLine struct {
-	SKU        string            `json:"sku"`
-	Name       string            `json:"name,omitempty"`
-	Quantity   float64           `json:"quantity"`
-	Source     string            `json:"source,omitempty"`
-	InStock    bool              `json:"inStock"`
+	SKU      string  `json:"sku"`
+	Name     string  `json:"name,omitempty"`
+	Quantity float64 `json:"quantity"`
+	Source   string  `json:"source,omitempty"`
+	InStock  bool    `json:"inStock"`
+	// Level is the product's own "notify for quantity below" level, when
+	// the store keeps one for it (single stock, not the store default);
+	// 0 otherwise.
+	Level      float64           `json:"level,omitempty"`
 	Attributes map[string]string `json:"attributes,omitempty"`
 }
 
@@ -53,9 +57,11 @@ type mSourceItem struct {
 // StockItemInterface (CatalogInventory): product_id, qty, is_in_stock. It
 // has no sku; names and skus come from the products.
 type mStockItem struct {
-	ProductID json.Number `json:"product_id"`
-	Qty       json.Number `json:"qty"`
-	IsInStock bool        `json:"is_in_stock"`
+	ProductID               json.Number `json:"product_id"`
+	Qty                     json.Number `json:"qty"`
+	IsInStock               bool        `json:"is_in_stock"`
+	NotifyStockQty          json.Number `json:"notify_stock_qty"`
+	UseConfigNotifyStockQty bool        `json:"use_config_notify_stock_qty"`
 }
 
 type mProduct struct {
@@ -70,7 +76,7 @@ type mAttribute struct {
 	Value any    `json:"value"`
 }
 
-// LowStock returns products at or below atOrBelow, lowest first. It is for
+// StockAtOrBelow returns products at or below atOrBelow, lowest first. It is for
 // the store owner's own flows (low-stock alerts), not for customers; it
 // becomes the provider side of the shared owner reads once those land.
 //
@@ -80,7 +86,7 @@ type mAttribute struct {
 // stock is read from /V1/stockItems/lowStock. Names and the requested
 // attributes come from /V1/products; without access to products, items
 // come with their sku only.
-func (c *Client) LowStock(ctx context.Context, atOrBelow float64, opt StockOptions) (StockLevels, error) {
+func (c *Client) StockAtOrBelow(ctx context.Context, atOrBelow float64, opt StockOptions) (StockLevels, error) {
 	max := opt.MaxItems
 	if max <= 0 || max > MaxPageSize {
 		max = 100
@@ -157,7 +163,11 @@ func (c *Client) singleStock(ctx context.Context, opt StockOptions, threshold st
 		if !ok || len(want) > 0 && !want[p.SKU] {
 			continue
 		}
-		out.Items = append(out.Items, StockLine{SKU: p.SKU, Quantity: num(it.Qty), InStock: it.IsInStock})
+		line := StockLine{SKU: p.SKU, Quantity: num(it.Qty), InStock: it.IsInStock}
+		if !it.UseConfigNotifyStockQty {
+			line.Level = num(it.NotifyStockQty)
+		}
+		out.Items = append(out.Items, line)
 	}
 	sort.SliceStable(out.Items, func(i, j int) bool { return out.Items[i].Quantity < out.Items[j].Quantity })
 	if len(out.Items) > max {
