@@ -17,14 +17,16 @@ const (
 	WooCommerce  = "woocommerce"
 	Shopify      = "shopify"
 	PrestaShop   = "prestashop"
+	Telegram     = "telegram"
 )
 
-// Account is a resolved mail-account, calendar-account or shop-account
-// profile. Secret fields (AccessToken, RefreshToken, Password, APISecret)
-// must never be logged, put in a packet or returned to a flow.
+// Account is a resolved mail-account, calendar-account, shop-account or
+// chat-account profile. Secret fields (AccessToken, RefreshToken, Password,
+// APISecret, BotToken) must never be logged, put in a packet or returned to a
+// flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account", "calendar-account" or "shop-account"
+	Kind      string // "mail-account", "calendar-account", "shop-account" or "chat-account"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -54,6 +56,12 @@ type Account struct {
 	// TimeZone is the shop's IANA time zone, for providers whose dates carry
 	// none (PrestaShop). Empty means UTC.
 	TimeZone string
+
+	// chat-account (Telegram): the bot that sends, the chat it sends to and,
+	// optionally, a self-hosted Bot API server (empty: api.telegram.org).
+	BotToken string
+	ChatID   string
+	APIURL   string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

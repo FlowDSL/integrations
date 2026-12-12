@@ -1,6 +1,6 @@
 # FlowDSL integrations
 
-Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify).
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify, PrestaShop) and, for the owner, its open orders, sales, stock, returns and B2B accounts (PrestaShop). Also a Telegram node, to message a chat the owner linked.
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
@@ -19,7 +19,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/mail-send` | action | `DraftApproved` → `MailSent` | Send a saved draft, **only with the owner's approval** |
 | `flowdsl/mail-forward` | action | `ForwardApproved` → `MailSent` | Forward, **only with the owner's approval** |
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
-| `flowdsl/calendar-create-event` | action | `EventRequested` → `EventCreated` | Add to the owner's own calendar, no invitations sent |
+| `flowdsl/calendar-create-event` | action | `EventApproved` → `EventCreated` | Add to the owner's own calendar and invite the attendees, **only with the owner's approval** |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
 | `flowdsl/shop-order-lookup` | integration | `OrderLookupRequested` → `OrderLookup` | A customer's order and its tracking, **only when the order's email is the asker's**. Read-only |
 | `flowdsl/shop-orders-review` | integration | `ShopReportRequested` → `OrdersToReview` | For the owner: open orders unpaid too long, not shipped in time, payment errors, backorders, on hold. Read-only |
@@ -27,6 +27,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-sales-summary` | integration | `ShopReportRequested` → `SalesSummary` | For the owner: a period's orders, takings per currency (exact decimals), statuses, best sellers. Read-only |
 | `flowdsl/shop-returns-list` | integration | `ShopReportRequested` → `ReturnsToReview` | For the owner: merchandise returns opened or changed; the customer's text is data for the host to screen. Read-only |
 | `flowdsl/shop-company-accounts` | integration | `ShopReportRequested` → `CompanyAccounts` | For the owner: new B2B company accounts, and those over their credit limit, overdue or high risk. Read-only |
+| `flowdsl/telegram-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Message the Telegram chat the owner linked, as a bot. Plain text, escaped; a long text becomes up to 4 messages |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -81,7 +82,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
   3. stores the returned cursor only after those runs finish, so a crash re-delivers emails instead of losing them.
 
   The first poll returns no email, only a cursor: a newly connected mailbox starts from now.
-- **Approval comes first.** `mail-send`, `mail-forward` and `calendar-respond` check the packet's `approval` before resolving the account. A packet without one never reaches the host's vault or the mailbox.
+- **Approval comes first.** `mail-send`, `mail-forward`, `calendar-create-event` and `calendar-respond` check the packet's `approval` before resolving the account. A packet without one never reaches the host's vault or the mailbox.
 - **Errors carry FlowDSL error codes** so the runtime knows whether to retry:
 
   | Cause | Code |
@@ -100,11 +101,12 @@ draft, err := n.New(h)                   // a fresh handler per placement
 |---|---|---|---|---|
 | Microsoft 365 / Outlook | [`msgraph`](msgraph) | ✓ | ✓ | library done, tested against a fake Graph server; no live tenant test yet |
 | Gmail | [`gmail`](gmail) | ✓ | — | library done, passes the conformance suite against a stateful fake of the Gmail API; no live mailbox test yet |
-| Google Calendar | [`gcal`](gcal) | — | free/busy only | `FreeBusy` done, tested against a fake Calendar API; adding events and answering invitations not built; no live calendar test yet |
+| Google Calendar | [`gcal`](gcal) | — | free/busy; add events pending Google's review | `FreeBusy` and `CreateEvent` done, tested against a fake Calendar API; `CreateEvent` is offered only after Google approves `calendar.events` (`ProviderInfo.Pending`); answering invitations not built; no live calendar test yet |
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
 | WooCommerce | [`woocommerce`](woocommerce) | — | — | shop (orders): tested against made-up answers in the REST API's shape; no live shop test yet |
 | Shopify | [`shopify`](shopify) | — | — | shop (orders): tested against made-up GraphQL answers; no live store test yet |
 | PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders) and the owner's reports: tested against a fake Webservice serving made-up data with PrestaShop's list rules; no live shop test yet |
+| Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
 
 ### Capabilities: one account, many flows
 
@@ -123,6 +125,7 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `write` | calendar-account | calendar-create-event |
 | `send` | calendar-account | calendar-respond (with approval) |
 | `orders` | shop-account | shop-order-lookup (read-only) |
+| `notify` | chat-account | telegram-send (speaks as the bot, to the chat the owner linked) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
@@ -153,7 +156,7 @@ Import a provider to register it: `import _ "github.com/flowdsl/integrations/msg
   - Sends check whether the draft is still a draft.
   - Invitation answers check the current response.
 - **New mail from now.** The `mail-new` cursor is a received-time watermark plus the ids seen at that instant. An empty cursor starts from now and reads nothing, so connecting a mailbox never replays its history. We don't use Graph's delta query, because its first call walks the whole folder.
-- **No invitations.** `CreateEvent` writes attendees into the event notes rather than the attendee list, because Graph emails every attendee.
+- **Invitations only after approval.** `CreateEvent` refuses a packet without the owner's approval before calling Graph, then puts the attendees on the event, and Outlook emails each of them an invitation from the owner. A retry finds the stamped event in the target calendar first, so nobody is invited twice. A timed event is sent as the wall-clock time in its `timeZone` (Graph takes IANA names); an all-day event as `isAllDay` with midnight-to-midnight in that zone.
 - **Availability only.** `FreeBusy` keeps start, end and status. Subjects Graph may return are dropped.
 - **The token stays on Graph.** A paging link to any other host is refused, and errors never include the token or query strings.
 - **Throttling.** 429/503/504 are retried after `Retry-After`, up to a limit. A 401 surfaces as `connect.ErrNeedsReconnect`.
@@ -166,16 +169,23 @@ Import a provider to register it: `import _ "github.com/flowdsl/integrations/msg
 - **Read-only reads.** mail-new and mail-list-recent never touch `UNREAD`.
 - **The token stays on the Gmail API host**, and errors never contain it or query strings. 429 and per-user rate limits (403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`; a 401 is `connect.ErrNeedsReconnect`.
 
-What `gmail` can't do, also in `connect.Providers["google"].Limits`: reply drafts don't quote the original; forwards attach the original as a `.eml`; polling only (no Pub/Sub push).
+What `gmail` can't do, also in `connect.Providers["google"].Limits`: reply drafts don't quote the original; forwards attach the original as a `.eml`.
+
+**Push.** `gmail.Client` also implements `mail.Pusher`: `Watch` (`users.watch` on the folder's label, topic `projects/<p>/topics/<t>`; the host renews it daily, `gmail.WatchRenewEvery`) and `Unwatch` (`users.stop`). `gmail.ParsePush` reads the Pub/Sub push request into `{emailAddress, historyId}`. A push only wakes the host's poll; it carries no mail, and how the poll reads mail is unchanged. The host authenticates the push request, maps the address to its installations and keeps a slower poll as the safety net. Gmail publishes from `gmail-api-push@system.gserviceaccount.com`, which needs the Pub/Sub Publisher role on the topic.
 
 Gmail scopes (`oauth.GoogleWorkspace`): `gmail.readonly` for reading, `gmail.modify` for labels and moves, `gmail.compose` for drafts and sends. Draft, send and forward also need `gmail.readonly`: a reply reads the original's thread headers, a forward reads the original, and a retried send looks for the sent message. All three are **restricted** scopes: public use needs Google's app verification and a yearly security assessment (CASA).
 
 **How `gcal` keeps the safety rules on the Google Calendar API:**
 - **Availability only.** `FreeBusy` asks `freebusy.query` for the owner's `primary` calendar with the `calendar.freebusy` scope, which can't read events at all. Google answers with busy intervals only; the client keeps start and end, clips them to the asked window and sorts them, so nothing else about the owner's day reaches a flow. Every slot's status is `busy` (Google doesn't say tentative or out of office).
 - **The token stays on the Calendar API host**, and errors never contain it. Rate limits (429, 403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`. A 401, or a 403 for a scope the token no longer carries (the owner unticked calendar access on Google's consent screen), is `connect.ErrNeedsReconnect`.
-- **Not built yet:** `CreateEvent` and `Respond` return `gcal.ErrNotBuilt` (`Respond` still refuses a packet without approval first). `connect.Providers["google"]` offers only `freebusy` on a calendar-account, so a host never binds a flow that needs `write` or `send` to a Google calendar.
+- **Adding events** (`CreateEvent`, `events.insert`, `calendar.events` scope) refuses a packet without the owner's approval before calling Google. The event id is derived from the idempotency key (`gcal.EventID`), so a retry after a lost answer gets 409 from Google and returns the first event: nobody is invited twice. The key is also stored as a private extended property, and a 409 for an event without it is an error, never reported as ours. Attendees get Google's invitation (`sendUpdates=all`; `none` without attendees); the owner and duplicates are dropped, and an event invites at most 50 people.
+- **Pending Google's review.** `calendar.events` is a sensitive scope Google reviews separately. `connect.Providers["google"]` lists `write` on a calendar-account under `Pending`, not `Offers`, so a host binds a flow that adds events to a Google calendar only after it opts in with `ProviderInfo.WithPending()`. The scope is asked for only by an installation that uses `calendar-create-event` (`oauth.GoogleWorkspace`, per node), never at sign-in.
+- **REST, not Google's Calendar MCP server.** Its `create_event` tool takes no event id and no private properties, so a retry could not find the first try's event and would invite everyone twice. An MCP transport behind `calendar.Calendar` needs its own way to stay idempotent before `CreateEvent` moves there.
+- **Not built yet:** `Respond` returns `gcal.ErrNotBuilt` (it still refuses a packet without approval first). Google offers no `send` on a calendar-account.
 
-Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events` for events and answers once they are built. Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
+Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events` for adding events (and answers once built). Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
+
+**Time zones, both calendar providers** (`calendar.TimesOf`): `start` and `end` are instants, so a timed event never moves when a time zone or a daylight-saving change is involved; `timeZone` (an IANA name) only says how the event is shown. An all-day event (`allDay`) is whole days in `timeZone`, which it requires: `start` and `end` must be the first instant of a day there (`end` exclusive), and the provider gets dates, so a 23- or 25-hour day is still one day. Recurring events are not supported.
 
 **How `imapsmtp` keeps the safety rules over IMAP and SMTP:**
 - **TLS always.** Ports 993 and 465 use TLS from the first byte; 143, 587 and 25 must offer STARTTLS, and a server that doesn't is refused. Other ports follow the account's `security`. Certificates are verified (a host may add its own CA with `WithRootCAs`).
@@ -257,17 +267,37 @@ tok, err = cfg.Refresh(ctx, tok.RefreshToken, nil) // rotating refresh tokens ar
   Error text drops Microsoft's trace lines and never contains tokens.
 - **Unverified ID token.** `Token.IDToken` is returned as-is. Read the account's address from the provider's user endpoint (Graph `/me`) instead of trusting unverified claims.
 
+## Linking a Telegram chat
+
+A chat isn't signed in to: the owner presses **Start** on a bot. [`telegram`](telegram) is a small Bot API client for the host's side of that, and for sending.
+
+```go
+c := &telegram.Client{Token: botToken}             // from the host's secret store; never logged, never in an error
+link := telegram.StartLink("my_bot", code)         // https://t.me/my_bot?start=<code>, code: 1-64 of A-Z a-z 0-9 _ -
+// The owner opens the link and presses Start; the host gets "/start <code>"
+// through a webhook (SetWebhook + CheckSecret) or GetUpdates, and stores the
+// chat id as a chat-account profile.
+code, ok := telegram.StartPayload(update.Message.Text)
+sent, err := c.Send(ctx, chatID, telegram.Text{Title: "Sort my email", Body: "New email in My boss", LinkURL: "https://example.com"})
+```
+
+- **Plain text in, escaped HTML out.** `Send` escapes `<`, `>`, `&` and `"`, puts the title in bold, turns link previews off and adds the link as one button. Text longer than 4096 characters (counted in UTF-16 code units, the unit Telegram counts in) becomes up to 4 messages, cut at a blank line, line break or space; the rest is cut with "…".
+- **Errors say what to do.** `(*telegram.Error).ChatGone()` (403, the owner blocked the bot, or 400 "chat not found"): the link must be made again, and the error unwraps to `connect.ErrNeedsReconnect`. `RateLimited()` (429) carries `RetryAfter`; `MaxRetryWait` waits short ones out. `Temporary()`: no answer, 429 or 5xx.
+- **The token never leaks.** It is in every request URL, so transport errors are reduced to "request failed": no error text holds the URL. A test checks it.
+- **What leaves the host:** the message text, to Telegram's servers. Telegram does not say where it keeps bot chats.
+- Limits used here, from the [Bot API](https://core.telegram.org/bots/api) (10.5, 2026-11-22) and the [bots FAQ](https://core.telegram.org/bots/faq), read 2026-12-11: 4096 characters per message; about 1 message a second per chat, 20 a minute in a group, 30 a second overall; a deep-link parameter of up to 64 characters; a webhook secret token of 1-256 characters, sent back in `X-Telegram-Bot-Api-Secret-Token`; `getUpdates` doesn't work while a webhook is set.
+
 ## Credentials stay with the host
 
 Nodes never store tokens or passwords. The host (for example the app that runs your flows) keeps each account profile, encrypted as it sees fit. It gives the node a resolved account at run time through [`connect.Credentials`](connect/connect.go), and refreshes OAuth tokens before handing them over. When a provider rejects an account, the node reports it through `Credentials.Invalid` and the host asks the owner to reconnect.
 
 ## Safety rules every provider follows
 
-- **Sends need approval.** `mail-send`, `mail-forward` and `calendar-respond` refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
+- **Sends need approval.** `mail-send`, `mail-forward`, `calendar-create-event` (its attendees get invitations) and `calendar-respond` refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
 - **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
-- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs.
+- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes: its node only messages the one chat the owner linked.
 
 ## Versions and releases
 
@@ -313,6 +343,7 @@ gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
 woocommerce/, shopify/ shop providers (orders, read-only)
 prestashop/            shop provider (orders and the owner's reports, read-only; Webservice)
+telegram/              Telegram Bot API client: send, link updates, webhook
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
