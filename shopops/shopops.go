@@ -29,6 +29,13 @@ type Order struct {
 	OnHold     bool
 	Failed     bool
 	Lines      []packet.SalesLine // for sales; may be empty elsewhere
+
+	// Filled by providers that know them (more.go); zero otherwise.
+	ToShip   []packet.SalesLine // units still to ship; nil: unknown
+	Coupon   string             // the coupon code used, if any
+	Discount *packet.Money      // the discount given, positive
+	Subtotal *packet.Money      // before discount, shipping and tax
+	Guest    bool               // placed without an account
 }
 
 // Reports is what a provider implements for the owner's reads. Each list

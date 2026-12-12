@@ -27,6 +27,14 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-sales-summary` | integration | `ShopReportRequested` → `SalesSummary` | For the owner: a period's orders, takings per currency (exact decimals), statuses, best sellers. Read-only |
 | `flowdsl/shop-returns-list` | integration | `ShopReportRequested` → `ReturnsToReview` | For the owner: merchandise returns opened or changed; the customer's text is data for the host to screen. Read-only |
 | `flowdsl/shop-company-accounts` | integration | `ShopReportRequested` → `CompanyAccounts` | For the owner: new B2B company accounts, and those over their credit limit, overdue or high risk. Read-only |
+| `flowdsl/shop-invoice-lookup` | integration | `OrderLookupRequested` → `InvoiceLookup` | A customer's invoice details (no PDF, no address), **only for orders whose email is the asker's**. Read-only |
+| `flowdsl/shop-shipping-digest` | integration | `ShopReportRequested` → `ShippingDigest` | For the owner: units to pick per product for the orders waiting to ship, and the parcels sent in the period. Read-only |
+| `flowdsl/shop-refunds-list` | integration | `ShopReportRequested` → `RefundsToMake` | For the owner: returns received with no refund yet, refund documents still open, and those made in the period. Never refunds |
+| `flowdsl/shop-slow-movers` | integration | `ShopReportRequested` → `SlowMovers` | For the owner: plenty in stock, few sales in the period, highest value first. Read-only |
+| `flowdsl/shop-catalog-gaps` | integration | `ShopReportRequested` → `CatalogGaps` | For the owner: products missing a description, image, weight, price or SEO text, per store view. Read-only |
+| `flowdsl/shop-coupon-check` | integration | `ShopReportRequested` → `CouponReport` | For the owner: coupons used more than expected, by new accounts, above a discount or near their limit. Read-only |
+| `flowdsl/shop-carts-left` | integration | `ShopReportRequested` → `CartsLeft` | For the owner: carts left without an order, with value; never who the shopper is. Read-only |
+| `flowdsl/shop-order-pace` | integration | `ShopReportRequested` → `OrderPace` | For the owner: orders in the last hours against the same hours in past weeks (stopped, low, spike). Read-only |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 

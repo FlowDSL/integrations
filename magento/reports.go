@@ -29,21 +29,28 @@ var _ shopops.Reports = (*Client)(nil)
 // mOwnerOrder is what the owner's reads decode of an order: no address,
 // payment or contact details.
 type mOwnerOrder struct {
-	EntityID          json.Number `json:"entity_id"`
-	IncrementID       string      `json:"increment_id"`
-	State             string      `json:"state"`
-	Status            string      `json:"status"`
-	CustomerID        json.Number `json:"customer_id"`
-	CreatedAt         string      `json:"created_at"`
-	UpdatedAt         string      `json:"updated_at"`
-	GrandTotal        json.Number `json:"grand_total"`
-	TotalPaid         json.Number `json:"total_paid"`
-	OrderCurrencyCode string      `json:"order_currency_code"`
-	TotalQtyOrdered   json.Number `json:"total_qty_ordered"`
+	EntityID          json.Number     `json:"entity_id"`
+	IncrementID       string          `json:"increment_id"`
+	State             string          `json:"state"`
+	Status            string          `json:"status"`
+	CustomerID        json.Number     `json:"customer_id"`
+	CreatedAt         string          `json:"created_at"`
+	UpdatedAt         string          `json:"updated_at"`
+	GrandTotal        json.Number     `json:"grand_total"`
+	TotalPaid         json.Number     `json:"total_paid"`
+	OrderCurrencyCode string          `json:"order_currency_code"`
+	TotalQtyOrdered   json.Number     `json:"total_qty_ordered"`
+	CouponCode        string          `json:"coupon_code"`
+	DiscountAmount    json.Number     `json:"discount_amount"` // negative in Magento's answers (to be confirmed); read as its size
+	Subtotal          json.Number     `json:"subtotal"`
+	CustomerIsGuest   json.RawMessage `json:"customer_is_guest"` // 0 or 1; a boolean is read too
 	Items             []struct {
 		SKU            string      `json:"sku"`
 		Name           string      `json:"name"`
 		QtyOrdered     json.Number `json:"qty_ordered"`
+		QtyShipped     json.Number `json:"qty_shipped"`
+		QtyCanceled    json.Number `json:"qty_canceled"`
+		QtyRefunded    json.Number `json:"qty_refunded"`
 		QtyBackordered json.Number `json:"qty_backordered"`
 		ParentItemID   json.Number `json:"parent_item_id"`
 	} `json:"items"`
@@ -111,7 +118,23 @@ func ownerOrder(m mOwnerOrder) shopops.Order {
 			o.Backorder = true
 		}
 		o.Lines = append(o.Lines, packet.SalesLine{SKU: it.SKU, Name: it.Name, Quantity: int(num(it.QtyOrdered))})
+		left := int(num(it.QtyOrdered) - num(it.QtyShipped) - num(it.QtyCanceled) - num(it.QtyRefunded))
+		if o.ToShip == nil {
+			o.ToShip = []packet.SalesLine{}
+		}
+		if left > 0 {
+			o.ToShip = append(o.ToShip, packet.SalesLine{SKU: it.SKU, Name: it.Name, Quantity: left})
+		}
 	}
+	cur := strings.ToUpper(m.OrderCurrencyCode)
+	o.Coupon = strings.TrimSpace(m.CouponCode)
+	if d := strings.TrimPrefix(m.DiscountAmount.String(), "-"); d != "" && num(m.DiscountAmount) != 0 {
+		o.Discount = &packet.Money{Amount: d, Currency: cur}
+	}
+	if s := m.Subtotal.String(); s != "" {
+		o.Subtotal = &packet.Money{Amount: s, Currency: cur}
+	}
+	o.Guest = truthy(m.CustomerIsGuest)
 	return o
 }
 

@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/InvoiceLookup.schema.json",
+  "title": "InvoiceLookup",
+  "description": "The invoices of the asker's orders, after the same buyer check as OrderLookup. invoices is empty unless match is \"match\".",
+  "type": "object",
+  "required": [
+    "match",
+    "lookedUpBy",
+    "invoices",
+    "notInvoiced"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "match": {
+      "type": "string",
+      "enum": [
+        "match",
+        "not_found",
+        "email_mismatch",
+        "reply_elsewhere"
+      ]
+    },
+    "lookedUpBy": {
+      "type": "string",
+      "enum": [
+        "orderNumber",
+        "email"
+      ]
+    },
+    "orderNumber": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "invoices": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "orderNumber",
+          "status",
+          "total",
+          "lines"
+        ],
+        "additionalProperties": false,
+        "description": "An invoice's details as the buyer may be told them: no address or payment details.",
+        "properties": {
+          "number": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "paid",
+              "cancelled",
+              "unknown"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 3
+          },
+          "subtotal": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "tax": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "shipping": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "discount": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "total": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "quantity"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "price": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "total": {
+                  "type": "string",
+                  "maxLength": 32
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "notInvoiced": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 64
+      }
+    }
+  }
+}

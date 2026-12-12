@@ -1,0 +1,71 @@
+# Source for nodes/shop-carts-left.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-carts-left
+name: 'Shop: carts left behind'
+version: 0.1.0
+summary: >-
+  Carts with items left without an order in the period, with their value and the items most left behind. Changes
+  nothing.
+description: >-
+  Reads the open carts with items last changed in the period. By default that is the day ending an hour ago, so a cart
+  still being filled is not counted. Value is the items' price times quantity, before discounts and shipping. Each cart
+  says only whether the shopper had an account, never who they are. Read-only; for the shop's owner.
+kind: integration
+language: go
+icon: shopping-cart
+color: '#7C3AED'
+tags:
+  - shop
+  - ecommerce
+  - owner
+  - read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopCartsLeft
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: ShopReportRequested
+    description: The period to read; empty uses the node's default.
+outputs:
+  - name: CartsLeft
+    description: The carts left, highest value first.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    idleHours:
+      type: integer
+      title: Count a cart as left after (hours)
+      default: 1
+      minimum: 0
+      maximum: 72
+      x-ui:
+        order: 1
+    minValue:
+      type: string
+      title: Only carts worth at least
+      description: A decimal amount in any currency; empty keeps all.
+      pattern: ^\d{1,9}(\.\d{1,4})?$
+      x-ui:
+        order: 2
+    maxCarts:
+      type: integer
+      title: Carts listed at most
+      default: 30
+      minimum: 1
+      maximum: 100
+      x-ui:
+        order: 3
+published: false
+x-providers:
+  magento: planned

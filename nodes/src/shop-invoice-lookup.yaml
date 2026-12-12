@@ -1,0 +1,46 @@
+# Source for nodes/shop-invoice-lookup.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-invoice-lookup
+name: 'Shop: invoice details for a buyer'
+version: 0.1.0
+summary: Reads the invoices of a customer's own order, after the same buyer check as the order lookup. Changes nothing.
+description: >-
+  Runs the buyer check of flowdsl/shop-order-lookup (the order's email must be the asker's; a Reply-To elsewhere stops
+  it) and then reads the invoices of the matched orders only: number, date, status, amounts and lines. No address or
+  payment details, and no PDF (the shop's PDF stays in the shop). Read-only.
+kind: integration
+language: go
+icon: file-text
+color: '#7C3AED'
+tags:
+  - shop
+  - ecommerce
+  - customer
+  - read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopInvoiceLookup
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: OrderLookupRequested
+    description: The asker's address and, if they gave one, the order number.
+outputs:
+  - name: InvoiceLookup
+    description: The invoices of the asker's orders.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+published: false
+x-providers:
+  magento: planned

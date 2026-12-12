@@ -1,0 +1,100 @@
+# Source for nodes/shop-coupon-check.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-coupon-check
+name: 'Shop: coupon use'
+version: 0.1.0
+summary: Coupons used more than expected, by new accounts, above a discount you set or near their limit. Changes nothing.
+description: >-
+  Reads the orders placed in the period (default: the last 24 hours), groups those with a coupon by code, and flags the
+  uses your rules name. Where the shop allows it, the coupons' own usage limits are read, and the accounts of the
+  customers who used them (only when each was made). No customer names or emails leave the node. Read-only.
+kind: integration
+language: go
+icon: ticket-percent
+color: '#7C3AED'
+tags:
+  - shop
+  - ecommerce
+  - owner
+  - read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopCouponCheck
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: ShopReportRequested
+    description: The period to read; empty uses the node's default.
+outputs:
+  - name: CouponReport
+    description: Coupon use, flagged first.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    maxUses:
+      type: integer
+      title: Flag a coupon used in more orders than
+      description: 0 turns this check off.
+      default: 20
+      minimum: 0
+      maximum: 100000
+      x-ui:
+        order: 1
+    newAccountDays:
+      type: integer
+      title: An account made this many days before the order is new
+      description: 0 turns this check off.
+      default: 2
+      minimum: 0
+      maximum: 90
+      x-ui:
+        order: 2
+    maxNewAccounts:
+      type: integer
+      title: Flag at this many orders by new accounts
+      description: 0 turns this check off.
+      default: 3
+      minimum: 0
+      maximum: 10000
+      x-ui:
+        order: 3
+    maxDiscountPercent:
+      type: integer
+      title: Flag a discount above (% of subtotal)
+      description: 0 turns this check off.
+      default: 30
+      minimum: 0
+      maximum: 100
+      x-ui:
+        order: 4
+    maxGuestOrders:
+      type: integer
+      title: Flag at this many orders without an account
+      description: 0 turns this check off.
+      default: 0
+      minimum: 0
+      maximum: 10000
+      x-ui:
+        order: 5
+    nearLimitPercent:
+      type: integer
+      title: Flag when a coupon has used this share of its limit (%)
+      description: 0 turns this check off.
+      default: 80
+      minimum: 0
+      maximum: 100
+      x-ui:
+        order: 6
+published: false
+x-providers:
+  magento: planned

@@ -1,0 +1,133 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/RefundsToMake.schema.json",
+  "title": "RefundsToMake",
+  "description": "The owner's refund to-do: returns received with no refund document yet (toRefund), refund documents still open, and those made in the period. Nothing here refunds anything.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "since",
+    "until",
+    "returnsSupported",
+    "toRefund",
+    "openMemos",
+    "made",
+    "madeTotals",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "returnsSupported": {
+      "type": "boolean"
+    },
+    "toRefund": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "_defs.json#/ShopReturn"
+      }
+    },
+    "openMemos": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "orderNumber",
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "A refund document (credit memo) made against an order. open: made, money not yet sent back.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "$ref": "_defs.json#/Money"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "refunded",
+              "cancelled",
+              "unknown"
+            ]
+          }
+        }
+      }
+    },
+    "made": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "orderNumber",
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "A refund document (credit memo) made against an order. open: made, money not yet sent back.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "$ref": "_defs.json#/Money"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "refunded",
+              "cancelled",
+              "unknown"
+            ]
+          }
+        }
+      }
+    },
+    "madeTotals": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "_defs.json#/Money"
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

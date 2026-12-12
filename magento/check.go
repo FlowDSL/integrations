@@ -118,6 +118,10 @@ func (c *Client) Check(ctx context.Context) (Access, error) {
 		{ResProducts, "/products", search{pageSize: 1}},
 		{ResSources, "/inventory/source-items", search{pageSize: 1}},
 		{ResCustomers, "/customers/search", search{pageSize: 1}},
+		{ResInvoices, "/invoices", search{pageSize: 1}},
+		{ResCreditMemos, "/creditmemos", search{pageSize: 1}},
+		{ResCarts, "/carts/search", search{pageSize: 1}},
+		{ResSalesRules, "/coupons/search", search{pageSize: 1}},
 	}
 	views, err := c.StoreViews(ctx)
 	switch {

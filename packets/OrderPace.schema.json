@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OrderPace.schema.json",
+  "title": "OrderPace",
+  "description": "Orders in the last window against the same window on the same weekday in past weeks; usual is the median of past. signal: normal, stopped, low, spike or too_few_to_tell.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "since",
+    "until",
+    "orders",
+    "past",
+    "usual",
+    "signal",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "orders": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "past": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "usual": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "signal": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "stopped",
+        "low",
+        "spike",
+        "too_few_to_tell"
+      ]
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

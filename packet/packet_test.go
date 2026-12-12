@@ -24,6 +24,8 @@ var types = map[string]any{
 	"OrderLookupRequested": OrderLookupRequested{}, "OrderLookup": OrderLookup{},
 	"ShopReportRequested": ShopReportRequested{}, "OrdersToReview": OrdersToReview{}, "LowStock": LowStock{},
 	"SalesSummary": SalesSummary{}, "ReturnsToReview": ReturnsToReview{}, "CompanyAccounts": CompanyAccounts{},
+	"ShippingDigest": ShippingDigest{}, "RefundsToMake": RefundsToMake{}, "InvoiceLookup": InvoiceLookup{}, "SlowMovers": SlowMovers{},
+	"CatalogGaps": CatalogGaps{}, "CouponReport": CouponReport{}, "CartsLeft": CartsLeft{}, "OrderPace": OrderPace{},
 }
 
 func TestPacketsMatchSchemas(t *testing.T) {
