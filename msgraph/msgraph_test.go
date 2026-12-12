@@ -422,42 +422,95 @@ func TestFreeBusyKeepsOnlyTimesAndStatus(t *testing.T) {
 	}
 }
 
-func TestCreateEventSendsNoInvitationsAndIsIdempotent(t *testing.T) {
+func TestCreateEventInvitesOnceAndIsIdempotent(t *testing.T) {
 	f := newFake(t)
-	created := false
-	f.on("GET", "/me/events", func(w http.ResponseWriter, _ *http.Request, _ map[string]any) {
-		if !created {
+	var made map[string]any
+	f.on("GET", "/me/events", func(w http.ResponseWriter, r *http.Request, _ map[string]any) {
+		if !strings.Contains(r.URL.Query().Get("$filter"), "'inst:m1:event'") {
+			t.Errorf("lookup filter = %q", r.URL.Query().Get("$filter"))
+		}
+		if made == nil {
 			reply(w, 200, map[string]any{"value": []any{}})
 			return
 		}
-		reply(w, 200, map[string]any{"value": []any{map[string]any{"id": "e1", "start": map[string]any{"dateTime": "2026-12-08T14:00:00.0000000", "timeZone": "UTC"}, "end": map[string]any{"dateTime": "2026-12-08T15:00:00.0000000", "timeZone": "UTC"}}}})
+		reply(w, 200, map[string]any{"value": []any{made}})
 	})
 	f.on("POST", "/me/events", func(w http.ResponseWriter, _ *http.Request, body map[string]any) {
-		if _, has := body["attendees"]; has {
-			t.Errorf("attendees sent: Graph would email invitations")
-		}
 		if body["transactionId"] != "inst:m1:event" {
 			t.Errorf("transactionId = %v", body["transactionId"])
 		}
-		notes := body["body"].(map[string]any)["content"].(string)
-		if !strings.Contains(notes, "Attendees (not invited):") || !strings.Contains(notes, "Anna <anna@example.com>") {
-			t.Errorf("notes = %q", notes)
+		att, _ := body["attendees"].([]any)
+		if len(att) != 1 {
+			t.Fatalf("attendees = %v (the owner and the duplicate must be dropped)", body["attendees"])
 		}
-		created = true
-		reply(w, 201, map[string]any{"id": "e1", "start": body["start"], "end": body["end"], "webLink": "https://outlook.office.com/e1"})
+		a := att[0].(map[string]any)
+		if a["type"] != "required" || a["emailAddress"].(map[string]any)["address"] != "anna@example.com" {
+			t.Errorf("attendee = %v", a)
+		}
+		// 15:00 in Warsaw (CET, +01:00) is 14:00Z: sent as Warsaw wall clock.
+		if st := body["start"].(map[string]any); st["dateTime"] != "2026-12-08T15:00:00" || st["timeZone"] != "Europe/Warsaw" {
+			t.Errorf("start = %v", st)
+		}
+		if body["body"].(map[string]any)["content"] != "About the offer" {
+			t.Errorf("body = %v", body["body"])
+		}
+		made = map[string]any{"id": "e1", "webLink": "https://outlook.office.com/e1",
+			"start":     map[string]any{"dateTime": "2026-12-08T14:00:00.0000000", "timeZone": "UTC"},
+			"end":       map[string]any{"dateTime": "2026-12-08T15:00:00.0000000", "timeZone": "UTC"},
+			"attendees": []any{map[string]any{"emailAddress": map[string]any{"address": "anna@example.com"}}}}
+		reply(w, 201, made)
 	})
 	c := client(t, f)
 	start := time.Date(2026, 12, 8, 14, 0, 0, 0, time.UTC)
-	req := packet.EventRequested{Title: "Call with Anna", Start: start, End: start.Add(time.Hour), Attendees: []packet.Address{{Name: "Anna", Address: "anna@example.com"}}, IdempotencyKey: "inst:m1:event"}
+	req := packet.EventApproved{Title: "Call with Anna", Start: start, End: start.Add(time.Hour), TimeZone: "Europe/Warsaw", Notes: "About the offer",
+		Attendees: []packet.Address{{Name: "Anna", Address: "anna@example.com"}, {Address: "ANNA@example.com"}, {Address: "me@example.com"}},
+		Approval:  approval(), IdempotencyKey: "inst:m1:event"}
+	if _, err := c.CreateEvent(ctx, "", packet.EventApproved{Title: "x", Start: start, End: start.Add(time.Hour), IdempotencyKey: "inst:m1:event"}); !errors.Is(err, connect.ErrNotApproved) {
+		t.Fatalf("no approval: %v", err)
+	}
+	if f.count("GET /me/events")+f.count("POST /me/events") != 0 {
+		t.Fatal("an unapproved event reached Graph")
+	}
 	ev, err := c.CreateEvent(ctx, "", req)
-	if err != nil || ev.EventID != "e1" || !ev.Start.Equal(start) {
+	if err != nil || ev.EventID != "e1" || !ev.Start.Equal(start) || len(ev.Invited) != 1 {
 		t.Fatalf("first: %+v %v", ev, err)
 	}
 	if ev2, err := c.CreateEvent(ctx, "", req); err != nil || ev2.EventID != "e1" {
 		t.Fatalf("retry: %+v %v", ev2, err)
 	}
 	if n := f.count("POST /me/events"); n != 1 {
-		t.Errorf("created %d events, want 1", n)
+		t.Errorf("created %d events, want 1 (invitations would go out twice)", n)
+	}
+}
+
+func TestCreateAllDayEventOnAnotherCalendar(t *testing.T) {
+	f := newFake(t)
+	path := "/me/calendars/AAMkAGI2-cal/events"
+	f.on("GET", path, func(w http.ResponseWriter, _ *http.Request, _ map[string]any) {
+		reply(w, 200, map[string]any{"value": []any{}})
+	})
+	f.on("POST", path, func(w http.ResponseWriter, _ *http.Request, body map[string]any) {
+		if body["isAllDay"] != true {
+			t.Errorf("isAllDay = %v", body["isAllDay"])
+		}
+		// Sunday 2027-03-28 is the day clocks go forward in Warsaw: still midnight to midnight.
+		st, en := body["start"].(map[string]any), body["end"].(map[string]any)
+		if st["dateTime"] != "2027-03-28T00:00:00" || en["dateTime"] != "2027-03-29T00:00:00" || st["timeZone"] != "Europe/Warsaw" {
+			t.Errorf("days = %v .. %v", st, en)
+		}
+		if _, has := body["attendees"]; has {
+			t.Error("attendees sent without any")
+		}
+		reply(w, 201, map[string]any{"id": "e2", "isAllDay": true,
+			"start": map[string]any{"dateTime": "2027-03-27T23:00:00.0000000", "timeZone": "UTC"},
+			"end":   map[string]any{"dateTime": "2027-03-28T22:00:00.0000000", "timeZone": "UTC"}})
+	})
+	waw, _ := time.LoadLocation("Europe/Warsaw")
+	start := time.Date(2027, 3, 28, 0, 0, 0, 0, waw)
+	end := time.Date(2027, 3, 29, 0, 0, 0, 0, waw) // 23 hours later
+	ev, err := client(t, f).CreateEvent(ctx, "AAMkAGI2-cal", packet.EventApproved{Title: "Invoice due", Start: start, End: end, AllDay: true, TimeZone: "Europe/Warsaw", Approval: approval(), IdempotencyKey: "inst:m2:deadline"})
+	if err != nil || !ev.AllDay || !ev.Start.Equal(start) || !ev.End.Equal(end) || ev.Invited != nil {
+		t.Fatalf("%+v %v", ev, err)
 	}
 }
 

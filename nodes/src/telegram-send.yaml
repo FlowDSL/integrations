@@ -1,0 +1,42 @@
+# Source for nodes/telegram-send.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/telegram-send
+name: "Telegram: send message"
+version: 0.1.0
+summary: Messages the Telegram chat the owner linked.
+description: >-
+  Sends the text to the linked chat as the profile's bot, with a bold title and one link button. Markup in the
+  text is escaped, link previews are off, and a text longer than 4096 characters becomes up to 4 messages. The
+  text leaves the host for Telegram's servers. Telegram has no idempotency key: the runtime's idempotency store
+  keeps a sent message from being sent again, but a timeout after Telegram accepted it can repeat it. A chat
+  that blocked the bot fails as PERMANENT and the host is told to link it again; a 429 is waited out up to 10
+  seconds, then fails as RATE_LIMITED.
+kind: action
+language: go
+icon: send
+color: "#229ED9"
+tags: [chat, telegram, notify]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.TelegramSend
+  supports: [proc, grpc]
+inputs:
+  - name: ChatMessageRequested
+    description: The message to send.
+outputs:
+  - name: ChatMessageSent
+    description: What was delivered.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Chat
+      description: The chat this node messages. The host lists the owner's linked chat-account profiles here.
+      x-profile-kind: chat-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    silent: { type: boolean, title: Without a sound, default: false, description: Deliver every message silently., x-ui: { order: 1 } }
+published: false
+x-providers:
+  telegram: planned
