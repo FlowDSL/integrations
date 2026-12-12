@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/shop-account.schema.json",
   "title": "shop-account",
-  "description": "Profile kind for a connected shop, read-only. The host keeps the profile encrypted and resolves it for a node at run time; nodes never store it. WooCommerce: the shop's address and a REST API key with Read permission. Shopify: the store's myshopify.com address and either a Dev Dashboard app's client id and secret (the node gets a token with the client credentials grant) or a fixed Admin API token from a custom app made in the store admin before 2026; read_orders only. PrestaShop: the shop's address and a Webservice key (32 letters and digits) with GET on the resources the automations read; storeCode picks one shop of a multistore; timeZone is the shop's, since PrestaShop's dates carry none.",
+  "description": "Profile kind for a connected shop, read-only. The host keeps the profile encrypted and resolves it for a node at run time; nodes never store it. WooCommerce: the shop's address and a REST API key with Read permission. Shopify: the store's myshopify.com address and either a Dev Dashboard app's client id and secret (the node gets a token with the client credentials grant) or a fixed Admin API token from a custom app made in the store admin before 2026; read_orders only. PrestaShop: the shop's address and a Webservice key (32 letters and digits) with GET on the resources the automations read; storeCode picks one shop of a multistore; timeZone is the shop's, since PrestaShop's dates carry none. Magento Open Source / Adobe Commerce: the store's address and the four keys of an Integration the store owner creates in the Magento admin with read resources only; storeCode is the store view code.",
   "type": "object",
   "required": [
     "provider",
@@ -14,7 +14,8 @@
       "enum": [
         "woocommerce",
         "shopify",
-        "prestashop"
+        "prestashop",
+        "magento"
       ],
       "x-ui": {
         "order": 0
@@ -24,7 +25,7 @@
       "type": "string",
       "format": "uri",
       "title": "Shop address",
-      "description": "https only. WooCommerce: the shop's own address, e.g. https://shop.example.com. Shopify: https://<store>.myshopify.com. PrestaShop: the shop's own address.",
+      "description": "https only. WooCommerce: the shop's own address, e.g. https://shop.example.com. Shopify: https://<store>.myshopify.com. PrestaShop: the shop's own address. Magento: the store's own address, with /index.php if its addresses have it.",
       "x-ui": {
         "order": 1
       }
@@ -32,7 +33,7 @@
     "apiKey": {
       "type": "string",
       "title": "Key / client id",
-      "description": "WooCommerce consumer key (ck_…), the Shopify app's client id, or the PrestaShop Webservice key.",
+      "description": "WooCommerce consumer key (ck_…), the Shopify app's client id, or the PrestaShop Webservice key. Magento: the Integration's consumer key.",
       "x-ui": {
         "order": 2
       }
@@ -40,7 +41,7 @@
     "apiSecret": {
       "type": "string",
       "title": "Secret",
-      "description": "WooCommerce consumer secret (cs_…), or the Shopify app's client secret.",
+      "description": "WooCommerce consumer secret (cs_…), or the Shopify app's client secret. Magento: the Integration's consumer secret.",
       "format": "password",
       "x-ui": {
         "secret": true,
@@ -50,7 +51,7 @@
     "accessToken": {
       "type": "string",
       "title": "Admin API access token",
-      "description": "Shopify only, for a custom app made in the store admin before 2026, instead of a client id and secret.",
+      "description": "Shopify only, for a custom app made in the store admin before 2026, instead of a client id and secret. Magento: the Integration's access token.",
       "format": "password",
       "x-ui": {
         "secret": true,
@@ -60,9 +61,9 @@
     },
     "storeCode": {
       "type": "string",
-      "pattern": "^[0-9]{1,10}$",
-      "title": "Shop id (multistore)",
-      "description": "PrestaShop multistore only: the id of the one shop to read. Empty: the shop the address answers for.",
+      "pattern": "^([0-9]{1,10}|[a-z][a-z0-9_]{0,63})$",
+      "title": "Shop id or store view",
+      "description": "PrestaShop multistore: the id of the one shop to read. Magento: the store view code to read names in. Empty: the default.",
       "x-ui": {
         "order": 5,
         "group": "PrestaShop"
@@ -75,6 +76,17 @@
       "x-ui": {
         "order": 6,
         "group": "PrestaShop"
+      }
+    },
+    "tokenSecret": {
+      "type": "string",
+      "title": "Access token secret",
+      "description": "Magento only: the Integration's access token secret.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 7,
+        "group": "Magento"
       }
     }
   }
