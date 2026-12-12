@@ -20,7 +20,7 @@ const (
 	CapDraft    = "draft"    // mail-draft
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
-	CapWrite    = "write"    // calendar-create-event
+	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
 )
 
 // Need is the profile kind and capability a node needs on its account.
@@ -56,9 +56,45 @@ type ProviderInfo struct {
 	// Offers lists the capabilities per profile kind. A kind that is
 	// missing is not offered (yet).
 	Offers map[string][]string
+	// Pending lists capabilities per profile kind that are built and tested
+	// but wait for the provider's own review before public use (a scope the
+	// provider must approve). Covers ignores them: a host offers them only
+	// after the review, with WithPending.
+	Pending map[string][]string
 	// Limits says, in plain sentences, what this provider does differently
 	// or can't do, so a host can tell the owner before they connect.
 	Limits []string
+}
+
+// WithPending returns the provider with its Pending capabilities offered
+// too: for a host whose app the provider has approved for them (or for
+// test users while it reviews).
+func (p ProviderInfo) WithPending() ProviderInfo {
+	if len(p.Pending) == 0 {
+		return p
+	}
+	offers := make(map[string][]string, len(p.Offers)+len(p.Pending))
+	for k, caps := range p.Offers {
+		offers[k] = append([]string(nil), caps...)
+	}
+	for k, caps := range p.Pending {
+		for _, c := range caps {
+			if !contains(offers[k], c) {
+				offers[k] = append(offers[k], c)
+			}
+		}
+	}
+	p.Offers, p.Pending = offers, nil
+	return p
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 // Covers reports which of needs the provider does not offer for kind. An
@@ -116,8 +152,11 @@ var Providers = map[string]ProviderInfo{
 			KindMail:     {CapRead, CapLabel, CapMove, CapDraft, CapSend},
 			KindCalendar: {CapFreeBusy},
 		},
+		// Adding events needs calendar.events, a sensitive scope Google
+		// reviews on its own: built and tested, offered once Google approves.
+		Pending: map[string][]string{KindCalendar: {CapWrite}},
 		Limits: []string{
-			"Google Calendar gives free/busy only: adding events and answering invitations are not built yet. Busy times come without tentative or out-of-office status.",
+			"Google Calendar gives free/busy; adding events waits for Google's review of the calendar.events permission, and answering invitations is not built. Busy times come without tentative or out-of-office status.",
 			"Gmail has labels, not folders: a move adds the label and takes the message out of the inbox; other labels stay. Archive only leaves the inbox.",
 			"Reply drafts don't quote the original message (Gmail shows the thread above it).",
 			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",

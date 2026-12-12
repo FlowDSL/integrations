@@ -19,7 +19,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/mail-send` | action | `DraftApproved` → `MailSent` | Send a saved draft, **only with the owner's approval** |
 | `flowdsl/mail-forward` | action | `ForwardApproved` → `MailSent` | Forward, **only with the owner's approval** |
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
-| `flowdsl/calendar-create-event` | action | `EventRequested` → `EventCreated` | Add to the owner's own calendar, no invitations sent |
+| `flowdsl/calendar-create-event` | action | `EventApproved` → `EventCreated` | Add to the owner's own calendar and invite the attendees, **only with the owner's approval** |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
@@ -75,7 +75,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
   3. stores the returned cursor only after those runs finish, so a crash re-delivers emails instead of losing them.
 
   The first poll returns no email, only a cursor: a newly connected mailbox starts from now.
-- **Approval comes first.** `mail-send`, `mail-forward` and `calendar-respond` check the packet's `approval` before resolving the account. A packet without one never reaches the host's vault or the mailbox.
+- **Approval comes first.** `mail-send`, `mail-forward`, `calendar-create-event` and `calendar-respond` check the packet's `approval` before resolving the account. A packet without one never reaches the host's vault or the mailbox.
 - **Errors carry FlowDSL error codes** so the runtime knows whether to retry:
 
   | Cause | Code |
@@ -94,7 +94,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 |---|---|---|---|---|
 | Microsoft 365 / Outlook | [`msgraph`](msgraph) | ✓ | ✓ | library done, tested against a fake Graph server; no live tenant test yet |
 | Gmail | [`gmail`](gmail) | ✓ | — | library done, passes the conformance suite against a stateful fake of the Gmail API; no live mailbox test yet |
-| Google Calendar | [`gcal`](gcal) | — | free/busy only | `FreeBusy` done, tested against a fake Calendar API; adding events and answering invitations not built; no live calendar test yet |
+| Google Calendar | [`gcal`](gcal) | — | free/busy; add events pending Google's review | `FreeBusy` and `CreateEvent` done, tested against a fake Calendar API; `CreateEvent` is offered only after Google approves `calendar.events` (`ProviderInfo.Pending`); answering invitations not built; no live calendar test yet |
 | IMAP + SMTP | [`imapsmtp`](imapsmtp) | ✓ | — | library done, passes the conformance suite against a real IMAPS/SMTPS server (GreenMail in a throwaway container); no live provider test yet |
 
 ### Capabilities: one account, many flows
@@ -143,7 +143,7 @@ Import a provider to register it: `import _ "github.com/flowdsl/integrations/msg
   - Sends check whether the draft is still a draft.
   - Invitation answers check the current response.
 - **New mail from now.** The `mail-new` cursor is a received-time watermark plus the ids seen at that instant. An empty cursor starts from now and reads nothing, so connecting a mailbox never replays its history. We don't use Graph's delta query, because its first call walks the whole folder.
-- **No invitations.** `CreateEvent` writes attendees into the event notes rather than the attendee list, because Graph emails every attendee.
+- **Invitations only after approval.** `CreateEvent` refuses a packet without the owner's approval before calling Graph, then puts the attendees on the event, and Outlook emails each of them an invitation from the owner. A retry finds the stamped event in the target calendar first, so nobody is invited twice. A timed event is sent as the wall-clock time in its `timeZone` (Graph takes IANA names); an all-day event as `isAllDay` with midnight-to-midnight in that zone.
 - **Availability only.** `FreeBusy` keeps start, end and status. Subjects Graph may return are dropped.
 - **The token stays on Graph.** A paging link to any other host is refused, and errors never include the token or query strings.
 - **Throttling.** 429/503/504 are retried after `Retry-After`, up to a limit. A 401 surfaces as `connect.ErrNeedsReconnect`.
@@ -165,9 +165,14 @@ Gmail scopes (`oauth.GoogleWorkspace`): `gmail.readonly` for reading, `gmail.mod
 **How `gcal` keeps the safety rules on the Google Calendar API:**
 - **Availability only.** `FreeBusy` asks `freebusy.query` for the owner's `primary` calendar with the `calendar.freebusy` scope, which can't read events at all. Google answers with busy intervals only; the client keeps start and end, clips them to the asked window and sorts them, so nothing else about the owner's day reaches a flow. Every slot's status is `busy` (Google doesn't say tentative or out of office).
 - **The token stays on the Calendar API host**, and errors never contain it. Rate limits (429, 403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`. A 401, or a 403 for a scope the token no longer carries (the owner unticked calendar access on Google's consent screen), is `connect.ErrNeedsReconnect`.
-- **Not built yet:** `CreateEvent` and `Respond` return `gcal.ErrNotBuilt` (`Respond` still refuses a packet without approval first). `connect.Providers["google"]` offers only `freebusy` on a calendar-account, so a host never binds a flow that needs `write` or `send` to a Google calendar.
+- **Adding events** (`CreateEvent`, `events.insert`, `calendar.events` scope) refuses a packet without the owner's approval before calling Google. The event id is derived from the idempotency key (`gcal.EventID`), so a retry after a lost answer gets 409 from Google and returns the first event: nobody is invited twice. The key is also stored as a private extended property, and a 409 for an event without it is an error, never reported as ours. Attendees get Google's invitation (`sendUpdates=all`; `none` without attendees); the owner and duplicates are dropped, and an event invites at most 50 people.
+- **Pending Google's review.** `calendar.events` is a sensitive scope Google reviews separately. `connect.Providers["google"]` lists `write` on a calendar-account under `Pending`, not `Offers`, so a host binds a flow that adds events to a Google calendar only after it opts in with `ProviderInfo.WithPending()`. The scope is asked for only by an installation that uses `calendar-create-event` (`oauth.GoogleWorkspace`, per node), never at sign-in.
+- **REST, not Google's Calendar MCP server.** Its `create_event` tool takes no event id and no private properties, so a retry could not find the first try's event and would invite everyone twice. An MCP transport behind `calendar.Calendar` needs its own way to stay idempotent before `CreateEvent` moves there.
+- **Not built yet:** `Respond` returns `gcal.ErrNotBuilt` (it still refuses a packet without approval first). Google offers no `send` on a calendar-account.
 
-Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events` for events and answers once they are built. Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
+Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events` for adding events (and answers once built). Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
+
+**Time zones, both calendar providers** (`calendar.TimesOf`): `start` and `end` are instants, so a timed event never moves when a time zone or a daylight-saving change is involved; `timeZone` (an IANA name) only says how the event is shown. An all-day event (`allDay`) is whole days in `timeZone`, which it requires: `start` and `end` must be the first instant of a day there (`end` exclusive), and the provider gets dates, so a 23- or 25-hour day is still one day. Recurring events are not supported.
 
 **How `imapsmtp` keeps the safety rules over IMAP and SMTP:**
 - **TLS always.** Ports 993 and 465 use TLS from the first byte; 143, 587 and 25 must offer STARTTLS, and a server that doesn't is refused. Other ports follow the account's `security`. Certificates are verified (a host may add its own CA with `WithRootCAs`).
@@ -228,7 +233,7 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 
 ## Safety rules every provider follows
 
-- **Sends need approval.** `mail-send`, `mail-forward` and `calendar-respond` refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
+- **Sends need approval.** `mail-send`, `mail-forward`, `calendar-create-event` (its attendees get invitations) and `calendar-respond` refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
 - **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.

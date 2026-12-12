@@ -130,8 +130,10 @@ var MicrosoftGraph = ScopeTable{
 
 // GoogleWorkspace is the scope table for the same nodes on Gmail and Google
 // Calendar. The gmail package implements the mail nodes; the gcal package
-// implements calendar-freebusy (calendar-create-event and calendar-respond
-// are not built for Google yet). gmail.readonly, gmail.modify and
+// implements calendar-freebusy and calendar-create-event (calendar-respond is
+// not built for Google yet). calendar.events is asked for only by an
+// installation that uses calendar-create-event, and connect.Providers keeps
+// Google's "write" Pending until Google has reviewed the scope. gmail.readonly, gmail.modify and
 // gmail.compose are restricted scopes: public use needs Google's app
 // verification and security assessment. calendar.freebusy and
 // calendar.events are sensitive scopes: public use needs app verification.

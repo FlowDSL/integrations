@@ -137,10 +137,13 @@ type BusySlots struct {
 	Busy  []BusySlot `json:"busy"`
 }
 
+// EventRequested is an event a flow proposes. An approval step adds the
+// owner's approval and makes it an EventApproved.
 type EventRequested struct {
 	Title           string    `json:"title"`
 	Start           time.Time `json:"start"`
 	End             time.Time `json:"end"`
+	AllDay          bool      `json:"allDay,omitempty"`
 	TimeZone        string    `json:"timeZone,omitempty"`
 	Location        string    `json:"location,omitempty"`
 	Attendees       []Address `json:"attendees,omitempty"`
@@ -149,11 +152,29 @@ type EventRequested struct {
 	IdempotencyKey  string    `json:"idempotencyKey"`
 }
 
+// EventApproved is an EventRequested with the owner's approval: what
+// flowdsl/calendar-create-event takes.
+type EventApproved struct {
+	Title           string    `json:"title"`
+	Start           time.Time `json:"start"`
+	End             time.Time `json:"end"`
+	AllDay          bool      `json:"allDay,omitempty"`
+	TimeZone        string    `json:"timeZone,omitempty"`
+	Location        string    `json:"location,omitempty"`
+	Attendees       []Address `json:"attendees,omitempty"`
+	Notes           string    `json:"notes,omitempty"`
+	SourceMessageID string    `json:"sourceMessageId,omitempty"`
+	Approval        Approval  `json:"approval"`
+	IdempotencyKey  string    `json:"idempotencyKey"`
+}
+
 type EventCreated struct {
 	EventID string    `json:"eventId"`
 	Start   time.Time `json:"start"`
 	End     time.Time `json:"end"`
+	AllDay  bool      `json:"allDay,omitempty"`
 	WebLink string    `json:"webLink,omitempty"`
+	Invited []string  `json:"invited,omitempty"`
 }
 
 type EventResponseApproved struct {

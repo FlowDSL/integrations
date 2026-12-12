@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/flowdsl/integrations/calendar"
 	"github.com/flowdsl/integrations/connect"
 	"github.com/flowdsl/integrations/packet"
 )
@@ -103,17 +104,35 @@ func (c *Client) FreeBusy(ctx context.Context, r packet.TimeRange) (packet.BusyS
 }
 
 type event struct {
-	ID             string     `json:"id"`
-	Start          dateTimeTZ `json:"start"`
-	End            dateTimeTZ `json:"end"`
-	WebLink        string     `json:"webLink"`
+	ID        string     `json:"id"`
+	Start     dateTimeTZ `json:"start"`
+	End       dateTimeTZ `json:"end"`
+	IsAllDay  bool       `json:"isAllDay"`
+	WebLink   string     `json:"webLink"`
+	Attendees []struct {
+		EmailAddress struct {
+			Address string `json:"address"`
+		} `json:"emailAddress"`
+	} `json:"attendees"`
 	ResponseStatus *struct {
 		Response string    `json:"response"`
 		Time     time.Time `json:"time"`
 	} `json:"responseStatus"`
 }
 
-func (e *event) created() (packet.EventCreated, error) {
+// created reports the event. An all-day event's days are the ones asked
+// for: Graph answers with them shifted into the Prefer time zone.
+func (e *event) created(when calendar.Times) (packet.EventCreated, error) {
+	out := packet.EventCreated{EventID: e.ID, WebLink: e.WebLink}
+	for _, a := range e.Attendees {
+		if a.EmailAddress.Address != "" {
+			out.Invited = append(out.Invited, a.EmailAddress.Address)
+		}
+	}
+	if e.IsAllDay && when.AllDay {
+		out.Start, out.End, out.AllDay = when.Start.UTC(), when.End.UTC(), true
+		return out, nil
+	}
 	start, err := fromGraph(e.Start)
 	if err != nil {
 		return packet.EventCreated{}, err
@@ -122,19 +141,46 @@ func (e *event) created() (packet.EventCreated, error) {
 	if err != nil {
 		return packet.EventCreated{}, err
 	}
-	return packet.EventCreated{EventID: e.ID, Start: start, End: end, WebLink: e.WebLink}, nil
+	out.Start, out.End, out.AllDay = start, end, e.IsAllDay
+	return out, nil
 }
 
-// CreateEvent adds an event to the owner's calendar (the default one when
-// calendarID is empty). It sends no invitations: Graph emails everyone in an
-// event's attendees, so attendees are written into the event's notes
-// instead. A retry with the same idempotency key returns the first event.
-func (c *Client) CreateEvent(ctx context.Context, calendarID string, req packet.EventRequested) (packet.EventCreated, error) {
+// eventTime is an event's start or end for Graph: the wall-clock time in
+// the event's own zone (the IANA name; Graph takes IANA names as well as
+// Windows ones), or UTC when the flow named no zone. Either way it is the
+// same instant.
+func eventTime(t time.Time, when calendar.Times) dateTimeTZ {
+	if when.Zone == "" {
+		return toGraph(t)
+	}
+	return dateTimeTZ{DateTime: t.In(when.Start.Location()).Format(graphTime), TimeZone: when.Zone}
+}
+
+// CreateEvent adds an approved event to the owner's calendar (the default
+// one when calendarID is empty) and invites the attendees: Outlook emails
+// each of them an invitation from the owner when the event is created.
+//
+// It refuses a packet without an approval before calling Graph. The event
+// carries the idempotency key (an extended property, and transactionId);
+// a retry finds the first try's event by it and returns that, so nobody is
+// invited twice.
+func (c *Client) CreateEvent(ctx context.Context, calendarID string, req packet.EventApproved) (packet.EventCreated, error) {
+	if !approved(req.Approval) {
+		return packet.EventCreated{}, connect.ErrNotApproved
+	}
 	if req.IdempotencyKey == "" {
 		return packet.EventCreated{}, errors.New("msgraph: idempotencyKey is required")
 	}
-	if !req.End.After(req.Start) {
-		return packet.EventCreated{}, errors.New("msgraph: event end must be after start")
+	if strings.TrimSpace(req.Title) == "" {
+		return packet.EventCreated{}, &calendar.InvalidError{Reason: "title is required"}
+	}
+	when, err := calendar.TimesOf(req.Start, req.End, req.TimeZone, req.AllDay)
+	if err != nil {
+		return packet.EventCreated{}, err
+	}
+	guests, err := calendar.Guests(req.Attendees, c.acct.Address)
+	if err != nil {
+		return packet.EventCreated{}, err
 	}
 	base := "/me/events"
 	if calendarID != "" {
@@ -145,49 +191,43 @@ func (c *Client) CreateEvent(ctx context.Context, calendarID string, req packet.
 	}
 	q := url.Values{
 		"$filter": {fmt.Sprintf("singleValueExtendedProperties/Any(ep: ep/id eq %s and ep/value eq %s)", odataString(IdempotencyProperty), odataString(req.IdempotencyKey))},
-		"$select": {"id,start,end,webLink"},
+		"$select": {"id,start,end,isAllDay,webLink,attendees"},
 		"$top":    {"1"},
 	}
-	if err := c.call(ctx, http.MethodGet, "/me/events", q, nil, &found, preferUTC); err != nil {
+	if err := c.call(ctx, http.MethodGet, base, q, nil, &found, preferUTC); err != nil {
 		return packet.EventCreated{}, err
 	}
 	if len(found.Value) > 0 {
-		return found.Value[0].created()
-	}
-	notes := req.Notes
-	if len(req.Attendees) > 0 {
-		var b strings.Builder
-		b.WriteString(notes)
-		if notes != "" {
-			b.WriteString("\n\n")
-		}
-		b.WriteString("Attendees (not invited):")
-		for _, a := range req.Attendees {
-			b.WriteString("\n- ")
-			if a.Name != "" {
-				b.WriteString(a.Name + " <" + a.Address + ">")
-			} else {
-				b.WriteString(a.Address)
-			}
-		}
-		notes = b.String()
+		return found.Value[0].created(when)
 	}
 	body := map[string]any{
-		"subject":                       req.Title,
-		"start":                         toGraph(req.Start),
-		"end":                           toGraph(req.End),
-		"body":                          itemBody{ContentType: "Text", Content: notes},
+		"subject":                       strings.TrimSpace(req.Title),
+		"body":                          itemBody{ContentType: "Text", Content: req.Notes},
 		"transactionId":                 req.IdempotencyKey,
 		"singleValueExtendedProperties": stamp(req.IdempotencyKey),
 	}
+	if when.AllDay {
+		body["isAllDay"] = true
+		body["start"] = dateTimeTZ{DateTime: when.StartDate + "T00:00:00", TimeZone: when.Zone}
+		body["end"] = dateTimeTZ{DateTime: when.EndDate + "T00:00:00", TimeZone: when.Zone}
+	} else {
+		body["start"], body["end"] = eventTime(when.Start, when), eventTime(when.End, when)
+	}
 	if req.Location != "" {
 		body["location"] = map[string]string{"displayName": req.Location}
+	}
+	if len(guests) > 0 {
+		list := make([]map[string]any, 0, len(guests))
+		for _, g := range guests {
+			list = append(list, map[string]any{"type": "required", "emailAddress": map[string]string{"address": g.Address, "name": g.Name}})
+		}
+		body["attendees"] = list
 	}
 	var e event
 	if err := c.call(ctx, http.MethodPost, base, nil, body, &e, preferUTC); err != nil {
 		return packet.EventCreated{}, err
 	}
-	return e.created()
+	return e.created(when)
 }
 
 // Respond answers an invitation in the owner's name. It refuses without an
