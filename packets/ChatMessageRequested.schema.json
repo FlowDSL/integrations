@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/ChatMessageRequested.schema.json",
+  "title": "ChatMessageRequested",
+  "description": "A message for the chat the owner linked. Plain text: the node escapes it, so markup in it shows as typed.",
+  "type": "object",
+  "required": [
+    "text",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Shown in bold on the first line."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16000,
+      "description": "The message. Longer than 4096 characters, it becomes up to 4 messages; what doesn't fit is cut and ends with an ellipsis."
+    },
+    "linkUrl": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048,
+      "description": "An http or https link, shown as a button under the message."
+    },
+    "linkText": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "The button's label. Default: Open."
+    },
+    "silent": {
+      "type": "boolean",
+      "description": "Deliver without a sound."
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

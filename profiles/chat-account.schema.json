@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/chat-account.schema.json",
+  "title": "chat-account",
+  "description": "Profile kind for a chat the owner linked, so a flow can message them there. Telegram: the host's bot (or the owner's own) and the chat that pressed Start on it. The host fills chatId from the update it received when the owner pressed Start; nobody types it.",
+  "type": "object",
+  "required": [
+    "provider",
+    "chatId",
+    "botToken"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "telegram"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "chatTitle": {
+      "type": "string",
+      "title": "Chat",
+      "description": "The name shown for the linked chat, e.g. the person's Telegram name.",
+      "x-ui": {
+        "order": 1
+      }
+    },
+    "chatId": {
+      "type": "string",
+      "title": "Chat id",
+      "description": "Set by the host when the owner links the chat.",
+      "x-ui": {
+        "order": 2,
+        "readOnly": true
+      }
+    },
+    "botToken": {
+      "type": "string",
+      "title": "Bot token",
+      "description": "From @BotFather. A host with its own bot keeps this in its secret store and never shows it.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 3,
+        "group": "Bot"
+      }
+    },
+    "apiUrl": {
+      "type": "string",
+      "format": "uri",
+      "title": "Bot API server",
+      "description": "Only for a self-hosted Bot API server. Empty: https://api.telegram.org.",
+      "x-ui": {
+        "order": 4,
+        "group": "Bot"
+      }
+    }
+  }
+}

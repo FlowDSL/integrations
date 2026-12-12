@@ -197,8 +197,8 @@ func TestErrorsMapForTheNodes(t *testing.T) {
 func TestUnbuiltMethods(t *testing.T) {
 	c := client(t, func(http.ResponseWriter, *http.Request) { t.Error("called the API") })
 	start := time.Date(2026, 12, 8, 8, 0, 0, 0, time.UTC)
-	if _, err := c.CreateEvent(bg, "", packet.EventRequested{Title: "x", Start: start, End: start.Add(time.Hour), IdempotencyKey: "k"}); !errors.Is(err, ErrNotBuilt) {
-		t.Errorf("CreateEvent: %v", err)
+	if _, err := c.CreateEvent(bg, "", packet.EventApproved{Title: "x", Start: start, End: start.Add(time.Hour), IdempotencyKey: "k"}); !errors.Is(err, connect.ErrNotApproved) {
+		t.Errorf("CreateEvent without approval: %v", err)
 	}
 	if _, err := c.Respond(bg, packet.EventResponseApproved{EventID: "e", Response: "accept"}); !errors.Is(err, connect.ErrNotApproved) {
 		t.Errorf("Respond without approval: %v", err)
