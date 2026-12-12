@@ -59,6 +59,7 @@ func New(d Deps) map[string]Handler {
 		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
 		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d},
+		&TelegramSend{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {

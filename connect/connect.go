@@ -14,14 +14,15 @@ const (
 	Microsoft365 = "microsoft-365"
 	Google       = "google"
 	IMAPSMTP     = "imap-smtp"
+	Telegram     = "telegram"
 )
 
-// Account is a resolved mail-account or calendar-account profile. Secret
-// fields (AccessToken, RefreshToken, Password) must never be logged, put in a
-// packet or returned to a flow.
+// Account is a resolved mail-account, calendar-account or chat-account
+// profile. Secret fields (AccessToken, RefreshToken, Password, BotToken) must
+// never be logged, put in a packet or returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account" or "calendar-account"
+	Kind      string // "mail-account", "calendar-account" or "chat-account"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -34,6 +35,12 @@ type Account struct {
 	IMAPPort, SMTPPort int
 	Security           string // "tls" or "starttls"
 	Username, Password string
+
+	// chat-account (Telegram): the bot that sends, the chat it sends to and,
+	// optionally, a self-hosted Bot API server (empty: api.telegram.org).
+	BotToken string
+	ChatID   string
+	APIURL   string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

@@ -192,3 +192,20 @@ type EventResponded struct {
 	Response string    `json:"response"`
 	SentAt   time.Time `json:"sentAt"`
 }
+
+// ChatMessageRequested is a message for the chat the owner linked
+// (flowdsl/telegram-send). Text is plain: the node escapes it.
+type ChatMessageRequested struct {
+	Title          string `json:"title,omitempty"`
+	Text           string `json:"text"`
+	LinkURL        string `json:"linkUrl,omitempty"`
+	LinkText       string `json:"linkText,omitempty"`
+	Silent         bool   `json:"silent,omitempty"`
+	IdempotencyKey string `json:"idempotencyKey"`
+}
+
+// ChatMessageSent is what flowdsl/telegram-send delivered.
+type ChatMessageSent struct {
+	MessageIDs []string `json:"messageIds"`
+	Truncated  bool     `json:"truncated"`
+}

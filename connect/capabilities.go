@@ -6,6 +6,7 @@ import "sort"
 const (
 	KindMail     = "mail-account"
 	KindCalendar = "calendar-account"
+	KindChat     = "chat-account"
 )
 
 // Capability words. A flow lists the ones it needs on each account
@@ -21,7 +22,15 @@ const (
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
 	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
+	// CapNotify messages the chat the owner linked: themselves, or a group
+	// they added the bot to. It speaks as the bot, never as the person.
+	CapNotify = "notify" // telegram-send
 )
+
+// OAuthKind reports whether accounts of kind are connected by signing in with
+// a provider, so their nodes need permission scopes (oauth.ScopeTable). A
+// chat-account is linked by the owner pressing Start on a bot: no scopes.
+func OAuthKind(kind string) bool { return kind == KindMail || kind == KindCalendar }
 
 // Need is the profile kind and capability a node needs on its account.
 type Need struct {
@@ -42,6 +51,7 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/calendar-freebusy":     {KindCalendar, CapFreeBusy},
 	"flowdsl/calendar-create-event": {KindCalendar, CapWrite},
 	"flowdsl/calendar-respond":      {KindCalendar, CapSend},
+	"flowdsl/telegram-send":         {KindChat, CapNotify},
 }
 
 // ProviderInfo is what one provider offers. It is data, so a host can list
@@ -181,6 +191,22 @@ var Providers = map[string]ProviderInfo{
 			"If the process stops after the SMTP server accepted a message and before its copy reached Sent, a retry can send it again. Graph and Gmail don't have this window.",
 			"New mail is checked by polling; IMAP IDLE (push) is not used yet.",
 			"TLS is required: ports 993 and 465 use TLS from the start, 143, 587 and 25 must offer STARTTLS. Servers on private or loopback addresses are refused unless the host allows them.",
+		},
+	},
+	Telegram: {
+		Name:  Telegram,
+		Title: "Telegram",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindChat: {CapNotify},
+		},
+		Limits: []string{
+			"Messages go through Telegram's servers. Telegram does not say where it keeps a bot's chats, so a host that keeps data in one region must say so before the owner links a chat.",
+			"The chat is linked by the owner pressing Start on the bot (a one-time deep link the host makes); a bot can't write first to someone who never started it.",
+			"Sends only: replies typed in the chat are not read by the node.",
+			"Text only, with a bold title and one link button. A long text becomes up to 4 messages of 4096 characters; the rest is cut.",
+			"Telegram asks bots to send no more than about one message a second to a chat and 30 a second overall; above that it answers 429 and the node retries later.",
+			"If the owner blocks the bot, sending fails and the host is told the chat needs linking again.",
 		},
 	},
 }
