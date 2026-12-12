@@ -67,6 +67,9 @@ func New(d Deps) map[string]Handler {
 		&ShopOrdersReview{reportNode: reportNode{deps: d}}, &ShopStockLow{reportNode: reportNode{deps: d}},
 		&ShopSalesSummary{reportNode{deps: d}}, &ShopReturnsList{reportNode{deps: d}}, &ShopCompanyAccounts{reportNode{deps: d}},
 		&TelegramSend{deps: d},
+		&ShopShippingDigest{reportNode: reportNode{deps: d}}, &ShopRefundsList{reportNode: reportNode{deps: d}}, &ShopInvoiceLookup{deps: d},
+		&ShopSlowMovers{reportNode: reportNode{deps: d}}, &ShopCatalogGaps{reportNode: reportNode{deps: d}}, &ShopCouponCheck{reportNode: reportNode{deps: d}},
+		&ShopCartsLeft{reportNode: reportNode{deps: d}}, &ShopOrderPace{reportNode: reportNode{deps: d}},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {

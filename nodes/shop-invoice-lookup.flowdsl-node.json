@@ -1,0 +1,246 @@
+{
+  "id": "flowdsl/shop-invoice-lookup",
+  "name": "Shop: invoice details for a buyer",
+  "version": "0.1.0",
+  "summary": "Reads the invoices of a customer's own order, after the same buyer check as the order lookup. Changes nothing.",
+  "description": "Runs the buyer check of flowdsl/shop-order-lookup (the order's email must be the asker's; a Reply-To elsewhere stops it) and then reads the invoices of the matched orders only: number, date, status, amounts and lines. No address or payment details, and no PDF (the shop's PDF stays in the shop). Read-only.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "file-text",
+  "color": "#7C3AED",
+  "tags": [
+    "shop",
+    "ecommerce",
+    "customer",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.ShopInvoiceLookup",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "OrderLookupRequested",
+      "description": "The asker's address and, if they gave one, the order number.",
+      "schema": {
+        "title": "OrderLookupRequested",
+        "description": "A customer's question about an order: who asked, and the order number if they gave one. An order is shown only when its email is the asker's.",
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "The address the question came from."
+          },
+          "replyTo": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "The question's Reply-To addresses, when it has any. An answer would go there, so each must be the asker's address too.",
+            "items": {
+              "type": "object",
+              "required": [
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            }
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "As the customer wrote it, with or without #. Empty, or not an order number: the asker's latest orders by email."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "InvoiceLookup",
+      "description": "The invoices of the asker's orders.",
+      "schema": {
+        "title": "InvoiceLookup",
+        "description": "The invoices of the asker's orders, after the same buyer check as OrderLookup. invoices is empty unless match is \"match\".",
+        "type": "object",
+        "required": [
+          "match",
+          "lookedUpBy",
+          "invoices",
+          "notInvoiced"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "type": "string",
+            "enum": [
+              "match",
+              "not_found",
+              "email_mismatch",
+              "reply_elsewhere"
+            ]
+          },
+          "lookedUpBy": {
+            "type": "string",
+            "enum": [
+              "orderNumber",
+              "email"
+            ]
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "invoices": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "required": [
+                "number",
+                "orderNumber",
+                "status",
+                "total",
+                "lines"
+              ],
+              "additionalProperties": false,
+              "description": "An invoice's details as the buyer may be told them: no address or payment details.",
+              "properties": {
+                "number": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "orderNumber": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "paid",
+                    "cancelled",
+                    "unknown"
+                  ]
+                },
+                "currency": {
+                  "type": "string",
+                  "maxLength": 3
+                },
+                "subtotal": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "tax": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "shipping": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "discount": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "total": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "lines": {
+                  "type": "array",
+                  "maxItems": 200,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "quantity"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "sku": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 255
+                      },
+                      "quantity": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "price": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "total": {
+                        "type": "string",
+                        "maxLength": 32
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "notInvoiced": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Shop",
+        "description": "The connected shop this node reads. The host lists the owner's shop-account profiles here.",
+        "x-profile-kind": "shop-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "magento": "planned"
+  }
+}

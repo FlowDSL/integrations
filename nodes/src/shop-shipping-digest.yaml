@@ -1,0 +1,55 @@
+# Source for nodes/shop-shipping-digest.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-shipping-digest
+name: 'Shop: picking and shipping list'
+version: 0.1.0
+summary: What to pick and pack for the orders waiting to ship, by product, and the parcels sent in the period. Changes nothing.
+description: >-
+  Reads the open orders placed in the lookback and keeps those waiting to ship (paid or processing, not on hold, no
+  payment error), adding up the units still to ship per product; reads the parcels the shop recorded in the period
+  (default: the last 24 hours) with their carrier names and whether each is tracked. No customer name, address or
+  tracking number. Read-only; for the shop's owner.
+kind: integration
+language: go
+icon: package
+color: '#7C3AED'
+tags:
+  - shop
+  - ecommerce
+  - owner
+  - read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopShippingDigest
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: ShopReportRequested
+    description: The period to read; empty uses the node's default.
+outputs:
+  - name: ShippingDigest
+    description: What to pick and pack, and what shipped.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    lookbackDays:
+      type: integer
+      title: Orders placed in the last (days)
+      default: 30
+      minimum: 1
+      maximum: 180
+      x-ui:
+        order: 1
+published: false
+x-providers:
+  magento: planned

@@ -63,6 +63,7 @@ type search struct {
 	sort     string
 	desc     bool
 	pageSize int
+	page     int // from 1; 0 is 1
 }
 
 type filter struct{ field, value, cond string }
@@ -90,7 +91,11 @@ func (s search) values() url.Values {
 		ps = MaxPageSize
 	}
 	q.Set("searchCriteria[pageSize]", strconv.Itoa(ps))
-	q.Set("searchCriteria[currentPage]", "1")
+	page := s.page
+	if page < 1 {
+		page = 1
+	}
+	q.Set("searchCriteria[currentPage]", strconv.Itoa(page))
 	return q
 }
 

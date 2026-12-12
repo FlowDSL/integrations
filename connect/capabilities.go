@@ -23,8 +23,8 @@ const (
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
 	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
-	CapOrders   = "orders"   // shop-order-lookup: read orders and their tracking, never change them
-	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts: the owner's own reads, never change anything
+	CapOrders   = "orders"   // shop-order-lookup, shop-invoice-lookup: a buyer's own orders, tracking and invoices, never change them
+	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts and the wave-2 reads (shop-shipping-digest, shop-refunds-list, shop-slow-movers, shop-catalog-gaps, shop-coupon-check, shop-carts-left, shop-order-pace): the owner's own reads, never change anything
 	// CapNotify messages the chat the owner linked: themselves, or a group
 	// they added the bot to. It speaks as the bot, never as the person.
 	CapNotify = "notify" // telegram-send
@@ -61,6 +61,14 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/shop-returns-list":     {KindShop, CapReports},
 	"flowdsl/shop-company-accounts": {KindShop, CapReports},
 	"flowdsl/telegram-send":         {KindChat, CapNotify},
+	"flowdsl/shop-shipping-digest":  {KindShop, CapReports},
+	"flowdsl/shop-refunds-list":     {KindShop, CapReports},
+	"flowdsl/shop-invoice-lookup":   {KindShop, CapOrders},
+	"flowdsl/shop-slow-movers":      {KindShop, CapReports},
+	"flowdsl/shop-catalog-gaps":     {KindShop, CapReports},
+	"flowdsl/shop-coupon-check":     {KindShop, CapReports},
+	"flowdsl/shop-carts-left":       {KindShop, CapReports},
+	"flowdsl/shop-order-pace":       {KindShop, CapReports},
 }
 
 // ProviderInfo is what one provider offers. It is data, so a host can list

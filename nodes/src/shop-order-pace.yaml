@@ -1,0 +1,91 @@
+# Source for nodes/shop-order-pace.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-order-pace
+name: 'Shop: order pace'
+version: 0.1.0
+summary: >-
+  Orders in the last few hours against the same hours on the same weekday in past weeks: stopped, low, spike or normal.
+  Changes nothing.
+description: >-
+  Counts the orders placed in the window ending now (or at until) and in the same window on the same weekday in each
+  past week; the usual is the median. Signals: stopped (none where the usual is at least the minimum), low (at or below
+  the share you set), spike (at least the factor you set), too_few_to_tell (the usual is below the minimum), else
+  normal. Read-only.
+kind: integration
+language: go
+icon: activity
+color: '#7C3AED'
+tags:
+  - shop
+  - ecommerce
+  - owner
+  - read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopOrderPace
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: ShopReportRequested
+    description: The period to read; empty uses the node's default.
+outputs:
+  - name: OrderPace
+    description: The window against the usual, with a signal.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    windowHours:
+      type: integer
+      title: Window (hours)
+      default: 3
+      minimum: 1
+      maximum: 24
+      x-ui:
+        order: 1
+    weeks:
+      type: integer
+      title: Past weeks compared
+      default: 4
+      minimum: 1
+      maximum: 8
+      x-ui:
+        order: 2
+    minUsual:
+      type: integer
+      title: Judge only when the usual is at least (orders)
+      default: 3
+      minimum: 1
+      maximum: 100000
+      x-ui:
+        order: 3
+    spikeFactor:
+      type: integer
+      title: Spike at (times the usual)
+      description: 0 turns this check off.
+      default: 3
+      minimum: 0
+      maximum: 100
+      x-ui:
+        order: 4
+    lowPercent:
+      type: integer
+      title: Low at or below (% of the usual)
+      description: 0 turns this check off.
+      default: 25
+      minimum: 0
+      maximum: 100
+      x-ui:
+        order: 5
+published: false
+x-providers:
+  magento: planned

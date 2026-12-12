@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/SlowMovers.schema.json",
+  "title": "SlowMovers",
+  "description": "Products with the most stock and the fewest sales in the period, highest value first. salesTruncated: not every order was read, so sales may be counted too low.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "since",
+    "until",
+    "items",
+    "checked",
+    "salesTruncated",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "sold"
+        ],
+        "additionalProperties": false,
+        "description": "A product with stock on hand that sold little in the period. value is quantity times its price, in the shop's base currency.",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "variant": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sold": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "$ref": "_defs.json#/Money"
+          }
+        }
+      }
+    },
+    "checked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "salesTruncated": {
+      "type": "boolean"
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

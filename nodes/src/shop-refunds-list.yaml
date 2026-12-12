@@ -1,0 +1,57 @@
+# Source for nodes/shop-refunds-list.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/shop-refunds-list
+name: 'Shop: refunds to make'
+version: 0.1.0
+summary: >-
+  Returns received with no refund document yet, refund documents still open, and those made in the period. Never
+  refunds.
+description: >-
+  Reads the refund documents (credit memos) and, where the shop has them, the merchandise returns of the lookback. A
+  return received or completed whose order has no refund document made since the return was requested is listed to
+  refund. Refund documents still open (money not yet sent back) are listed, and those made in the period (default: the
+  last 24 hours) are totalled per currency. Read-only: the owner refunds in the shop.
+kind: integration
+language: go
+icon: receipt
+color: '#7C3AED'
+tags:
+  - shop
+  - ecommerce
+  - owner
+  - read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.ShopRefundsList
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: ShopReportRequested
+    description: The period to read; empty uses the node's default.
+outputs:
+  - name: RefundsToMake
+    description: The owner's refund to-do.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Shop
+      description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
+      x-profile-kind: shop-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    lookbackDays:
+      type: integer
+      title: Returns and refunds of the last (days)
+      default: 30
+      minimum: 1
+      maximum: 180
+      x-ui:
+        order: 1
+published: false
+x-providers:
+  magento: planned

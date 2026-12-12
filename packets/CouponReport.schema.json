@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/CouponReport.schema.json",
+  "title": "CouponReport",
+  "description": "The coupons used in the period, flagged ones first. limitsKnown: the shop's own usage limits were read.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "since",
+    "until",
+    "orders",
+    "withCoupon",
+    "coupons",
+    "flagged",
+    "limitsKnown",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "orders": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "withCoupon": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coupons": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "orders",
+          "guests",
+          "newAccounts",
+          "topDiscountPercent",
+          "discounts",
+          "reasons"
+        ],
+        "additionalProperties": false,
+        "description": "One coupon's use in the period.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "orders": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "guests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "newAccounts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "topDiscountPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "discounts": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "_defs.json#/Money"
+            }
+          },
+          "usageLimit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "timesUsed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reasons": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "enum": [
+                "used_more_than_expected",
+                "new_accounts",
+                "discount_above_limit",
+                "near_usage_limit",
+                "over_usage_limit",
+                "guest_orders"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "flagged": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limitsKnown": {
+      "type": "boolean"
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

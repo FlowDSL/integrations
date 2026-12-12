@@ -48,6 +48,14 @@ func Set() component.Set {
 		{ID: "flowdsl/shop-company-accounts", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-company-accounts")},
 		{ID: "flowdsl/telegram-send", Input: component.FieldsOf(packet.ChatMessageRequested{}), New: build("flowdsl/telegram-send"),
 			Effect: component.EffectWrite, DryRunVerb: "notify", Change: "notified", Check: component.RequireFields("flowdsl/telegram-send", "text")},
+		{ID: "flowdsl/shop-shipping-digest", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-shipping-digest")},
+		{ID: "flowdsl/shop-refunds-list", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-refunds-list")},
+		{ID: "flowdsl/shop-slow-movers", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-slow-movers")},
+		{ID: "flowdsl/shop-catalog-gaps", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-catalog-gaps")},
+		{ID: "flowdsl/shop-coupon-check", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-coupon-check")},
+		{ID: "flowdsl/shop-carts-left", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-carts-left")},
+		{ID: "flowdsl/shop-order-pace", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-order-pace")},
+		{ID: "flowdsl/shop-invoice-lookup", Input: component.FieldsOf(packet.OrderLookupRequested{}), New: build("flowdsl/shop-invoice-lookup")},
 	}}
 }
 

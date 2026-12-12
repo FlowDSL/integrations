@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/CartsLeft.schema.json",
+  "title": "CartsLeft",
+  "description": "Carts left in the period, highest value first, with totals per currency and the items most left behind. No shopper's name or email.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "since",
+    "until",
+    "count",
+    "registered",
+    "totals",
+    "carts",
+    "topItems",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "registered": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totals": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "_defs.json#/Money"
+      }
+    },
+    "carts": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "items",
+          "registered",
+          "lines"
+        ],
+        "additionalProperties": false,
+        "description": "A cart left without an order. It says whether the shopper had an account, never who they are.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "$ref": "_defs.json#/Money"
+          },
+          "registered": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "_defs.json#/SalesLine"
+            }
+          }
+        }
+      }
+    },
+    "topItems": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "_defs.json#/SalesLine"
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

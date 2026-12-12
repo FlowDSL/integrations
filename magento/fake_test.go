@@ -11,7 +11,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -49,6 +51,12 @@ type fakeStore struct {
 	returns   []map[string]any // nil: no RMA module (Magento Open Source)
 	companies []map[string]any // nil: no B2B
 	credits   []map[string]any
+	memos     []map[string]any
+	invoices  []map[string]any
+	carts     []map[string]any
+	coupons   []map[string]any
+	rules     []map[string]any
+	views     []string // store codes in the paths asked, "" for none
 }
 
 const (
@@ -216,7 +224,13 @@ func (f *fakeStore) serve(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"message":"Too many requests"}`)
 		return
 	}
-	path := strings.TrimPrefix(r.URL.Path, "/rest/V1")
+	path, view := r.URL.Path, ""
+	if m := restPrefix.FindStringSubmatch(path); m != nil {
+		path, view = strings.TrimPrefix(path, m[0]), m[1]
+	}
+	f.mu.Lock()
+	f.views = append(f.views, view)
+	f.mu.Unlock()
 	if strings.HasPrefix(path, "/customers/") && path != "/customers/search" && !guest && !f.denied[ResCustomers] {
 		for _, cu := range f.customers {
 			if "/customers/"+fmt.Sprint(cu["id"]) == path {
@@ -239,6 +253,11 @@ func (f *fakeStore) serve(w http.ResponseWriter, r *http.Request) {
 		{"/returns", "Magento_Rma::rma", func() []map[string]any { return f.returns }},
 		{"/company/", "Magento_Company::index", func() []map[string]any { return f.companies }},
 		{"/companyCredits/", "Magento_CompanyCredit::credit", func() []map[string]any { return f.credits }},
+		{"/creditmemos", ResCreditMemos, func() []map[string]any { return f.memos }},
+		{"/invoices", ResInvoices, func() []map[string]any { return f.invoices }},
+		{"/carts/search", ResCarts, func() []map[string]any { return f.carts }},
+		{"/coupons/search", ResSalesRules, func() []map[string]any { return f.coupons }},
+		{"/salesRules/search", ResSalesRules, func() []map[string]any { return f.rules }},
 	}
 	for _, rt := range routes {
 		if path != rt.path {
@@ -273,6 +292,8 @@ func (f *fakeStore) serve(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, `{"message":"Request does not match any route."}`)
 }
 
+var restPrefix = regexp.MustCompile(`^/rest(?:/([a-z][a-z0-9_]*))?/V1`)
+
 // searchList applies searchCriteria: groups ANDed, filters in a group
 // ORed; eq, in, lteq; sortOrders[0]; pageSize.
 func searchList(q url.Values, all []map[string]any) ([]map[string]any, int) {
@@ -302,10 +323,17 @@ func searchList(q url.Values, all []map[string]any) ([]map[string]any, int) {
 			}
 		case "lteq":
 			return num(json.Number(v)) <= num(json.Number(f.value))
-		case "gteq": // dates: "2026-12-01 10:15:00" compares as text
+		case "gteq": // numbers as numbers; dates ("2026-12-01 10:15:00") as text
+			if a, err1 := strconv.ParseFloat(v, 64); err1 == nil {
+				if b, err2 := strconv.ParseFloat(f.value, 64); err2 == nil {
+					return a >= b
+				}
+			}
 			return v >= f.value
 		case "lt":
 			return v < f.value
+		case "gt":
+			return num(json.Number(v)) > num(json.Number(f.value))
 		}
 		return false
 	}
@@ -334,8 +362,12 @@ func searchList(q url.Values, all []map[string]any) ([]map[string]any, int) {
 		})
 	}
 	total := len(out)
-	var size int
+	var size, page int
 	fmt.Sscan(q.Get("searchCriteria[pageSize]"), &size)
+	fmt.Sscan(q.Get("searchCriteria[currentPage]"), &page)
+	if size > 0 && page > 1 {
+		out = out[min((page-1)*size, len(out)):]
+	}
 	if size > 0 && len(out) > size {
 		out = out[:size]
 	}

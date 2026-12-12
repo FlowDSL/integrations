@@ -223,11 +223,12 @@ func TestCheck(t *testing.T) {
 	f := newFakeStore(t)
 	f.denied[ResCustomers] = true
 	f.denied[ResShipments] = true
+	f.denied[ResCarts] = true
 	a, err := f.client(t).Check(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(a.Resources, " ") != "Magento_Backend::store Magento_Catalog::products Magento_InventoryApi::source Magento_Sales::actions_view" {
+	if strings.Join(a.Resources, " ") != "Magento_Backend::store Magento_Catalog::products Magento_InventoryApi::source Magento_Sales::actions_view Magento_Sales::sales_creditmemo Magento_Sales::sales_invoice Magento_SalesRule::quote" {
 		t.Errorf("resources %v", a.Resources)
 	}
 	if strings.Join(a.Capabilities, " ") != "orders reports" || a.Inventory != "sources" || len(a.StoreViews) != 2 || a.StoreViews[1].Code != "ch_de" {

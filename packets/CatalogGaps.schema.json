@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/CatalogGaps.schema.json",
+  "title": "CatalogGaps",
+  "description": "Products missing what the owner requires, per store view, and how many products miss each field. Only enabled, visible products unless the node is told otherwise.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "storeViews",
+    "checked",
+    "products",
+    "byField",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "storeViews": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 64
+      }
+    },
+    "checked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "products": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "sku",
+          "name",
+          "missing"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "storeView": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "missing": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "string",
+              "enum": [
+                "description",
+                "short_description",
+                "image",
+                "weight",
+                "price",
+                "meta_title",
+                "meta_description"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "byField": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "description",
+          "short_description",
+          "image",
+          "weight",
+          "price",
+          "meta_title",
+          "meta_description"
+        ]
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

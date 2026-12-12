@@ -226,11 +226,14 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	return c.call(ctx, http.MethodGet, path, q, out)
 }
 
-func (c *Client) endpoint(path string) *url.URL {
+func (c *Client) endpoint(path string) *url.URL { return c.endpointIn(c.acct.StoreCode, path) }
+
+// endpointIn is the address of path in one store view ("" for none).
+func (c *Client) endpointIn(storeCode, path string) *url.URL {
 	u := *c.base
 	prefix := "/rest/V1"
-	if c.acct.StoreCode != "" {
-		prefix = "/rest/" + c.acct.StoreCode + "/V1"
+	if storeCode != "" {
+		prefix = "/rest/" + storeCode + "/V1"
 	}
 	u.Path = c.base.Path + prefix + path
 	u.RawPath = ""
@@ -238,10 +241,19 @@ func (c *Client) endpoint(path string) *url.URL {
 }
 
 func (c *Client) call(ctx context.Context, method, path string, q url.Values, out any) error {
+	return c.callIn(ctx, method, c.acct.StoreCode, path, q, out)
+}
+
+// getIn reads path in one store view (a code storeCodeRE accepts).
+func (c *Client) getIn(ctx context.Context, storeCode, path string, q url.Values, out any) error {
+	return c.callIn(ctx, http.MethodGet, storeCode, path, q, out)
+}
+
+func (c *Client) callIn(ctx context.Context, method, storeCode, path string, q url.Values, out any) error {
 	if method != http.MethodGet {
 		return fmt.Errorf("magento: %s refused: this connector only reads", method)
 	}
-	u := c.endpoint(path)
+	u := c.endpointIn(storeCode, path)
 	u.RawQuery = q.Encode()
 	for attempt := 0; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
