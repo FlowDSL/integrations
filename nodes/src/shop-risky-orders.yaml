@@ -65,4 +65,5 @@ settingsSchema:
         order: 3
 published: false
 x-providers:
+  prestashop: planned
   magento: planned

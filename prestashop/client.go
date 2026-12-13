@@ -1,10 +1,13 @@
 // Package prestashop reads a PrestaShop shop over its Webservice and
 // registers as the "prestashop" shop provider: a customer's order lookup
-// (shop.Shop) and the owner's own reads (shopops.Reports).
+// (shop.Shop), the owner's own reads (shopops.Reports), and the store
+// changes the owner approves (shopops writes; writes.go).
 //
 // Access is a Webservice key the shop owner makes (Advanced Parameters >
-// Webservice), with GET ticked on the resources the automations read. The
-// client sends only GET requests, over HTTPS, with the key as the HTTP Basic
+// Webservice), with GET ticked on the resources the automations read, and
+// POST or PATCH only on what a store change needs (Changes). Reads are GET;
+// only the functions in writes.go send anything else, each called after
+// the owner's OK. Requests go over HTTPS, with the key as the HTTP Basic
 // user name and an empty password, as PrestaShop's docs recommend; never as
 // ws_key in the query string, where it would reach server logs.
 //
@@ -30,6 +33,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -67,8 +71,10 @@ type Client struct {
 	http   *http.Client
 
 	mu         sync.Mutex
-	dispatcher bool // no friendly URLs: use /webservice/dispatcher.php
+	dispatcher bool   // no friendly URLs: use /webservice/dispatcher.php
+	version    string // PSWS-Version of the last answer
 	states     map[string]orderState
+	cancelIDs  []string // states whose e-mail template is order_canceled
 	currencies map[string]string
 }
 
@@ -206,6 +212,49 @@ var Needs = map[string]struct{ Required, Optional []string }{
 	"flowdsl/shop-sales-summary":    {Required: []string{"orders", "order_states", "currencies"}},
 	"flowdsl/shop-returns-list":     {Required: []string{"order_returns", "orders"}, Optional: []string{"customers"}},
 	"flowdsl/shop-company-accounts": {Required: []string{"customers", "orders", "order_states", "currencies"}, Optional: []string{"groups"}},
+	// Wave 3: the reads before a store change, and what the changes read.
+	"flowdsl/shop-risky-orders":         {Required: []string{"orders", "order_states", "currencies", "customers"}, Optional: []string{"addresses", "countries"}},
+	"flowdsl/shop-order-cancel":         {Required: []string{"orders", "order_states", "customers"}},
+	"flowdsl/shop-product-texts":        {Required: []string{"products"}, Optional: []string{"languages"}},
+	"flowdsl/shop-product-texts-update": {Required: []string{"products"}, Optional: []string{"languages"}},
+	"flowdsl/shop-prices-read":          {Required: []string{"products", "specific_prices"}},
+	"flowdsl/shop-prices-update":        {Required: []string{"products", "specific_prices"}},
+}
+
+// Changes are the methods each write node needs beyond GET, per resource.
+// Each change waits for the owner's OK in the flow. languages is read only
+// when a step names a language (storeView).
+var Changes = map[string]map[string][]string{
+	"flowdsl/shop-order-cancel":         {"order_histories": {http.MethodPost}},
+	"flowdsl/shop-product-texts-update": {"products": {http.MethodPatch}},
+	"flowdsl/shop-prices-update":        {"products": {http.MethodPatch}, "specific_prices": {http.MethodPost, http.MethodPatch}},
+}
+
+// MissingChanges returns "resource METHOD" for each method in need the key
+// may not use, sorted.
+func (a Access) MissingChanges(need map[string][]string) []string {
+	var out []string
+	for res, methods := range need {
+		m := a.Resources[res]
+		for _, method := range methods {
+			ok := false
+			switch method {
+			case http.MethodPost:
+				ok = m.Post
+			case http.MethodPut:
+				ok = m.Put
+			case http.MethodPatch:
+				ok = m.Patch
+			case http.MethodDelete:
+				ok = m.Delete
+			}
+			if !ok {
+				out = append(out, res+" "+method)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ErrNotPrestaShop means the address did not answer as a PrestaShop
@@ -222,16 +271,28 @@ type AccessError struct {
 	Resource string // e.g. orders; empty when the shop is refused
 	Shop     string
 	Code     int
+	Write    bool // the key may read the resource but not change it
 }
 
 func (e *AccessError) Error() string {
-	if e.Resource == "" {
+	switch {
+	case e.Resource == "":
 		return fmt.Sprintf("prestashop: the key may not read shop %s (code %d)", e.Shop, e.Code)
+	case e.Write:
+		return fmt.Sprintf("prestashop: the key may not change %s (code %d)", e.Resource, e.Code)
 	}
 	return fmt.Sprintf("prestashop: the key may not read %s (code %d)", e.Resource, e.Code)
 }
 
-func (e *AccessError) Unwrap() error { return connect.ErrNeedsReconnect }
+// Unwrap: a key that may not read needs connecting again. A key that may
+// read but not change is not: the owner's reads keep working, and the write
+// says which box to tick.
+func (e *AccessError) Unwrap() error {
+	if e.Write {
+		return nil
+	}
+	return connect.ErrNeedsReconnect
+}
 
 var errNotFound = errors.New("prestashop: not found")
 
@@ -280,13 +341,36 @@ func (c *Client) list(ctx context.Context, res string, q url.Values, into any) e
 // do sends one GET. path is the resource ("" for the resource list); json
 // asks for JSON. With friendly URLs off it retries once on the dispatcher.
 func (c *Client) do(ctx context.Context, path string, q url.Values, asJSON bool) ([]byte, http.Header, error) {
+	return c.call(ctx, request{method: http.MethodGet, path: path, q: q, asJSON: asJSON})
+}
+
+// request is one call to the Webservice. Only the write functions in
+// writes.go send a method other than GET, each after the owner's OK.
+type request struct {
+	method string
+	path   string
+	q      url.Values
+	body   []byte // XML, for POST, PUT and PATCH
+	asJSON bool
+}
+
+// call sends r. A plain 404 on /api/ means friendly URLs are off: it is
+// sent once more to the dispatcher (a 404 page changed nothing).
+func (c *Client) call(ctx context.Context, r request) ([]byte, http.Header, error) {
 	c.mu.Lock()
 	disp := c.dispatcher
 	c.mu.Unlock()
-	body, hdr, err := c.send(ctx, path, q, asJSON, disp)
+	body, hdr, err := c.send(ctx, r, disp)
+	defer func() {
+		if hdr != nil && hdr.Get("Psws-Version") != "" {
+			c.mu.Lock()
+			c.version = strings.TrimSpace(hdr.Get("Psws-Version"))
+			c.mu.Unlock()
+		}
+	}()
 	var pe *plain404
 	if !disp && errors.As(err, &pe) {
-		body, hdr, err = c.send(ctx, path, q, asJSON, true)
+		body, hdr, err = c.send(ctx, r, true)
 		if err == nil {
 			c.mu.Lock()
 			c.dispatcher = true
@@ -304,12 +388,13 @@ type plain404 struct{}
 
 func (*plain404) Error() string { return "prestashop: 404 without a Webservice answer" }
 
-func (c *Client) send(ctx context.Context, path string, q url.Values, asJSON, disp bool) ([]byte, http.Header, error) {
+func (c *Client) send(ctx context.Context, r request, disp bool) ([]byte, http.Header, error) {
+	path := r.path
 	v := url.Values{}
-	for k, vs := range q {
+	for k, vs := range r.q {
 		v[k] = vs
 	}
-	if asJSON {
+	if r.asJSON {
 		v.Set("output_format", "JSON")
 	}
 	if c.shopID != "" {
@@ -325,13 +410,20 @@ func (c *Client) send(ctx context.Context, path string, q url.Values, asJSON, di
 			u += "?" + v.Encode()
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	var rd io.Reader
+	if r.body != nil {
+		rd = bytes.NewReader(r.body)
+	}
+	req, err := http.NewRequestWithContext(ctx, r.method, u, rd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("prestashop: %w", err)
 	}
 	req.SetBasicAuth(c.key, "")
-	if asJSON {
+	if r.asJSON {
 		req.Header.Set("Accept", "application/json")
+	}
+	if r.body != nil {
+		req.Header.Set("Content-Type", "text/xml; charset=utf-8")
 	}
 	req.Header.Set("User-Agent", "flowdsl-integrations (+https://flowdsl.com)")
 	resp, err := c.http.Do(req)
@@ -356,13 +448,13 @@ func (c *Client) send(ctx context.Context, path string, q url.Values, asJSON, di
 	if resp.StatusCode/100 == 2 {
 		return body, resp.Header, nil
 	}
-	return nil, nil, c.failure(resp, body, path)
+	return nil, nil, c.failure(resp, body, path, r.method != http.MethodGet)
 }
 
 // failure turns an error answer into an error. PrestaShop's errors are
 // {"errors":[{"code":N,"message":"..."}]} in JSON and <errors><error><code>
 // in XML; the message is never kept (it may quote the request).
-func (c *Client) failure(resp *http.Response, body []byte, path string) error {
+func (c *Client) failure(resp *http.Response, body []byte, path string, write bool) error {
 	code, ps := errorCode(body)
 	e := &Error{Status: resp.StatusCode, Code: code}
 	res := path
@@ -376,7 +468,7 @@ func (c *Client) failure(resp *http.Response, body []byte, path string) error {
 		return fmt.Errorf("%w: %v", errNotFound, e)
 	case resp.StatusCode == http.StatusUnauthorized && code == 26,
 		resp.StatusCode == http.StatusMethodNotAllowed && code == 25:
-		return &AccessError{Resource: res, Code: code}
+		return &AccessError{Resource: res, Code: code, Write: write}
 	case resp.StatusCode == http.StatusForbidden && code == 132:
 		return &AccessError{Shop: c.shopID, Code: code}
 	case resp.StatusCode == http.StatusBadRequest && code == 27:
@@ -529,6 +621,19 @@ func (m ml) in(id string) string {
 		}
 	}
 	return ""
+}
+
+// has reports whether any language's text is v.
+func (m ml) has(v string) bool {
+	if m.plain != "" {
+		return m.plain == v
+	}
+	for _, l := range m.langs {
+		if l.Value.String() == v {
+			return true
+		}
+	}
+	return false
 }
 
 func uniq(ids []string) []string {

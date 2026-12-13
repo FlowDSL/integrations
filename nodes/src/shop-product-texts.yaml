@@ -43,4 +43,5 @@ settingsSchema:
       description: The connected shop this node reads. The host lists the owner's shop-account profiles here.
 published: false
 x-providers:
+  prestashop: planned
   magento: planned

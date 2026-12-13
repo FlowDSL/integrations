@@ -123,7 +123,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | WooCommerce | [`woocommerce`](woocommerce) | — | — | shop (orders): tested against made-up answers in the REST API's shape; no live shop test yet |
 | Shopify | [`shopify`](shopify) | — | — | shop (orders): tested against made-up GraphQL answers; no live store test yet |
 | Magento Open Source / Adobe Commerce | [`magento`](magento) | — | — | shop (orders); stock and customers read by the package for owner flows: tested against a fake store built from Magento's documented service contracts; no live store test yet |
-| PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders) and the owner's reports: tested against a fake Webservice serving made-up data with PrestaShop's list rules; no live shop test yet |
+| PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders), the owner's reports, and store writes after the owner's OK (cancel, product texts, prices; no hold or alt text): tested against a fake Webservice serving made-up data with PrestaShop's list and write rules; no live shop test yet |
 | Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
 
 ### Capabilities: one account, many flows
@@ -282,7 +282,17 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
 
 ### PrestaShop
 
-**`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Only GET requests. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
+**`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Reads are GET; only the store writes below send anything else. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
+
+- **Store writes (wave 3), each after the owner's OK** (`writes.go`; PrestaShop's source, develop and 8.2.x, read 2026-12-13; none confirmed on a live shop yet):
+  - Bodies are XML; the Webservice parses no other input. Products and specific prices are changed with **PATCH** (PrestaShop 8.0+), which sets only the fields and languages sent; PUT would empty every field left out. On 1.7.8 the text and price writes answer `ErrNotSupported`.
+  - **Cancel:** `POST order_histories` to the state whose e-mail template is `order_canceled` (found by template, not by id; none or several: `ErrNoCancelState`). Never `sendemail=1`, so the shop does not e-mail the customer; the flow replies. PrestaShop puts the stock back itself. A paid (paid state or invoice number), shipped, delivered or refunded order is refused by the shopops rules first. `current_state` on `orders` is never written: it always e-mails the customer.
+  - **Hold:** not offered: core PrestaShop has no on-hold state.
+  - **Risky orders:** core has no payment-review or fraud flag, so only the owner's rules list an order. Value in the default currency is the total divided by the order's `conversion_rate`. Countries come from the two addresses' `id_country` only, when the key may read `addresses` and `countries`; otherwise they are left out.
+  - **Product texts:** a SKU is a product's `reference` (several products with one reference: unknown). `storeView` is a language's ISO code (`en`, `fr`, read from `languages`); empty is the client's language or the product's lowest language id. Reads are XML (`display=full`), where every language carries its id. `meta_keywords` exists up to 8.x; on 9 a change to it answers `ErrNotSupported`.
+  - **Image alt text:** not offered: the image routes' legend is documented only in a docblock.
+  - **Prices:** the product's own `price` (before tax, default currency, per shop with `id_shop`), and plain special prices: a fixed price for everyone from one unit with both dates, in this shop or all. A special price with the same dates is PATCHed, otherwise one is added. Discounts, quantity tiers and group, customer, country or currency prices are never read or changed here; a price list (a customer group's prices) answers `ErrNotSupported` for now. A price the shop refuses (HTTP 400) is listed in `failed` and the others go on.
+  - `prestashop.Changes` lists the methods each write node needs per resource (`order_histories` POST; `products` PATCH; `specific_prices` POST and PATCH), and `Access.MissingChanges` what a key lacks. A write the key may not make fails with `AccessError{Write: true}`, which does not mark the account for reconnecting.
 
 ### Egress: addresses an owner typed
 
@@ -396,7 +406,7 @@ gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
 woocommerce/, shopify/ shop providers (orders, read-only)
 magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
-prestashop/            shop provider (orders and the owner's reports, read-only; Webservice)
+prestashop/            shop provider (orders, the owner's reports and approved store writes; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables

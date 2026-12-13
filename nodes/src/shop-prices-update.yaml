@@ -47,4 +47,5 @@ settingsSchema:
         whose access allows it.
 published: false
 x-providers:
+  prestashop: planned
   magento: planned

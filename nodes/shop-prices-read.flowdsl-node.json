@@ -169,6 +169,7 @@
   },
   "published": false,
   "x-providers": {
+    "prestashop": "planned",
     "magento": "planned"
   }
 }
