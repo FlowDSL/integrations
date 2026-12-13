@@ -66,6 +66,15 @@ type Harness struct {
 	// Tick, when set, lets time pass between steps, for fakes with a
 	// clock. Real servers leave it nil.
 	Tick func()
+	// NoInternetMessageID is for a provider whose read path cannot return the
+	// Message-ID header (Gmail over MCP). The suite then does not require
+	// internetMessageId and passes an empty InReplyTo; the harness's Deliver
+	// must thread such a reply some other way (Gmail also threads by subject).
+	NoInternetMessageID bool
+	// Known maps a top-level subtest name (for example "MoveIsIdempotent") to
+	// the reason the provider cannot pass it. Such a subtest is skipped with
+	// that reason, so the gap is named in the test output, not hidden.
+	Known map[string]string
 }
 
 func (h Harness) tick() {
@@ -99,16 +108,27 @@ func Run(t *testing.T, h Harness) {
 			}
 		}
 	}
-	t.Run("NewStartsFromNowAndNeverRepeats", func(t *testing.T) { need(t, connect.CapRead); testNew(t, h) })
-	t.Run("RecentIsNewestFirstAndMovesNothing", func(t *testing.T) { need(t, connect.CapRead); testRecent(t, h) })
-	t.Run("ThreadHasTheConversation", func(t *testing.T) { need(t, connect.CapRead); testThread(t, h) })
-	t.Run("LabelIsIdempotent", func(t *testing.T) { need(t, connect.CapRead, connect.CapLabel); testLabel(t, h) })
-	t.Run("MoveIsIdempotent", func(t *testing.T) { need(t, connect.CapRead, connect.CapMove); testMove(t, h) })
-	t.Run("DraftIsIdempotent", func(t *testing.T) { need(t, connect.CapRead, connect.CapDraft); testDraft(t, h) })
-	t.Run("ReplyDraftGoesToReplyToElseSender", func(t *testing.T) { need(t, connect.CapRead, connect.CapDraft, connect.CapSend); testReplyDraft(t, h) })
-	t.Run("SendNeedsApprovalAndSendsOnce", func(t *testing.T) { need(t, connect.CapDraft, connect.CapSend); testSend(t, h) })
-	t.Run("ForwardNeedsApprovalAndSendsOnce", func(t *testing.T) { need(t, connect.CapRead, connect.CapSend); testForward(t, h) })
-	t.Run("UnknownMessageIsAnError", func(t *testing.T) { need(t, connect.CapLabel); testUnknown(t, h) })
+	known := func(t *testing.T) {
+		t.Helper()
+		name := t.Name()
+		if why, ok := h.Known[name[strings.LastIndexByte(name, '/')+1:]]; ok {
+			t.Skipf("known gap: %s", why)
+		}
+	}
+	t.Run("NewStartsFromNowAndNeverRepeats", func(t *testing.T) { known(t); need(t, connect.CapRead); testNew(t, h) })
+	t.Run("RecentIsNewestFirstAndMovesNothing", func(t *testing.T) { known(t); need(t, connect.CapRead); testRecent(t, h) })
+	t.Run("ThreadHasTheConversation", func(t *testing.T) { known(t); need(t, connect.CapRead); testThread(t, h) })
+	t.Run("LabelIsIdempotent", func(t *testing.T) { known(t); need(t, connect.CapRead, connect.CapLabel); testLabel(t, h) })
+	t.Run("MoveIsIdempotent", func(t *testing.T) { known(t); need(t, connect.CapRead, connect.CapMove); testMove(t, h) })
+	t.Run("DraftIsIdempotent", func(t *testing.T) { known(t); need(t, connect.CapRead, connect.CapDraft); testDraft(t, h) })
+	t.Run("ReplyDraftGoesToReplyToElseSender", func(t *testing.T) {
+		known(t)
+		need(t, connect.CapRead, connect.CapDraft, connect.CapSend)
+		testReplyDraft(t, h)
+	})
+	t.Run("SendNeedsApprovalAndSendsOnce", func(t *testing.T) { known(t); need(t, connect.CapDraft, connect.CapSend); testSend(t, h) })
+	t.Run("ForwardNeedsApprovalAndSendsOnce", func(t *testing.T) { known(t); need(t, connect.CapRead, connect.CapSend); testForward(t, h) })
+	t.Run("UnknownMessageIsAnError", func(t *testing.T) { known(t); need(t, connect.CapLabel); testUnknown(t, h) })
 }
 
 func ctx(t *testing.T) context.Context {
@@ -202,7 +222,7 @@ func testNew(t *testing.T, h Harness) {
 		t.Error("receivedAt is zero")
 	case !strings.Contains(m.BodyText, "Hello from Ada."):
 		t.Errorf("bodyText = %q, want the text body", m.BodyText)
-	case m.InternetMessageID == "":
+	case m.InternetMessageID == "" && !h.NoInternetMessageID:
 		t.Error("internetMessageId is empty")
 	}
 	if got[0].MessageID == got[1].MessageID {
