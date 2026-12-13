@@ -12,13 +12,16 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 |---|---|---|---|
 | `flowdsl/mail-new` | source | — → `EmailReceived` | New email in a mailbox, polled with a provider cursor |
 | `flowdsl/mail-list-recent` | integration | `RecentMailRequested` → `RecentMail` | The newest emails (up to 50), newest first. Moves no cursor and changes nothing: for dry runs |
+| `flowdsl/mail-list` | integration | `MailListRequested` → `MailList` | The emails of a time window (up to 50), oldest or newest first, leaving out given labels, with `more`. Moves no cursor and changes nothing: for batches the person starts |
 | `flowdsl/mail-get-thread` | integration | `EmailReceived` → `MailThread` | The conversation, with the owner's own messages marked |
 | `flowdsl/mail-label` | action | `MailChangeRequested` → `MailChanged` | Label, Outlook category or IMAP keyword |
 | `flowdsl/mail-move` | action | `MailChangeRequested` → `MailChanged` | Move to a folder |
 | `flowdsl/mail-draft` | action | `DraftRequested` → `DraftSaved` | Save a draft. Never sends |
+| `flowdsl/mail-batch` | action | `MailBatchRequested` → `MailBatchDone` | Move (Archive archives), label or save a reply draft for each email of a list, each idempotent under the request's key. Never deletes, never sends |
 | `flowdsl/mail-send` | action | `DraftApproved` → `MailSent` | Send a saved draft, **only with the owner's approval** |
 | `flowdsl/mail-forward` | action | `ForwardApproved` → `MailSent` | Forward, **only with the owner's approval** |
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
+| `flowdsl/calendar-list-events` | integration | `TimeRange` → `CalendarEvents` | The events of a day or a range (at most 35 days) from the owner's own calendars; private events as times only; descriptions only when asked for |
 | `flowdsl/calendar-create-event` | action | `EventApproved` → `EventCreated` | Add to the owner's own calendar and invite the attendees, **only with the owner's approval** |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
 | `flowdsl/shop-order-lookup` | integration | `OrderLookupRequested` → `OrderLookup` | A customer's order and its tracking, **only when the order's email is the asker's**. Read-only |
@@ -125,7 +128,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | WooCommerce | [`woocommerce`](woocommerce) | — | — | shop (orders): tested against made-up answers in the REST API's shape; no live shop test yet |
 | Shopify | [`shopify`](shopify) | — | — | shop (orders): tested against made-up GraphQL answers; no live store test yet |
 | Magento Open Source / Adobe Commerce | [`magento`](magento) | — | — | shop (orders); stock and customers read by the package for owner flows: tested against a fake store built from Magento's documented service contracts; no live store test yet |
-| PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders) and the owner's reports: tested against a fake Webservice serving made-up data with PrestaShop's list rules; no live shop test yet |
+| PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders), the owner's reports, and store writes after the owner's OK (cancel, product texts, prices and customer-group prices; no hold or alt text): tested against a fake Webservice serving made-up data with PrestaShop's list and write rules; no live shop test yet |
 | Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
 | Slack | [`slack`](slack) | chat (`chat-account`) | — | install (OAuth v2), chat.postMessage, incoming webhooks, auth.revoke, event signatures, and `slack-send`: tested against a fake Slack server; no live workspace test yet |
 | Microsoft Teams | [`msgraph`](msgraph) | chat (`chat-account` on a Microsoft 365 account) | — | joined teams, channels, group chats, posting as the person, and `teams-send`: tested against a fake Graph server; offered with `WithPending` (the host's publisher verification); no live tenant test yet |
@@ -138,13 +141,14 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 
 | Capability | Kind | Nodes |
 |---|---|---|
-| `read` | mail-account | mail-new, mail-list-recent, mail-get-thread |
+| `read` | mail-account | mail-new, mail-list-recent, mail-list, mail-get-thread |
 | `label` | mail-account | mail-label |
-| `move` | mail-account | mail-move |
+| `move` | mail-account | mail-move, mail-batch (a flow whose batch labels or drafts also declares `label` and `draft`) |
 | `draft` | mail-account | mail-draft |
 | `send` | mail-account | mail-send, mail-forward (always with the owner's approval) |
 | `freebusy` | calendar-account | calendar-freebusy |
 | `write` | calendar-account | calendar-create-event |
+| `events` | calendar-account | calendar-list-events (own calendars, read only) |
 | `send` | calendar-account | calendar-respond (with approval) |
 | `orders` | shop-account | shop-order-lookup, shop-invoice-lookup (read-only) |
 | `reports` | shop-account | the owner's reads (shop-orders-review … shop-order-pace, shop-risky-orders, shop-product-texts, shop-product-images) |
@@ -166,6 +170,7 @@ For OAuth providers, what an account can do also depends on the scopes it grante
 
 - mail-new starts from now, returns oldest first, never repeats after a committed cursor, and re-delivers after an uncommitted one;
 - mail-list-recent is newest first and moves nothing;
+- mail-list keeps its window (after inclusive, before exclusive), its order and its label exclusions, and moves nothing;
 - threads come oldest first;
 - labels, moves and drafts are idempotent per key, including a move retried with the id from before the move;
 - a reply draft with no `to` goes to the original's Reply-To, else its sender, and to no one else;
@@ -207,10 +212,11 @@ Gmail scopes (`oauth.GoogleWorkspace`): `gmail.readonly` for reading, `gmail.mod
 - **The token stays on the Calendar API host**, and errors never contain it. Rate limits (429, 403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`. A 401, or a 403 for a scope the token no longer carries (the owner unticked calendar access on Google's consent screen), is `connect.ErrNeedsReconnect`.
 - **Adding events** (`CreateEvent`, `events.insert`, `calendar.events` scope) refuses a packet without the owner's approval before calling Google. The event id is derived from the idempotency key (`gcal.EventID`), so a retry after a lost answer gets 409 from Google and returns the first event: nobody is invited twice. The key is also stored as a private extended property, and a 409 for an event without it is an error, never reported as ours. Attendees get Google's invitation (`sendUpdates=all`; `none` without attendees); the owner and duplicates are dropped, and an event invites at most 50 people.
 - **Pending Google's review.** `calendar.events` is a sensitive scope Google reviews separately. `connect.Providers["google"]` lists `write` on a calendar-account under `Pending`, not `Offers`, so a host binds a flow that adds events to a Google calendar only after it opts in with `ProviderInfo.WithPending()`. The scope is asked for only by an installation that uses `calendar-create-event` (`oauth.GoogleWorkspace`, per node), never at sign-in.
+- **Reading events** (`ListEvents`, `events.list` with `singleEvents`, `calendar.events.readonly` scope) reads only calendars the owner owns: `events.list` says the caller's `accessRole`, and anything but `owner` is refused (`calendar.NotOwnedError`) before an event is returned. "All my calendars" (`allOwnedCalendars`) needs `calendar.calendarlist.readonly` and is not built for Google (`gcal.ErrNoCalendarList`): name the calendars. `calendar.events.readonly` rather than the narrower `calendar.events.owned.readonly` because Google's Calendar MCP `list_events` tool accepts the first and not the second. Like `write`, `events` is `Pending` on Google until Google reviews the scope.
 - **REST, not Google's Calendar MCP server.** Its `create_event` tool takes no event id and no private properties, so a retry could not find the first try's event and would invite everyone twice. An MCP transport behind `calendar.Calendar` needs its own way to stay idempotent before `CreateEvent` moves there.
 - **Not built yet:** `Respond` returns `gcal.ErrNotBuilt` (it still refuses a packet without approval first). Google offers no `send` on a calendar-account.
 
-Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events` for adding events (and answers once built). Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
+Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events.readonly` for reading events; `calendar.events` for adding events (and answers once built; it covers reading too). Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
 
 **Time zones, both calendar providers** (`calendar.TimesOf`): `start` and `end` are instants, so a timed event never moves when a time zone or a daylight-saving change is involved; `timeZone` (an IANA name) only says how the event is shown. An all-day event (`allDay`) is whole days in `timeZone`, which it requires: `start` and `end` must be the first instant of a day there (`end` exclusive), and the provider gets dates, so a 23- or 25-hour day is still one day. Recurring events are not supported.
 
@@ -228,7 +234,7 @@ What `imapsmtp` can't do, also listed in `connect.Providers["imap-smtp"].Limits`
 - No calendar (CalDAV is not built).
 - Send and forward need an SMTP server on the account.
 - On a server that doesn't allow keywords, a label is a copy of the message in a folder of that name.
-- Threads are rebuilt from References / In-Reply-To in the message's folder and Sent.
+- Threads are rebuilt from References / In-Reply-To in the message's folder, Sent and the Inbox, so the thread of an email you sent holds the answers to it.
 - Reply drafts don't quote the original. Forwards attach the original as a `.eml` instead of quoting it.
 - One retry window remains: if the process stops after the SMTP server accepted a message and before its copy reached Sent, a retry sends it again.
 - Polling only, no IMAP IDLE yet.
@@ -286,7 +292,17 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
 
 ### PrestaShop
 
-**`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Only GET requests. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
+**`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Reads are GET; only the store writes below send anything else. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
+
+- **Store writes (wave 3), each after the owner's OK** (`writes.go`; PrestaShop's source, develop and 8.2.x, read 2026-12-13; none confirmed on a live shop yet):
+  - Bodies are XML; the Webservice parses no other input. Products and specific prices are changed with **PATCH** (PrestaShop 8.0+), which sets only the fields and languages sent; PUT would empty every field left out. On 1.7.8 the text and price writes answer `ErrNotSupported`.
+  - **Cancel:** `POST order_histories` to the state whose e-mail template is `order_canceled` (found by template, not by id; none or several: `ErrNoCancelState`). Never `sendemail=1`, so the shop does not e-mail the customer; the flow replies. PrestaShop puts the stock back itself. A paid (paid state or invoice number), shipped, delivered or refunded order is refused by the shopops rules first. `current_state` on `orders` is never written: it always e-mails the customer.
+  - **Hold:** not offered: core PrestaShop has no on-hold state.
+  - **Risky orders:** core has no payment-review or fraud flag, so only the owner's rules list an order. Value in the default currency is the total divided by the order's `conversion_rate`. Countries come from the two addresses' `id_country` only, when the key may read `addresses` and `countries`; otherwise they are left out.
+  - **Product texts:** a SKU is a product's `reference` (several products with one reference: unknown). `storeView` is a language's ISO code (`en`, `fr`, read from `languages`); empty is the client's language or the product's lowest language id. Reads are XML (`display=full`), where every language carries its id. `meta_keywords` exists up to 8.x; on 9 a change to it answers `ErrNotSupported`.
+  - **Image alt text:** not offered: the image routes' legend is documented only in a docblock.
+  - **Prices:** the product's own `price` (before tax, default currency, per shop with `id_shop`), and plain special prices: a fixed price for everyone from one unit with both dates, in this shop or all. A special price with the same dates is PATCHed, otherwise one is added. A **price list** is a customer group's id (B2B; checked against `groups`): its price is the group's undated fixed price for the product (empty when it has none), its specials the group's dated fixed prices, and a change PATCHes that row or adds one for the group; the product's own price is untouched. A product where the group also has a discount (a reduction, or price -1) is listed in `failed`: which row a buyer would pay is then PrestaShop's choice. Where this shop has its own row and every shop has one with the same dates, this shop's is read and changed; an every-shop row is never changed from a one-shop account (the shop gets its own row). Quantity tiers and customer, country, currency or combination prices are never read or changed here. A price the shop refuses (HTTP 400) is listed in `failed` and the others go on.
+  - `prestashop.Changes` lists the methods each write node needs per resource (`order_histories` POST; `products` PATCH; `specific_prices` POST and PATCH), and `Access.MissingChanges` what a key lacks. A write the key may not make fails with `AccessError{Write: true}`, which does not mark the account for reconnecting.
 
 ### Egress: addresses an owner typed
 
@@ -395,7 +411,7 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 - **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
-- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes of its own: its node only messages the one chat the owner linked. Teams, which posts with the owner's Microsoft 365 token, asks only for the send scope of the side it posts to.
+- **Least access.** Free / busy returns availability only. Listing events reads the owner's own calendars only (never one shared with them), returns a private event as its times, never returns a video-call join link, and leaves descriptions out unless the node's `includeDescription` is on. Event titles, places, guests and descriptions are text other people wrote: a host screens them before a model sees them. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes of its own: its node only messages the one chat the owner linked. Teams, which posts with the owner's Microsoft 365 token, asks only for the send scope of the side it posts to.
 
 ## Versions and releases
 
@@ -441,7 +457,7 @@ gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
 woocommerce/, shopify/ shop providers (orders, read-only)
 magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
-prestashop/            shop provider (orders and the owner's reports, read-only; Webservice)
+prestashop/            shop provider (orders, the owner's reports and approved store writes; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
 slack/                 Slack client: install (OAuth v2), send, webhooks, revoke, event signatures
 mail/mailtest/         the conformance suite every mail provider runs

@@ -3,7 +3,10 @@
 // schema property has no matching json tag here, or the other way round.
 package packet
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Address is an email address with an optional display name.
 type Address struct {
@@ -49,6 +52,71 @@ type RecentMailRequested struct {
 type RecentMail struct {
 	Folder   string          `json:"folder"`
 	Messages []EmailReceived `json:"messages"`
+}
+
+// MailListRequested asks mail-list for the emails of a time window. Zero
+// values use the node's settings; after and before are RFC 3339 times.
+type MailListRequested struct {
+	After         string   `json:"after,omitempty"`
+	Before        string   `json:"before,omitempty"`
+	Limit         int      `json:"limit,omitempty"`
+	Folder        string   `json:"folder,omitempty"`
+	ExcludeLabels []string `json:"excludeLabels,omitempty"`
+}
+
+// MailList is the emails of a window, in the order asked. More says the
+// window may hold others the limit left out.
+type MailList struct {
+	Folder   string          `json:"folder"`
+	Messages []EmailReceived `json:"messages"`
+	More     bool            `json:"more"`
+}
+
+// MailBatchRequested is a list of changes to the owner's mailbox, applied
+// in order by mail-batch. Each change's key is IdempotencyKey, its position
+// and its op, so a retried batch repeats none of them.
+type MailBatchRequested struct {
+	Changes        []MailBatchChange `json:"changes"`
+	IdempotencyKey string            `json:"idempotencyKey"`
+}
+
+// MailBatchChange is one change: move the email to a folder ("Archive"
+// archives it), label it, or save a reply draft in its thread. A change may
+// carry fields of its own for the flow (a line the person read); mail-batch
+// ignores them.
+type MailBatchChange struct {
+	MessageID string `json:"messageId"`
+	Op        string `json:"op"` // move · label · draft
+	Folder    string `json:"folder,omitempty"`
+	Label     string `json:"label,omitempty"`
+	BodyText  string `json:"bodyText,omitempty"`
+}
+
+// UnmarshalJSON reads a change and ignores fields it doesn't know (a change
+// comes from a list the flow built for the person), so the strict decode of
+// the request stops at the list.
+func (c *MailBatchChange) UnmarshalJSON(b []byte) error {
+	type plain MailBatchChange
+	var p plain
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	*c = MailBatchChange(p)
+	return nil
+}
+
+// MailBatchDone says what mail-batch did: how many changes went through,
+// and the ones that failed with a code (never the email's content).
+type MailBatchDone struct {
+	Changed int               `json:"changed"`
+	Drafts  int               `json:"drafts"`
+	Failed  []MailBatchFailed `json:"failed"`
+}
+
+type MailBatchFailed struct {
+	MessageID string `json:"messageId"`
+	Op        string `json:"op"`
+	Code      string `json:"code"`
 }
 
 type ThreadMessage struct {
@@ -135,6 +203,69 @@ type BusySlots struct {
 	Start time.Time  `json:"start"`
 	End   time.Time  `json:"end"`
 	Busy  []BusySlot `json:"busy"`
+}
+
+// CalendarEvents is what flowdsl/calendar-list-events returns: the events
+// of the owner's own calendars that overlap [Start, End), earliest first.
+// Calendars lists the calendar ids read. Truncated is true when there were
+// more events than the node's maxEvents; the earliest ones are kept.
+type CalendarEvents struct {
+	Start     time.Time       `json:"start"`
+	End       time.Time       `json:"end"`
+	TimeZone  string          `json:"timeZone,omitempty"`
+	Calendars []string        `json:"calendars"`
+	Events    []CalendarEvent `json:"events"`
+	Truncated bool            `json:"truncated,omitempty"`
+}
+
+// CalendarEvent is one event (one occurrence of a recurring one). A private
+// event carries only its id, calendar, times, showAs and myResponse: its
+// title, place, people and text are never read into the packet.
+//
+// Title, Location, Attendees and Description are text other people wrote
+// (an invitation is text from outside): a host screens them before a model
+// sees them.
+type CalendarEvent struct {
+	EventID    string `json:"eventId"`
+	CalendarID string `json:"calendarId"`
+	// Start and End are instants. For an all-day event they are the first
+	// instants of its first day and of the day after its last day, in the
+	// range's time zone; StartDate and EndDate name those days (EndDate is
+	// exclusive, as Google and Graph write it).
+	Start     time.Time `json:"start"`
+	End       time.Time `json:"end"`
+	AllDay    bool      `json:"allDay,omitempty"`
+	StartDate string    `json:"startDate,omitempty"`
+	EndDate   string    `json:"endDate,omitempty"`
+	Private   bool      `json:"private"`
+	// ShowAs: busy, free, tentative, outOfOffice or workingElsewhere.
+	ShowAs string `json:"showAs"`
+	// MyResponse is the owner's answer: organizer, accepted, tentative,
+	// declined or none (not answered).
+	MyResponse    string     `json:"myResponse"`
+	Title         string     `json:"title,omitempty"`
+	Location      string     `json:"location,omitempty"`
+	Organizer     *Address   `json:"organizer,omitempty"`
+	Attendees     []Attendee `json:"attendees,omitempty"`
+	AttendeeCount int        `json:"attendeeCount,omitempty"`
+	// OnlineMeeting says the event has a video call. The join link is never
+	// returned: it lets anyone who has it into the call.
+	OnlineMeeting bool   `json:"onlineMeeting,omitempty"`
+	Recurring     bool   `json:"recurring,omitempty"`
+	SeriesID      string `json:"seriesId,omitempty"`
+	// Description is the event's text, plain, cut to the node's
+	// maxDescriptionChars. Only when the node's includeDescription is on.
+	Description string `json:"description,omitempty"`
+	WebLink     string `json:"webLink,omitempty"`
+}
+
+// Attendee is a guest other than the owner. Response: accepted, tentative,
+// declined or none.
+type Attendee struct {
+	Name     string `json:"name,omitempty"`
+	Address  string `json:"address"`
+	Response string `json:"response"`
+	Optional bool   `json:"optional,omitempty"`
 }
 
 // EventRequested is an event a flow proposes. An approval step adds the

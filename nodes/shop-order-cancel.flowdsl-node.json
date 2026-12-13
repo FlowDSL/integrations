@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/shop-order-cancel",
   "name": "Shop: cancel an order",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Cancels a customer's order after the owner's OK: only the asker's own order, and never one that is paid or shipped. Never refunds.",
   "description": "Refuses any packet without the owner's approval. Finds the order by number and keeps it only when its email is the asker's (the order lookup's buyer check); otherwise nothing changes. An order that is invoiced (paid), partly or fully shipped, complete, on hold or in payment review is refused with that reason: it needs a refund or a return, which the owner makes by hand. Otherwise the shop is asked to cancel; the shop may still decline. Cancelling twice changes nothing (already).",
   "kind": "action",
@@ -155,6 +155,7 @@
   },
   "published": false,
   "x-providers": {
+    "prestashop": "planned",
     "magento": "planned"
   }
 }

@@ -24,6 +24,9 @@ const Source = "github.com/flowdsl/integrations"
 func Set() component.Set {
 	return component.Set{Source: Source, Nodes: []component.Node{
 		{ID: "flowdsl/mail-list-recent", Input: component.FieldsOf(packet.RecentMailRequested{}), New: build("flowdsl/mail-list-recent")},
+		{ID: "flowdsl/mail-list", Input: component.FieldsOf(packet.MailListRequested{}), New: build("flowdsl/mail-list")},
+		{ID: "flowdsl/mail-batch", Input: component.FieldsOf(packet.MailBatchRequested{}), New: build("flowdsl/mail-batch"),
+			Effect: component.EffectWrite, DryRunVerb: "change", Change: "changed", Check: CheckBatch},
 		{ID: "flowdsl/mail-get-thread", Input: component.FieldsOf(packet.EmailReceived{}), New: build("flowdsl/mail-get-thread")},
 		{ID: "flowdsl/mail-label", Input: component.FieldsOf(packet.MailChangeRequested{}), New: build("flowdsl/mail-label"),
 			Effect: component.EffectWrite, DryRunVerb: "label", Check: component.RequireFields("flowdsl/mail-label", "label")},
@@ -36,6 +39,7 @@ func Set() component.Set {
 		{ID: "flowdsl/mail-forward", Input: component.FieldsOf(packet.ForwardApproved{}), New: build("flowdsl/mail-forward"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "forward", Change: "forwarded"},
 		{ID: "flowdsl/calendar-freebusy", Input: component.FieldsOf(packet.TimeRange{}), New: build("flowdsl/calendar-freebusy")},
+		{ID: "flowdsl/calendar-list-events", Input: component.FieldsOf(packet.TimeRange{}), New: build("flowdsl/calendar-list-events")},
 		{ID: "flowdsl/calendar-create-event", Input: component.FieldsOf(packet.EventApproved{}), New: build("flowdsl/calendar-create-event"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "create_event", Change: "event_created"},
 		{ID: "flowdsl/calendar-respond", Input: component.FieldsOf(packet.EventResponseApproved{}), New: build("flowdsl/calendar-respond"),
