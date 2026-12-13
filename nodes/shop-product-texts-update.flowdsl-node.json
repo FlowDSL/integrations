@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/shop-product-texts-update",
   "name": "Shop: save product texts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Saves approved changes to a product's name, descriptions or SEO fields in one store view, only if the shop still holds what the owner saw.",
   "description": "Refuses any packet without the owner's approval. Reads the product again first: a field whose value is no longer what the owner saw (was) is a conflict, and then nothing is saved. Values already saved are unchanged; the rest are saved in one request with the changed fields only. The store view is a code, or empty for the values every store view shares (Magento's \"all\").",
   "kind": "action",
@@ -228,6 +228,7 @@
   },
   "published": false,
   "x-providers": {
+    "prestashop": "planned",
     "magento": "planned"
   }
 }

@@ -1,0 +1,59 @@
+# Source for nodes/crm-company-find.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json. x-key-scopes must equal hubspot.Scopes (a test checks).
+id: flowdsl/crm-company-find
+name: 'CRM: find a company'
+version: 0.1.0
+summary: Finds companies in the owner's CRM by web domain, or by the domain of an email address. Never looks up a personal
+  mail domain.
+description: Searches companies whose domain property is the domain given (example.com, a web address, or an email's domain).
+  Returns name, domain, industry, lifecycle stage and a link, for up to maxCompanies companies; match says one, several or
+  none. A personal mail domain (gmail.com, outlook.com, …) says nothing about a company and is never looked up (match personal_domain).
+  HubSpot's search may miss a company added in the last few seconds. Changes nothing.
+kind: integration
+language: go
+icon: building-2
+color: '#FF7A59'
+tags:
+- crm
+- companies
+- read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CrmCompanyFind
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: CompanyLookupRequested
+  description: A domain, or an email whose domain is used.
+outputs:
+- name: CompanyLookup
+  description: The companies with that domain.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: CRM
+      x-profile-kind: crm-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected CRM this node reads. The host lists the owner's crm-account profiles whose access allows
+        it.
+    maxCompanies:
+      type: integer
+      title: Most companies
+      minimum: 1
+      maximum: 10
+      default: 3
+      description: At most this many companies in the answer.
+      x-ui:
+        order: 1
+published: false
+x-providers:
+  hubspot: planned
+x-key-scopes:
+  hubspot:
+  - crm.objects.companies.read

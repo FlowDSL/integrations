@@ -1,0 +1,171 @@
+{
+  "id": "flowdsl/crm-note-add",
+  "name": "CRM: add a note",
+  "version": "0.1.0",
+  "summary": "After the owner's OK, adds a plain-text note to a contact, a deal or both. Adds it once.",
+  "description": "Refuses any packet without the owner's approval and an idempotency key. The text is saved as plain text (escaped, so nothing in it becomes a link or markup), with a short reference on its last line made from the idempotency key. Before adding, the node looks for that reference among the notes on the contact (or deal); found, nothing is added (already). A contact or deal that is gone is refused. A note on a deal may need the deals scopes too (hubspot.DealNoteScopes). Never changes or deletes a note.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "notebook-pen",
+  "color": "#FF7A59",
+  "tags": [
+    "crm",
+    "notes",
+    "write",
+    "approval"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.CrmNoteAdd",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "NoteApproved",
+      "description": "The text, the contact or deal, and the owner's approval.",
+      "schema": {
+        "title": "NoteApproved",
+        "description": "Add a note to a contact, a deal or both, after the owner's OK. The text is saved as plain text.",
+        "type": "object",
+        "required": [
+          "text",
+          "approval",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "dealId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened (the email or meeting). Default: the approval's time."
+          },
+          "approval": {
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "Proof that the account owner approved this send. Nodes that send in the owner's name refuse a packet without it.",
+            "properties": {
+              "by": {
+                "type": "string",
+                "description": "Who approved (user id in the host)."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Host's approval record id."
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "NoteAdded",
+      "description": "added or already, with the note's id.",
+      "schema": {
+        "title": "NoteAdded",
+        "description": "added: the note is new; already: a note with this approval's reference was found, nothing was added.",
+        "type": "object",
+        "required": [
+          "outcome",
+          "noteId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "added",
+              "already"
+            ]
+          },
+          "noteId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "contactId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "dealId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "The short reference at the note's end."
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "CRM",
+        "x-profile-kind": "crm-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected CRM this node changes, after the owner's OK. The host lists the owner's crm-account profiles whose access allows it."
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "hubspot": "planned"
+  },
+  "x-key-scopes": {
+    "hubspot": [
+      "crm.objects.contacts.read",
+      "crm.objects.contacts.write"
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/MailListRequested.schema.json",
+  "title": "MailListRequested",
+  "description": "Asks for the emails of a folder received in a time window. Fields left out use the node's settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "after": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Received at or after this time. Left out: no lower bound."
+    },
+    "before": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Received before this time. Left out: no upper bound."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "description": "How many emails at most."
+    },
+    "folder": {
+      "type": "string",
+      "description": "Folder name, e.g. Inbox."
+    },
+    "excludeLabels": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "description": "Leave out emails that carry any of these labels (as mail-label sets them)."
+    }
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "id": "flowdsl/billing-payments-recent",
+  "name": "Billing: a customer's recent payments",
+  "version": "0.1.0",
+  "summary": "One customer's payments since a time, newest first: amount, refunded, status, disputed. Never charges or refunds.",
+  "description": "Reads a customer's payments (Stripe: charges, charge_read) made since the time asked or the lookback. Each carries its id, amount, amount refunded, status (succeeded, pending, failed), whether fully refunded or disputed, its date and payment intent id. No card, bank or wallet details, no billing details, no receipt link and no description. Read-only: never creates, changes, refunds, pays, cancels or sends anything.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "credit-card",
+  "color": "#635BFF",
+  "tags": [
+    "billing",
+    "payments",
+    "owner",
+    "read",
+    "charges"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.BillingPaymentsRecent",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "PaymentsRequested",
+      "description": "The customer, and optionally since when.",
+      "schema": {
+        "title": "PaymentsRequested",
+        "description": "Asks billing-payments-recent for one customer's payments since a time (empty: the node's lookback).",
+        "type": "object",
+        "required": [
+          "customerId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The provider's customer id, e.g. from billing-customer-find."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "Payments",
+      "description": "The customer's payments, newest first.",
+      "schema": {
+        "title": "Payments",
+        "description": "One customer's payments, newest first, read-only.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "livemode",
+          "customerId",
+          "since",
+          "payments",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "customerId": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "As asked."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payments": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "amount",
+                "refunded",
+                "status",
+                "fullyRefunded",
+                "disputed",
+                "createdAt"
+              ],
+              "additionalProperties": false,
+              "description": "A payment (Stripe: a charge) as a flow may see it: no card, bank or wallet details, no billing address, no receipt link, no description.",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Stripe: ch_... or py_..."
+                },
+                "amount": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "refunded": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "succeeded",
+                    "pending",
+                    "failed"
+                  ]
+                },
+                "fullyRefunded": {
+                  "type": "boolean"
+                },
+                "disputed": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "paymentIntentId": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Stripe: pi_..."
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Billing account",
+        "description": "The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the owner's billing-account profiles here.",
+        "x-profile-kind": "billing-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "lookbackDays": {
+        "type": "integer",
+        "title": "Payments of the last (days)",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 365,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "maxPayments": {
+        "type": "integer",
+        "title": "At most (payments)",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 50,
+        "x-ui": {
+          "order": 2
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "stripe": "planned"
+  }
+}

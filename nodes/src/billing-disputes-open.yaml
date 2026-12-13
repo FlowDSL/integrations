@@ -1,0 +1,67 @@
+# Source for nodes/billing-disputes-open.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/billing-disputes-open
+name: 'Billing: open disputes'
+version: 0.1.0
+summary: Disputes still open, the soonest answer-by first, with which need the owner's response. Never answers a dispute.
+description: >-
+  Reads the disputes made in the period (Stripe: dispute_read; default the last 120 days) and keeps those still open
+  (warning or needs response, under review, appeal). Each carries its id, the disputed payment, amount, status, reason,
+  whether the owner has to respond, by when, and whether evidence was given. Never the evidence, the customer's words or
+  card details. The owner answers in the provider's dashboard. Read-only: never creates, changes, refunds, pays, cancels
+  or sends anything.
+kind: integration
+language: go
+icon: shield-alert
+color: '#635BFF'
+tags:
+  - billing
+  - payments
+  - owner
+  - read
+  - disputes
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.BillingDisputesOpen
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: BillingPeriodRequested
+    description: The period to read; empty uses the node's lookback.
+outputs:
+  - name: OpenDisputes
+    description: The open disputes.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Billing account
+      description: >-
+        The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the
+        owner's billing-account profiles here.
+      x-profile-kind: billing-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    lookbackDays:
+      type: integer
+      title: Disputes made in the last (days)
+      default: 120
+      minimum: 1
+      maximum: 365
+      x-ui:
+        order: 1
+    maxDisputes:
+      type: integer
+      title: At most (disputes)
+      default: 50
+      minimum: 1
+      maximum: 200
+      x-ui:
+        order: 2
+published: false
+x-providers:
+  stripe: planned

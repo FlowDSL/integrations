@@ -1,0 +1,244 @@
+{
+  "id": "flowdsl/billing-refunds-list",
+  "name": "Billing: refunds",
+  "version": "0.1.0",
+  "summary": "Refunds made in the period, those needing attention (requires action, failed), and the succeeded ones per currency. Never refunds.",
+  "description": "Reads the refunds made in the period (Stripe: refunds, read with charge_read; default the last 30 days). Each carries its id, the payment it refunds, amount, status, reason and failure reason. needsAttention counts refunds that require action or failed; succeeded refunds are totalled per currency, never across currencies. No description, metadata or destination details. Read-only: never creates, changes, refunds, pays, cancels or sends anything.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "receipt",
+  "color": "#635BFF",
+  "tags": [
+    "billing",
+    "payments",
+    "owner",
+    "read",
+    "refunds"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.BillingRefundsList",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "BillingPeriodRequested",
+      "description": "The period to read; empty uses the node's lookback.",
+      "schema": {
+        "title": "BillingPeriodRequested",
+        "description": "Bounds a read of refunds or disputes by when they were made. Empty: the node's lookback, until now.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: now."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "Refunds",
+      "description": "The refunds of the period.",
+      "schema": {
+        "title": "Refunds",
+        "description": "The refunds made in the period, newest first, read-only. needsAttention counts those requiring action or failed. succeeded is totalled per currency. Nothing here refunds anything.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "livemode",
+          "since",
+          "until",
+          "refunds",
+          "needsAttention",
+          "succeeded",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refunds": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "amount",
+                "status",
+                "createdAt"
+              ],
+              "additionalProperties": false,
+              "description": "A refund as a flow may see it: no description, metadata or destination details.",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Stripe: re_..."
+                },
+                "chargeId": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "The payment refunded."
+                },
+                "paymentIntentId": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Stripe: pi_..."
+                },
+                "amount": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "requires_action",
+                    "succeeded",
+                    "failed",
+                    "canceled"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "As the provider names it, e.g. requested_by_customer, duplicate, fraudulent."
+                },
+                "failureReason": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "As the provider names it, when status is failed."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "needsAttention": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "succeeded": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "amount"
+              ],
+              "additionalProperties": false,
+              "description": "An amount as the shop reports it, in decimal text (never a float).",
+              "properties": {
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "maxLength": 30
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$",
+                  "description": "ISO 4217, when the shop says."
+                }
+              }
+            },
+            "description": "Succeeded refunds, per currency."
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Billing account",
+        "description": "The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the owner's billing-account profiles here.",
+        "x-profile-kind": "billing-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "lookbackDays": {
+        "type": "integer",
+        "title": "Refunds of the last (days)",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 180,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "maxRefunds": {
+        "type": "integer",
+        "title": "At most (refunds)",
+        "default": 100,
+        "minimum": 1,
+        "maximum": 500,
+        "x-ui": {
+          "order": 2
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "stripe": "planned"
+  }
+}

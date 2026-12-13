@@ -1,0 +1,44 @@
+# Source for nodes/teams-send.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/teams-send
+name: "Microsoft Teams: send message"
+version: 0.1.0
+summary: Posts, as the owner, to the Teams channel or group chat they linked.
+description: >-
+  Posts the text through Microsoft Graph with the owner's delegated token, so the message appears as written by
+  the owner, never by a bot: in a channel of a team they are a member of (ChannelMessage.Send) or in a group chat
+  they are in (ChatMessage.Send). Work and school accounts only. The title is bold, the text escaped HTML with its
+  line breaks, the link last; markup in the text shows as typed, and a text longer than 12000 characters is cut.
+  The text leaves the host for Microsoft's servers and stays in the team or chat. Graph has no idempotency key: the
+  runtime's idempotency store keeps a sent message from being sent again, but a timeout after Graph accepted it
+  can repeat it. A deleted channel or chat, or one the owner left, fails as PERMANENT and the host is told to link
+  it again; a 401 asks the host to reconnect the account; throttling is waited out up to 30 seconds, then fails as
+  RATE_LIMITED.
+kind: action
+language: go
+icon: send
+color: "#5059C9"
+tags: [chat, microsoft-teams, notify]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.TeamsSend
+  supports: [proc, grpc]
+inputs:
+  - name: ChatMessageRequested
+    description: The message to send. silent has no effect on Teams.
+outputs:
+  - name: ChatMessageSent
+    description: What was delivered.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Channel or chat
+      description: The Teams channel or group chat this node posts to, as the owner. The host lists the owner's linked chat-account profiles here.
+      x-profile-kind: chat-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+published: false
+x-providers:
+  microsoft-365: planned

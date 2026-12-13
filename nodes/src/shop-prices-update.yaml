@@ -2,13 +2,15 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-prices-update
 name: 'Shop: save prices'
-version: 0.1.0
+version: 0.2.0
 summary: Saves approved base and special prices, only if every price is still what the owner saw; if any changed, nothing
   is saved.
 description: 'Refuses any packet without the owner''s approval. Reads the prices again first: any price that is no longer
   what the owner saw is a conflict, and then nothing is saved. Prices already at the new value are unchanged. Base prices
   are saved at the price every website shares; a special price needs its from and to dates. A shop that keeps prices per website
-  is refused. The shop''s own refusals are listed in failed. At most 200 changes.'
+  is refused. With a price list (PrestaShop: a customer group''s id), the group''s own prices are saved and the product''s
+  own price is untouched; a product where the group also has a discount is listed in failed. The shop''s own refusals are
+  listed in failed. At most 200 changes.'
 kind: action
 language: go
 icon: badge-dollar-sign
@@ -47,4 +49,5 @@ settingsSchema:
         whose access allows it.
 published: false
 x-providers:
+  prestashop: planned
   magento: planned

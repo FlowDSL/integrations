@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/Payments.schema.json",
+  "title": "Payments",
+  "description": "One customer's payments, newest first, read-only.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "livemode",
+    "customerId",
+    "since",
+    "payments",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "livemode": {
+      "type": "boolean"
+    },
+    "customerId": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "As asked."
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payments": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "amount",
+          "refunded",
+          "status",
+          "fullyRefunded",
+          "disputed",
+          "createdAt"
+        ],
+        "additionalProperties": false,
+        "description": "A payment (Stripe: a charge) as a flow may see it: no card, bank or wallet details, no billing address, no receipt link, no description.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Stripe: ch_... or py_..."
+          },
+          "amount": {
+            "$ref": "_defs.json#/Money"
+          },
+          "refunded": {
+            "$ref": "_defs.json#/Money"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "pending",
+              "failed"
+            ]
+          },
+          "fullyRefunded": {
+            "type": "boolean"
+          },
+          "disputed": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paymentIntentId": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Stripe: pi_..."
+          }
+        }
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

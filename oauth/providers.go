@@ -62,6 +62,12 @@ type ScopeTable struct {
 	// Implies lists scopes covered by a broader one, e.g. Mail.ReadWrite
 	// implies Mail.Read, so asking for both is pointless.
 	Implies map[string][]string
+	// NotOffered lists scopes a node needs that a host does not ask for
+	// until it has turned the node's capability on (connect.ProviderInfo
+	// Pending): scope → why. For hosts and tools that print a consent
+	// screen or a verification list, so a scope that is built but held
+	// back is never put there by accident.
+	NotOffered map[string]string
 }
 
 // For returns the scopes for a set of node ids: Base plus each node's
@@ -112,6 +118,8 @@ var MicrosoftGraph = ScopeTable{
 		"flowdsl/mail-new":              {"Mail.Read"},
 		"flowdsl/mail-get-thread":       {"Mail.Read"},
 		"flowdsl/mail-list-recent":      {"Mail.Read"},
+		"flowdsl/mail-list":             {"Mail.Read"},
+		"flowdsl/mail-batch":            {"Mail.ReadWrite"},
 		"flowdsl/mail-label":            {"Mail.ReadWrite"},
 		"flowdsl/mail-move":             {"Mail.ReadWrite"},
 		"flowdsl/mail-draft":            {"Mail.ReadWrite"},
@@ -120,6 +128,14 @@ var MicrosoftGraph = ScopeTable{
 		"flowdsl/calendar-freebusy":     {"Calendars.ReadBasic"},
 		"flowdsl/calendar-create-event": {"Calendars.ReadWrite"},
 		"flowdsl/calendar-respond":      {"Calendars.ReadWrite"},
+		// Read is the narrowest scope with titles, guests and bodies
+		// (ReadBasic has none of them). Not Calendars.Read.Shared: only the
+		// owner's own calendars are read.
+		"flowdsl/calendar-list-events": {"Calendars.Read"},
+		// teams-send posts to a channel or to a chat, as the person. Graph has
+		// one scope for each; a host that knows which can ask for that one
+		// only (TeamsChannelScopes, TeamsChatScopes).
+		"flowdsl/teams-send": {"ChannelMessage.Send", "ChatMessage.Send"},
 	},
 	Implies: map[string][]string{
 		"Mail.ReadWrite":      {"Mail.Read"},
@@ -128,10 +144,21 @@ var MicrosoftGraph = ScopeTable{
 	},
 }
 
+// TeamsChannelScopes are what a host asks for, on top of a Microsoft 365
+// connection's own, to let the person pick one of their teams' channels and
+// post there (delegated; none needs an administrator's consent).
+var TeamsChannelScopes = []string{"Team.ReadBasic.All", "Channel.ReadBasic.All", "ChannelMessage.Send"}
+
+// TeamsChatScopes are what a host asks for to let the person pick one of
+// their group chats and post there.
+var TeamsChatScopes = []string{"Chat.ReadBasic", "ChatMessage.Send"}
+
 // GoogleWorkspace is the scope table for the same nodes on Gmail and Google
 // Calendar. The gmail package implements the mail nodes; the gcal package
-// implements calendar-freebusy and calendar-create-event (calendar-respond is
-// not built for Google yet). calendar.events is asked for only by an
+// implements calendar-freebusy, calendar-list-events and calendar-create-event
+// (calendar-respond is not built for Google yet). calendar.events.readonly is
+// asked for only by an installation that lists events, and connect.Providers
+// keeps Google's "events" Pending like "write". calendar.events is asked for only by an
 // installation that uses calendar-create-event, and connect.Providers keeps
 // Google's "write" Pending until Google has reviewed the scope. gmail.readonly, gmail.modify and
 // gmail.compose are restricted scopes: public use needs Google's app
@@ -143,6 +170,8 @@ var GoogleWorkspace = ScopeTable{
 		"flowdsl/mail-new":         {"https://www.googleapis.com/auth/gmail.readonly"},
 		"flowdsl/mail-get-thread":  {"https://www.googleapis.com/auth/gmail.readonly"},
 		"flowdsl/mail-list-recent": {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-list":        {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-batch":       {"https://www.googleapis.com/auth/gmail.modify"},
 		"flowdsl/mail-label":       {"https://www.googleapis.com/auth/gmail.modify"},
 		"flowdsl/mail-move":        {"https://www.googleapis.com/auth/gmail.modify"},
 		// compose manages drafts and sends; reading the original (a reply's
@@ -154,6 +183,25 @@ var GoogleWorkspace = ScopeTable{
 		"flowdsl/calendar-freebusy":     {"https://www.googleapis.com/auth/calendar.freebusy"},
 		"flowdsl/calendar-create-event": {"https://www.googleapis.com/auth/calendar.events"},
 		"flowdsl/calendar-respond":      {"https://www.googleapis.com/auth/calendar.events"},
+		// events.readonly, not events.owned.readonly (narrower, accepted by
+		// REST events.list): Google's Calendar MCP list_events accepts only
+		// calendar, calendar.readonly, calendar.events and
+		// calendar.events.readonly, and the provider moves to MCP (ADR-027
+		// in UseCoded/coded). Own calendars only is enforced in gcal by the
+		// accessRole events.list returns.
+		"flowdsl/calendar-list-events": {"https://www.googleapis.com/auth/calendar.events.readonly"},
+		// Google Sheets: drive.file only, never spreadsheets, drive or
+		// drive.readonly. With drive.file Google lets the app open only the
+		// files the person picked in the Google Picker (or the app made);
+		// the sheets package also refuses any spreadsheet not on the
+		// account's picked list. Asked for on a spreadsheet-account, a
+		// connection of its own: its token carries no mail or calendar
+		// scope, so it can be handed to the Picker in the browser.
+		"flowdsl/sheets-read-rows":  {"https://www.googleapis.com/auth/drive.file"},
+		"flowdsl/sheets-append-row": {"https://www.googleapis.com/auth/drive.file"},
+	},
+	NotOffered: map[string]string{
+		"https://www.googleapis.com/auth/drive.file": "Google Sheets (spreadsheet-account) is pending: a host asks for drive.file only after adding it to its consent screen, setting up the Google Picker and turning the capability on.",
 	},
 	Implies: map[string][]string{
 		// Google accepts gmail.modify on every method gmail.compose and
@@ -161,7 +209,7 @@ var GoogleWorkspace = ScopeTable{
 		// installation that labels or moves and also drafts asks for one Gmail
 		// scope, not two.
 		"https://www.googleapis.com/auth/gmail.modify":    {"https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"},
-		"https://www.googleapis.com/auth/calendar.events": {"https://www.googleapis.com/auth/calendar.freebusy"},
+		"https://www.googleapis.com/auth/calendar.events": {"https://www.googleapis.com/auth/calendar.freebusy", "https://www.googleapis.com/auth/calendar.events.readonly"},
 	},
 }
 

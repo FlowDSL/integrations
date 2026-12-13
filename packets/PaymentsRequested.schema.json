@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/PaymentsRequested.schema.json",
+  "title": "PaymentsRequested",
+  "description": "Asks billing-payments-recent for one customer's payments since a time (empty: the node's lookback).",
+  "type": "object",
+  "required": [
+    "customerId"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "customerId": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "The provider's customer id, e.g. from billing-customer-find."
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

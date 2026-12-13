@@ -1,0 +1,216 @@
+{
+  "id": "flowdsl/sheets-read-rows",
+  "name": "Google Sheets: read rows",
+  "version": "0.1.0",
+  "summary": "Reads the rows of one sheet of a spreadsheet the owner picked, never changes it.",
+  "description": "Reads up to maxRows rows of one sheet (tab), as the sheet shows them: formulas are never returned, only what they show. The header row comes apart, and rows with no text are left out; more and nextRow tell whether the sheet goes on. Only a spreadsheet the owner picked for the account in the Google Picker is read: the spreadsheet and the tab are settings, never fields of the input, and any other spreadsheet is refused before a request. Cell texts are written by whoever can edit the spreadsheet (text from outside when it is shared): screen them before a model sees them.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "table",
+  "color": "#0F9D58",
+  "tags": [
+    "sheets",
+    "spreadsheet",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.SheetsReadRows",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "SheetRowsRequested",
+      "description": "Where to start; by default the first row after the header.",
+      "schema": {
+        "title": "SheetRowsRequested",
+        "description": "Asks for the rows of the sheet the node's settings name. The spreadsheet and the sheet are settings, never fields here.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fromRow": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "The sheet's row number of the first row to read. Default: the first row after the header row."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "SheetRows",
+      "description": "The rows, in sheet order, each with its row number.",
+      "schema": {
+        "title": "SheetRows",
+        "description": "Rows of one sheet, as the sheet shows them (never formulas). Cell texts are written by whoever can edit the spreadsheet: text from outside, to screen before a model sees it.",
+        "type": "object",
+        "required": [
+          "spreadsheetId",
+          "sheet",
+          "rows",
+          "more",
+          "cellsCut"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "spreadsheetId": {
+            "type": "string"
+          },
+          "sheet": {
+            "type": "string",
+            "description": "The sheet's (tab's) name."
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "description": "The header row's cells from column A, when the node reads one."
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "required": [
+                "row",
+                "values"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The row's number in the sheet."
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "description": "Cells from column A, as shown; empty cells at the end are left out."
+                }
+              }
+            },
+            "description": "Rows in sheet order. Rows with no text in any cell are left out."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "The sheet has rows after the last one returned."
+          },
+          "nextRow": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "When more is true: the row number to read from next."
+          },
+          "cellsCut": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Cells whose text was longer than the node's limit and was cut."
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account",
+      "spreadsheetId",
+      "sheet"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Google Sheets account",
+        "description": "The connected Google Sheets account. It reaches only the spreadsheets the owner picked with it.",
+        "x-profile-kind": "spreadsheet-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "spreadsheetId": {
+        "type": "string",
+        "title": "Spreadsheet",
+        "description": "Set when the owner picks the spreadsheet in the Google Picker; nobody types it. Must be one of the account's picked spreadsheets.",
+        "pattern": "^[A-Za-z0-9_-]{10,200}$",
+        "x-picked-file": "application/vnd.google-apps.spreadsheet",
+        "readOnly": true,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "sheet": {
+        "type": "string",
+        "title": "Sheet",
+        "description": "The tab's name, as shown at the bottom of the spreadsheet.",
+        "minLength": 1,
+        "maxLength": 100,
+        "x-ui": {
+          "order": 2
+        }
+      },
+      "headerRow": {
+        "type": "boolean",
+        "title": "First row holds the column names",
+        "default": true,
+        "x-ui": {
+          "order": 3
+        }
+      },
+      "maxRows": {
+        "type": "integer",
+        "title": "Most rows per read",
+        "default": 100,
+        "minimum": 1,
+        "maximum": 1000,
+        "x-ui": {
+          "order": 4
+        }
+      },
+      "maxColumns": {
+        "type": "integer",
+        "title": "Columns to read from A",
+        "default": 26,
+        "minimum": 1,
+        "maximum": 100,
+        "x-ui": {
+          "order": 5
+        }
+      },
+      "maxCellChars": {
+        "type": "integer",
+        "title": "Most characters kept per cell",
+        "default": 1000,
+        "minimum": 1,
+        "maximum": 10000,
+        "x-ui": {
+          "order": 6
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "google": [
+      "https://www.googleapis.com/auth/drive.file"
+    ]
+  },
+  "x-providers": {
+    "google": "planned"
+  }
+}

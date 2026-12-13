@@ -34,6 +34,7 @@ import (
 	// Providers register themselves for their account provider name.
 	_ "github.com/flowdsl/integrations/gcal"
 	_ "github.com/flowdsl/integrations/gmail"
+	_ "github.com/flowdsl/integrations/hubspot"
 	_ "github.com/flowdsl/integrations/imapsmtp"
 	_ "github.com/flowdsl/integrations/magento"
 	_ "github.com/flowdsl/integrations/msgraph"
@@ -60,19 +61,24 @@ type Handler interface {
 // New returns every handler in this package, keyed by manifest id.
 func New(d Deps) map[string]Handler {
 	hs := []Handler{
-		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
+		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailList{deps: d}, &MailBatch{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
-		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d},
+		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d}, &CalendarListEvents{deps: d},
 		&ShopOrderLookup{deps: d},
 		&ShopOrdersReview{reportNode: reportNode{deps: d}}, &ShopStockLow{reportNode: reportNode{deps: d}},
 		&ShopSalesSummary{reportNode{deps: d}}, &ShopReturnsList{reportNode{deps: d}}, &ShopCompanyAccounts{reportNode{deps: d}},
-		&TelegramSend{deps: d},
+		&TelegramSend{deps: d}, &SlackSend{deps: d}, &TeamsSend{deps: d},
 		&ShopShippingDigest{reportNode: reportNode{deps: d}}, &ShopRefundsList{reportNode: reportNode{deps: d}}, &ShopInvoiceLookup{deps: d},
 		&ShopSlowMovers{reportNode: reportNode{deps: d}}, &ShopCatalogGaps{reportNode: reportNode{deps: d}}, &ShopCouponCheck{reportNode: reportNode{deps: d}},
 		&ShopCartsLeft{reportNode: reportNode{deps: d}}, &ShopOrderPace{reportNode: reportNode{deps: d}},
 		&ShopRiskyOrders{shopNode: shopNode{deps: d}}, &ShopProductTexts{shopNode{deps: d}}, &ShopProductImages{shopNode{deps: d}},
 		&ShopPricesRead{shopNode{deps: d}}, &ShopOrderCancel{shopNode{deps: d}}, &ShopOrderHold{shopNode{deps: d}},
 		&ShopProductTextsUpdate{shopNode{deps: d}}, &ShopImageAltUpdate{shopNode{deps: d}}, &ShopPricesUpdate{shopNode{deps: d}},
+		&BillingInvoices{billingNode: billingNode{deps: d}}, &BillingCustomerFind{billingNode: billingNode{deps: d}},
+		&BillingPaymentsRecent{billingNode: billingNode{deps: d}}, &BillingRefundsList{billingNode: billingNode{deps: d}}, &BillingDisputesOpen{billingNode: billingNode{deps: d}},
+		&CrmContactFind{crmNode{deps: d}}, &CrmCompanyFind{crmNode: crmNode{deps: d}}, &CrmOpenDeals{crmNode: crmNode{deps: d}},
+		&CrmContactSave{crmNode{deps: d}}, &CrmNoteAdd{crmNode{deps: d}},
+		&SheetsReadRows{deps: d}, &SheetsAppendRow{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {
@@ -184,7 +190,7 @@ func classify(ctx context.Context, d Deps, profileID string, err error) error {
 		return node.NewNodeError(node.ErrCodePermanent, "the account needs connecting again", err)
 	case errors.Is(err, connect.ErrNotApproved):
 		return node.NewNodeError(node.ErrCodePermanent, "refused: the owner has not approved this", err)
-	case errors.As(err, new(*calendar.InvalidError)):
+	case errors.As(err, new(*calendar.InvalidError)), errors.As(err, new(*calendar.NotOwnedError)):
 		return node.NewNodeError(node.ErrCodeValidation, err.Error(), err)
 	case errors.Is(err, mail.ErrNoReplyRecipient):
 		return node.NewNodeError(node.ErrCodeValidation, "input DraftRequested: no to, and the original has no Reply-To or sender", err)

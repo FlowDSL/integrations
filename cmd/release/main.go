@@ -79,9 +79,17 @@ type ScopesDoc struct {
 
 // ProviderTable is one provider's scope table.
 type ProviderTable struct {
+	// Kinds are the profile kinds signed in with this provider, offered or
+	// pending (connect.Providers): a node of one of these kinds needs an
+	// entry in Nodes.
+	Kinds   []string            `json:"kinds"`
 	Base    []string            `json:"base"`
 	Nodes   map[string][]string `json:"nodes"`
 	Implies map[string][]string `json:"implies"`
+	// NotOffered: scopes built but not asked for until a host turns the
+	// capability on (oauth.ScopeTable.NotOffered). Keep them off consent
+	// screens and verification lists until then.
+	NotOffered map[string]string `json:"notOffered,omitempty"`
 }
 
 func scopesDoc() ScopesDoc {
@@ -94,9 +102,23 @@ func scopesDoc() ScopesDoc {
 		if !ok {
 			continue
 		}
-		doc.Providers[p] = ProviderTable{Base: orEmpty(t.Base), Nodes: t.Nodes, Implies: t.Implies}
+		doc.Providers[p] = ProviderTable{Kinds: oauthKinds(p), Base: orEmpty(t.Base), Nodes: t.Nodes, Implies: t.Implies, NotOffered: t.NotOffered}
 	}
 	return doc
+}
+
+// oauthKinds lists the profile kinds provider signs in for, offered or
+// pending, sorted.
+func oauthKinds(provider string) []string {
+	info := connect.Providers[provider]
+	out := []string{}
+	for _, k := range []string{connect.KindMail, connect.KindCalendar, connect.KindSpreadsheet, connect.KindShop, connect.KindChat} {
+		if connect.OAuthKind(k) && info.SignsInFor(k) {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func orEmpty(s []string) []string {

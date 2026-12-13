@@ -1,0 +1,66 @@
+# Source for nodes/billing-payments-recent.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/billing-payments-recent
+name: 'Billing: a customer''s recent payments'
+version: 0.1.0
+summary: 'One customer''s payments since a time, newest first: amount, refunded, status, disputed. Never charges or refunds.'
+description: >-
+  Reads a customer's payments (Stripe: charges, charge_read) made since the time asked or the lookback. Each carries its
+  id, amount, amount refunded, status (succeeded, pending, failed), whether fully refunded or disputed, its date and
+  payment intent id. No card, bank or wallet details, no billing details, no receipt link and no description. Read-only:
+  never creates, changes, refunds, pays, cancels or sends anything.
+kind: integration
+language: go
+icon: credit-card
+color: '#635BFF'
+tags:
+  - billing
+  - payments
+  - owner
+  - read
+  - charges
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.BillingPaymentsRecent
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: PaymentsRequested
+    description: The customer, and optionally since when.
+outputs:
+  - name: Payments
+    description: The customer's payments, newest first.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Billing account
+      description: >-
+        The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the
+        owner's billing-account profiles here.
+      x-profile-kind: billing-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    lookbackDays:
+      type: integer
+      title: Payments of the last (days)
+      default: 90
+      minimum: 1
+      maximum: 365
+      x-ui:
+        order: 1
+    maxPayments:
+      type: integer
+      title: At most (payments)
+      default: 10
+      minimum: 1
+      maximum: 50
+      x-ui:
+        order: 2
+published: false
+x-providers:
+  stripe: planned
