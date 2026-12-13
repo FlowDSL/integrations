@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -403,8 +404,9 @@ func hasAttachments(bs imap.BodyStructure) bool {
 
 // Thread returns the message's conversation, oldest first. IMAP has no
 // conversation id every server supports, so the thread is rebuilt from the
-// References and In-Reply-To headers, searched in the message's folder and
-// the Sent folder.
+// References and In-Reply-To headers, searched in the message's folder, the
+// Sent folder and the Inbox: an email the owner sent is in Sent, and the
+// answers to it arrive in the Inbox.
 func (c *Client) Thread(ctx context.Context, messageID string, opt mail.ThreadOptions) (packet.MailThread, error) {
 	r, err := parseRef(messageID)
 	if err != nil {
@@ -425,6 +427,9 @@ func (c *Client) Thread(ctx context.Context, messageID string, opt mail.ThreadOp
 		folders := []string{loc.folder}
 		if sent, err := s.resolve("sent", false); err == nil && sent != loc.folder {
 			folders = append(folders, sent)
+		}
+		if !slices.Contains(folders, "INBOX") {
+			folders = append(folders, "INBOX")
 		}
 		seen := map[string]bool{}
 		var all []fetched
