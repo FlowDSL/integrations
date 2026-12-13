@@ -80,6 +80,7 @@ type psState struct {
 	Delivery text `json:"delivery"`
 	Logable  text `json:"logable"`
 	Deleted  text `json:"deleted"`
+	Template ml   `json:"template"`
 }
 
 func stateFromFlags(s psState) orderState {
@@ -107,17 +108,24 @@ func (c *Client) orderStates(ctx context.Context) (map[string]orderState, error)
 		return nil, err
 	}
 	m := map[string]orderState{}
+	var cancel []string
 	for _, s := range got.OrderStates {
 		id := s.ID.String()
 		st, ok := defaultStates[id]
 		if !ok {
 			st = stateFromFlags(s)
 		}
+		// The cancelled state is the one whose customer e-mail is
+		// order_canceled (PrestaShop's install data), whatever its id.
+		if s.Template.has("order_canceled") && !s.Deleted.Bool() {
+			st = orderState{Status: packet.OrderCancelled}
+			cancel = append(cancel, id)
+		}
 		st.Name = s.Name.in(c.lang)
 		m[id] = st
 	}
 	c.mu.Lock()
-	c.states = m
+	c.states, c.cancelIDs = m, cancel
 	c.mu.Unlock()
 	return m, nil
 }

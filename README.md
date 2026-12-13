@@ -1,6 +1,6 @@
 # FlowDSL integrations
 
-Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify, Magento / Adobe Commerce, PrestaShop) and, for the owner, its open orders, sales, stock, returns and B2B accounts (PrestaShop). Also a Telegram node, to message a chat the owner linked.
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify, Magento / Adobe Commerce, PrestaShop) and, for the owner, its open orders, sales, stock, returns and B2B accounts (PrestaShop). Also a Telegram node, to message a chat the owner linked, and Google Sheets nodes that read rows of, and add a row to, a spreadsheet the owner picked, and CRM nodes for a HubSpot account's contacts, companies and open deals, with contact saves and notes after the owner's OK.
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
@@ -12,13 +12,16 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 |---|---|---|---|
 | `flowdsl/mail-new` | source | — → `EmailReceived` | New email in a mailbox, polled with a provider cursor |
 | `flowdsl/mail-list-recent` | integration | `RecentMailRequested` → `RecentMail` | The newest emails (up to 50), newest first. Moves no cursor and changes nothing: for dry runs |
+| `flowdsl/mail-list` | integration | `MailListRequested` → `MailList` | The emails of a time window (up to 50), oldest or newest first, leaving out given labels, with `more`. Moves no cursor and changes nothing: for batches the person starts |
 | `flowdsl/mail-get-thread` | integration | `EmailReceived` → `MailThread` | The conversation, with the owner's own messages marked |
 | `flowdsl/mail-label` | action | `MailChangeRequested` → `MailChanged` | Label, Outlook category or IMAP keyword |
 | `flowdsl/mail-move` | action | `MailChangeRequested` → `MailChanged` | Move to a folder |
 | `flowdsl/mail-draft` | action | `DraftRequested` → `DraftSaved` | Save a draft. Never sends |
+| `flowdsl/mail-batch` | action | `MailBatchRequested` → `MailBatchDone` | Move (Archive archives), label or save a reply draft for each email of a list, each idempotent under the request's key. Never deletes, never sends |
 | `flowdsl/mail-send` | action | `DraftApproved` → `MailSent` | Send a saved draft, **only with the owner's approval** |
 | `flowdsl/mail-forward` | action | `ForwardApproved` → `MailSent` | Forward, **only with the owner's approval** |
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
+| `flowdsl/calendar-list-events` | integration | `TimeRange` → `CalendarEvents` | The events of a day or a range (at most 35 days) from the owner's own calendars; private events as times only; descriptions only when asked for |
 | `flowdsl/calendar-create-event` | action | `EventApproved` → `EventCreated` | Add to the owner's own calendar and invite the attendees, **only with the owner's approval** |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
 | `flowdsl/shop-order-lookup` | integration | `OrderLookupRequested` → `OrderLookup` | A customer's order and its tracking, **only when the order's email is the asker's**. Read-only |
@@ -28,6 +31,8 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-returns-list` | integration | `ShopReportRequested` → `ReturnsToReview` | For the owner: merchandise returns opened or changed; the customer's text is data for the host to screen. Read-only |
 | `flowdsl/shop-company-accounts` | integration | `ShopReportRequested` → `CompanyAccounts` | For the owner: new B2B company accounts, and those over their credit limit, overdue or high risk. Read-only |
 | `flowdsl/telegram-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Message the Telegram chat the owner linked, as a bot. Plain text, escaped; a long text becomes up to 4 messages |
+| `flowdsl/slack-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Post to the Slack chat the owner linked, as the host's app: their direct message with it, or one channel's incoming webhook. Plain text; mentions don't notify |
+| `flowdsl/teams-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Post to the Teams channel or group chat the owner linked, **as the owner** (Graph, delegated). Work and school accounts only |
 | `flowdsl/shop-invoice-lookup` | integration | `OrderLookupRequested` → `InvoiceLookup` | A customer's invoice details (no PDF, no address), **only for orders whose email is the asker's**. Read-only |
 | `flowdsl/shop-shipping-digest` | integration | `ShopReportRequested` → `ShippingDigest` | For the owner: units to pick per product for the orders waiting to ship, and the parcels sent in the period. Read-only |
 | `flowdsl/shop-refunds-list` | integration | `ShopReportRequested` → `RefundsToMake` | For the owner: returns received with no refund yet, refund documents still open, and those made in the period. Never refunds |
@@ -45,6 +50,18 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-product-texts-update` | action | `ProductTextsApproved` → `ProductTextsSaved` | Saves a product's texts in one store view after the owner's OK, only if they are still what the owner saw. Requires approval |
 | `flowdsl/shop-image-alt-update` | action | `ImageAltApproved` → `ImageAltSaved` | Saves images' alt text after the owner's OK, only if it is still what the owner saw. Requires approval |
 | `flowdsl/shop-prices-update` | action | `PriceChangesApproved` → `PricesUpdated` | Saves base and special prices after the owner's OK; if any price changed since, nothing is saved. Requires approval |
+| `flowdsl/billing-invoices` | integration | `InvoicesRequested` → `Invoices` | Open or overdue invoices (past the due date, or an automatic payment failed), or one customer's; what is still to pay per currency. Read-only |
+| `flowdsl/billing-customer-find` | integration | `CustomerFindRequested` → `CustomersFound` | The customers with exactly one email address (letter case aside): found, several or not_found. Read-only |
+| `flowdsl/billing-payments-recent` | integration | `PaymentsRequested` → `Payments` | One customer's payments since a time: amount, refunded, status, disputed. No card details. Read-only |
+| `flowdsl/billing-refunds-list` | integration | `BillingPeriodRequested` → `Refunds` | Refunds made in the period, those needing attention, succeeded ones per currency. Never refunds |
+| `flowdsl/billing-disputes-open` | integration | `BillingPeriodRequested` → `OpenDisputes` | Open disputes, soonest answer-by first. Never the evidence. Never answers |
+| `flowdsl/sheets-read-rows` | integration | `SheetRowsRequested` → `SheetRows` | Up to 1,000 rows of one sheet of a spreadsheet the owner picked, as shown (never formulas), header row apart. Read-only |
+| `flowdsl/sheets-append-row` | action | `SheetRowRequested` → `SheetRowAdded` | Adds one row after the sheet's table; text stays text (never a formula); with a key column, never the same key twice. Never changes or deletes a row |
+| `flowdsl/crm-contact-find` | integration | `ContactLookupRequested` → `ContactLookup` | One CRM contact by exact email: names, company, job title, stages. Never phone, address, notes or custom fields. Read-only |
+| `flowdsl/crm-company-find` | integration | `CompanyLookupRequested` → `CompanyLookup` | CRM companies by web domain (or an email's domain); never a personal mail domain. Read-only |
+| `flowdsl/crm-open-deals` | integration | `OpenDealsRequested` → `OpenDeals` | A contact's deals that are not closed: name, stage, amount, close date. Read-only |
+| `flowdsl/crm-contact-save` | action | `ContactSaveApproved` → `ContactSaved` | Creates a contact, or fills in or changes the fields the owner saw; never clears, deletes or merges. Requires approval |
+| `flowdsl/crm-note-add` | action | `NoteApproved` → `NoteAdded` | Adds a plain-text note to a contact or deal, once (a reference in the note). Requires approval |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -123,8 +140,12 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | WooCommerce | [`woocommerce`](woocommerce) | — | — | shop (orders): tested against made-up answers in the REST API's shape; no live shop test yet |
 | Shopify | [`shopify`](shopify) | — | — | shop (orders): tested against made-up GraphQL answers; no live store test yet |
 | Magento Open Source / Adobe Commerce | [`magento`](magento) | — | — | shop (orders); stock and customers read by the package for owner flows: tested against a fake store built from Magento's documented service contracts; no live store test yet |
-| PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders) and the owner's reports: tested against a fake Webservice serving made-up data with PrestaShop's list rules; no live shop test yet |
+| PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders), the owner's reports, and store writes after the owner's OK (cancel, product texts, prices and customer-group prices; no hold or alt text): tested against a fake Webservice serving made-up data with PrestaShop's list and write rules; no live shop test yet |
 | Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
+| HubSpot | [`hubspot`](hubspot) | — | — | CRM (`crm-account`): contacts, companies, open deals, contact saves and notes after the owner's OK; tested against a fake CRM API built from HubSpot's docs; no live account test yet |
+| Slack | [`slack`](slack) | chat (`chat-account`) | — | install (OAuth v2), chat.postMessage, incoming webhooks, auth.revoke, event signatures, and `slack-send`: tested against a fake Slack server; no live workspace test yet |
+| Microsoft Teams | [`msgraph`](msgraph) | chat (`chat-account` on a Microsoft 365 account) | — | joined teams, channels, group chats, posting as the person, and `teams-send`: tested against a fake Graph server; offered with `WithPending` (the host's publisher verification); no live tenant test yet |
+| Google Sheets | [`sheets`](sheets) | — | — | spreadsheet (`spreadsheet-account`, `drive.file`): read rows and add a row, tested against a fake Sheets API; pending (`ProviderInfo.Pending`) until a host turns it on; no live spreadsheet test yet |
 
 ### Capabilities: one account, many flows
 
@@ -134,13 +155,14 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 
 | Capability | Kind | Nodes |
 |---|---|---|
-| `read` | mail-account | mail-new, mail-list-recent, mail-get-thread |
+| `read` | mail-account | mail-new, mail-list-recent, mail-list, mail-get-thread |
 | `label` | mail-account | mail-label |
-| `move` | mail-account | mail-move |
+| `move` | mail-account | mail-move, mail-batch (a flow whose batch labels or drafts also declares `label` and `draft`) |
 | `draft` | mail-account | mail-draft |
 | `send` | mail-account | mail-send, mail-forward (always with the owner's approval) |
 | `freebusy` | calendar-account | calendar-freebusy |
 | `write` | calendar-account | calendar-create-event |
+| `events` | calendar-account | calendar-list-events (own calendars, read only) |
 | `send` | calendar-account | calendar-respond (with approval) |
 | `orders` | shop-account | shop-order-lookup, shop-invoice-lookup (read-only) |
 | `reports` | shop-account | the owner's reads (shop-orders-review … shop-order-pace, shop-risky-orders, shop-product-texts, shop-product-images) |
@@ -148,11 +170,20 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `orders-write` | shop-account | shop-order-cancel, shop-order-hold (with approval; never refunds) |
 | `products-write` | shop-account | shop-product-texts-update, shop-image-alt-update (with approval) |
 | `prices-write` | shop-account | shop-prices-update (with approval) |
-| `notify` | chat-account | telegram-send (speaks as the bot, to the chat the owner linked) |
+| `notify` | chat-account | telegram-send (speaks as the bot), slack-send (speaks as the app), teams-send (speaks **as the owner**), each to the chat the owner linked |
+| `rows` | spreadsheet-account | sheets-read-rows (read-only; pending on Google) |
+| `rows-append` | spreadsheet-account | sheets-append-row (adds rows, never changes one; pending on Google) |
+| `contacts` | crm-account | crm-contact-find (read-only) |
+| `companies` | crm-account | crm-company-find (read-only) |
+| `deals` | crm-account | crm-open-deals (read-only) |
+| `contacts-write` | crm-account | crm-contact-save (with approval; never deletes or merges) |
+| `notes-write` | crm-account | crm-note-add (with approval) |
+| `billing` | billing-account | billing-invoices, billing-customer-find, billing-payments-recent, billing-refunds-list, billing-disputes-open (read-only; there is no billing write) |
 
-- `connect.NodeNeeds` maps each node to its kind and capability.
+- `connect.NodeNeeds` maps each node to its kind and capability; `connect.NodeProviders` names the providers of a node only some run (the chat nodes), and `connect.Implements(provider, node)` checks it.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
 - `connect.Providers[name].Offers` lists what each provider offers per kind, and `Limits` says in plain words what it does differently or can't do. `Covers(kind, needs)` returns what's missing.
+- `Pending` lists what is built but not offered until a host turns it on: `WithPending()` turns on all of it, `WithPendingFor(kind, caps...)` only the named ones (e.g. Google Sheets without adding Google Calendar events).
 
 For OAuth providers, what an account can do also depends on the scopes it granted: the scope tables in [`oauth`](oauth) say which scopes each node needs.
 
@@ -162,6 +193,7 @@ For OAuth providers, what an account can do also depends on the scopes it grante
 
 - mail-new starts from now, returns oldest first, never repeats after a committed cursor, and re-delivers after an uncommitted one;
 - mail-list-recent is newest first and moves nothing;
+- mail-list keeps its window (after inclusive, before exclusive), its order and its label exclusions, and moves nothing;
 - threads come oldest first;
 - labels, moves and drafts are idempotent per key, including a move retried with the id from before the move;
 - a reply draft with no `to` goes to the original's Reply-To, else its sender, and to no one else;
@@ -205,10 +237,11 @@ Gmail scopes (`oauth.GoogleWorkspace`): `gmail.readonly` for reading, `gmail.mod
 - **The token stays on the Calendar API host**, and errors never contain it. Rate limits (429, 403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`. A 401, or a 403 for a scope the token no longer carries (the owner unticked calendar access on Google's consent screen), is `connect.ErrNeedsReconnect`.
 - **Adding events** (`CreateEvent`, `events.insert`, `calendar.events` scope) refuses a packet without the owner's approval before calling Google. The event id is derived from the idempotency key (`gcal.EventID`), so a retry after a lost answer gets 409 from Google and returns the first event: nobody is invited twice. The key is also stored as a private extended property, and a 409 for an event without it is an error, never reported as ours. Attendees get Google's invitation (`sendUpdates=all`; `none` without attendees); the owner and duplicates are dropped, and an event invites at most 50 people.
 - **Pending Google's review.** `calendar.events` is a sensitive scope Google reviews separately. `connect.Providers["google"]` lists `write` on a calendar-account under `Pending`, not `Offers`, so a host binds a flow that adds events to a Google calendar only after it opts in with `ProviderInfo.WithPending()`. The scope is asked for only by an installation that uses `calendar-create-event` (`oauth.GoogleWorkspace`, per node), never at sign-in.
+- **Reading events** (`ListEvents`, `events.list` with `singleEvents`, `calendar.events.readonly` scope) reads only calendars the owner owns: `events.list` says the caller's `accessRole`, and anything but `owner` is refused (`calendar.NotOwnedError`) before an event is returned. "All my calendars" (`allOwnedCalendars`) needs `calendar.calendarlist.readonly` and is not built for Google (`gcal.ErrNoCalendarList`): name the calendars. `calendar.events.readonly` rather than the narrower `calendar.events.owned.readonly` because Google's Calendar MCP `list_events` tool accepts the first and not the second. Like `write`, `events` is `Pending` on Google until Google reviews the scope.
 - **REST, not Google's Calendar MCP server.** Its `create_event` tool takes no event id and no private properties, so a retry could not find the first try's event and would invite everyone twice. An MCP transport behind `calendar.Calendar` needs its own way to stay idempotent before `CreateEvent` moves there.
 - **Not built yet:** `Respond` returns `gcal.ErrNotBuilt` (it still refuses a packet without approval first). Google offers no `send` on a calendar-account.
 
-Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events` for adding events (and answers once built). Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
+Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events.readonly` for reading events; `calendar.events` for adding events (and answers once built; it covers reading too). Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
 
 **Time zones, both calendar providers** (`calendar.TimesOf`): `start` and `end` are instants, so a timed event never moves when a time zone or a daylight-saving change is involved; `timeZone` (an IANA name) only says how the event is shown. An all-day event (`allDay`) is whole days in `timeZone`, which it requires: `start` and `end` must be the first instant of a day there (`end` exclusive), and the provider gets dates, so a 23- or 25-hour day is still one day. Recurring events are not supported.
 
@@ -226,7 +259,7 @@ What `imapsmtp` can't do, also listed in `connect.Providers["imap-smtp"].Limits`
 - No calendar (CalDAV is not built).
 - Send and forward need an SMTP server on the account.
 - On a server that doesn't allow keywords, a label is a copy of the message in a folder of that name.
-- Threads are rebuilt from References / In-Reply-To in the message's folder and Sent.
+- Threads are rebuilt from References / In-Reply-To in the message's folder, Sent and the Inbox, so the thread of an email you sent holds the answers to it.
 - Reply drafts don't quote the original. Forwards attach the original as a `.eml` instead of quoting it.
 - One retry window remains: if the process stops after the SMTP server accepted a message and before its copy reached Sent, a retry sends it again.
 - Polling only, no IMAP IDLE yet.
@@ -282,9 +315,34 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
 - **The buyer check.** A customer's cancellation is kept only when the order's email is the asker's; two orders sharing a number are refused.
 - **Compare before saving.** Texts, alt text and prices carry what the owner saw (`was`). The write reads again first; if anything changed since, it saves nothing and answers `conflict` (prices: `conflicts`). Values already at the new one are `unchanged`, so a retried run changes nothing twice.
 
+### CRM (crm, HubSpot)
+
+[`crm`](crm) is the provider-neutral side of the CRM nodes (`crm.CRM`, registered per provider like shops), and its rules hold whichever CRM it is:
+- **Few named fields.** A contact's names, company, job title and stages; a company's name, domain and industry; a deal's name, stage, amount and close date. Never phone numbers, addresses, notes, emails, files, custom or sensitive properties. Every text a CRM returns was typed by someone else: flows treat it as untrusted.
+- **Exact matches.** A contact by its exact email (a contact whose own email differs is dropped); companies by their exact web domain. A personal mail domain (gmail.com, …) is never looked up.
+- **Approval first.** The write nodes refuse a packet without the owner's `approval` or an `idempotencyKey` before they resolve the account; the component set marks them `EffectActsAsPerson`.
+- **Compare before saving.** `SaveContact` changes a field only when the CRM still holds what the owner saw (`was`); a field the owner did not see is only filled in when empty. Otherwise `conflict`, and nothing is saved. A value is never cleared.
+- **Once.** A contact already holding the values is `unchanged`; a create that meets an existing contact (409) reads it and goes on as an update. A note carries a reference made from the idempotency key (`crm.NoteRef`) on its last line, and `AddNote` looks for it on the contact (or deal) first: `already`.
+
+**`hubspot`**: HubSpot's CRM API with a key the owner makes in their own account and pastes: a service key (Development > Keys > Service keys) or a private app token made before HubSpot stopped new private apps (2026-10-26), sent as a Bearer token through `egress.Client`. `hubspot.Scopes` lists the scopes per node (each manifest's `x-key-scopes`); `Check` reads the account id and hosting region (`/account-info/v3/details`) and, for a private app token, its scopes, and refuses a key with any scope the nodes never use (`ErrTooMuchAccess`). Contacts are read directly by the email property (consistent right after a create); companies by search on `domain`; deals through the contact's v4 associations, a batch read and the deal pipelines (which stages are closed). Notes are HTML-escaped plain text with `hs_timestamp`, attached in the create request (types 202 and 214). A 401 or a 403 `MISSING_SCOPES` wraps `connect.ErrNeedsReconnect` and names the missing scopes; a 429 for the ten-second or per-second limit is waited out once (up to 2 s), the daily one is not; errors never carry the key or HubSpot's message. Unconfirmed until a live test: the token-info endpoint for service keys, the API address for EU-hosted accounts (HubSpot's examples use api.hubapi.com everywhere; `Account.APIURL` can replace it), and whether a note on a deal needs `crm.objects.deals.write`. Sources (read 2026-12-13): developers.hubspot.com changelog (legacy private app creation sunset), account-service-keys, scopes, crm-contacts-v3, crm-notes-v3, crm-associations-v4, crm-pipelines-v3, search, error-handling, api/usage-details.
+
 ### PrestaShop
 
-**`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Only GET requests. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
+**`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Reads are GET; only the store writes below send anything else. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
+
+- **Store writes (wave 3), each after the owner's OK** (`writes.go`; PrestaShop's source, develop and 8.2.x, read 2026-12-13; none confirmed on a live shop yet):
+  - Bodies are XML; the Webservice parses no other input. Products and specific prices are changed with **PATCH** (PrestaShop 8.0+), which sets only the fields and languages sent; PUT would empty every field left out. On 1.7.8 the text and price writes answer `ErrNotSupported`.
+  - **Cancel:** `POST order_histories` to the state whose e-mail template is `order_canceled` (found by template, not by id; none or several: `ErrNoCancelState`). Never `sendemail=1`, so the shop does not e-mail the customer; the flow replies. PrestaShop puts the stock back itself. A paid (paid state or invoice number), shipped, delivered or refunded order is refused by the shopops rules first. `current_state` on `orders` is never written: it always e-mails the customer.
+  - **Hold:** not offered: core PrestaShop has no on-hold state.
+  - **Risky orders:** core has no payment-review or fraud flag, so only the owner's rules list an order. Value in the default currency is the total divided by the order's `conversion_rate`. Countries come from the two addresses' `id_country` only, when the key may read `addresses` and `countries`; otherwise they are left out.
+  - **Product texts:** a SKU is a product's `reference` (several products with one reference: unknown). `storeView` is a language's ISO code (`en`, `fr`, read from `languages`); empty is the client's language or the product's lowest language id. Reads are XML (`display=full`), where every language carries its id. `meta_keywords` exists up to 8.x; on 9 a change to it answers `ErrNotSupported`.
+  - **Image alt text:** not offered: the image routes' legend is documented only in a docblock.
+  - **Prices:** the product's own `price` (before tax, default currency, per shop with `id_shop`), and plain special prices: a fixed price for everyone from one unit with both dates, in this shop or all. A special price with the same dates is PATCHed, otherwise one is added. A **price list** is a customer group's id (B2B; checked against `groups`): its price is the group's undated fixed price for the product (empty when it has none), its specials the group's dated fixed prices, and a change PATCHes that row or adds one for the group; the product's own price is untouched. A product where the group also has a discount (a reduction, or price -1) is listed in `failed`: which row a buyer would pay is then PrestaShop's choice. Where this shop has its own row and every shop has one with the same dates, this shop's is read and changed; an every-shop row is never changed from a one-shop account (the shop gets its own row). Quantity tiers and customer, country, currency or combination prices are never read or changed here. A price the shop refuses (HTTP 400) is listed in `failed` and the others go on.
+  - `prestashop.Changes` lists the methods each write node needs per resource (`order_histories` POST; `products` PATCH; `specific_prices` POST and PATCH), and `Access.MissingChanges` what a key lacks. A write the key may not make fails with `AccessError{Write: true}`, which does not mark the account for reconnecting.
+
+### Stripe: billing reads, read-only
+
+**`stripe`** registers in [`billing`](billing), the provider-neutral contract for a `billing-account`. Access is a restricted key (`rk_live_…` or `rk_test_…`) the owner makes in their own Stripe Dashboard with Read on Charges, Customers, Disputes and Invoices and None on everything else; it is sent as a Bearer token to api.stripe.com only, with a pinned `Stripe-Version`, never a `Stripe-Account` header. `New` refuses a secret key (`sk_`, it can do everything) and a publishable key (`pk_`) before any request. Stripe gives a key no way to read its own permissions, so `Check` (for the host, before it saves the key) reads one page of each resource and sends `WriteProbes`: empty POSTs that would update objects that can't exist, one per write permission it tests. 403 means no write; 404 means the key may write and it is refused; any other answer refuses the key too (fails closed). Reads are GETs, 100 per page with `starting_after`, capped per node; amounts become decimal text per currency (zero- and three-decimal currencies included) and are never added across currencies. Only the fields in the package's types are decoded: no card or bank details, billing details, addresses, phone numbers, metadata, descriptions, receipt links or dispute evidence. Every answer carries `livemode`. Sources (read 2026-12-13): docs.stripe.com/keys/restricted-api-keys, /keys/permissions-reference, /rate-limits, /api/pagination, /api/errors, /search.
 
 ### Egress: addresses an owner typed
 
@@ -342,6 +400,61 @@ sent, err := c.Send(ctx, chatID, telegram.Text{Title: "Sort my email", Body: "Ne
 - **What leaves the host:** the message text, to Telegram's servers. Telegram does not say where it keeps bot chats.
 - Limits used here, from the [Bot API](https://core.telegram.org/bots/api) (10.5, 2026-11-22) and the [bots FAQ](https://core.telegram.org/bots/faq), read 2026-12-11: 4096 characters per message; about 1 message a second per chat, 20 a minute in a group, 30 a second overall; a deep-link parameter of up to 64 characters; a webhook secret token of 1-256 characters, sent back in `X-Telegram-Bot-Api-Secret-Token`; `getUpdates` doesn't work while a webhook is set.
 
+## Google Sheets: only the spreadsheets the owner picked
+
+[`sheets`](sheets) reads and adds rows on a **`spreadsheet-account`**: a Google sign-in of its own whose token carries `drive.file` and nothing else of Drive, Sheets, Gmail or Calendar (`openid`, `email`, `drive.file`). With `drive.file`, Google lets the app open only the files the person picked for it in the [Google Picker](https://developers.google.com/workspace/drive/picker/guides/overview) or that the app created. It never asks for `spreadsheets`, `drive` or `drive.readonly`, which reach every file the person has.
+
+- **Picked, twice over.** The host records the ids the Picker returns in the profile's `files` (`connect.Account.Files`). The spreadsheet and the tab are node **settings**, set when the owner picks; the input packets have no field for them (unknown fields are refused). Any spreadsheet not in `files` is refused before a request, and Google answers 404 for one the app may not open.
+- **A connection of its own.** Its token can be handed to the Picker in the browser because it reaches nothing but picked files. A grant added to the owner's mail account would put a Gmail-scoped token there instead.
+- **Read as shown.** `values:batchGet` with `FORMATTED_VALUE`: formulas never leave the sheet, only what they show. One request per read; up to 1,000 rows and 100 columns; each cell cut to `maxCellChars` (`cellsCut` counts them); `more` and `nextRow` page on. Cell texts are written by whoever can edit the spreadsheet: a host screens them before a model reads them.
+- **Add as text.** `values.append` with `valueInputOption=RAW` and `INSERT_ROWS`: a value that starts with `=` stays text and never becomes a formula, so a value from outside can't make the sheet fetch a link (`IMPORTXML`, `HYPERLINK`) or read other cells. Numbers and true/false keep their type; null leaves a cell empty. Up to 100 values of 5,000 characters. Rows are never changed or deleted.
+- **Never twice, with a key column.** With `keyColumn` set (a column after the last value), the row's `idempotencyKey` is written there, and the column is read first: a key already there adds nothing (`alreadyAdded`). Without it, a retry after an unclear failure can add the row twice.
+- **Errors.** 401 or a missing scope: `connect.ErrNeedsReconnect`. 404 or an unknown tab: `NotFound()` (deleted, renamed, or no longer shared: pick it again). 403 on the file: `Forbidden()` (view only). 429: waited out up to `maxWait`, then `RateLimited()` for the runtime to retry.
+- **Limits used here**, from Google's [Sheets API limits](https://developers.google.com/workspace/sheets/api/limits) and [scopes](https://developers.google.com/workspace/sheets/api/scopes), read 2026-12-13: 300 read and 300 write requests a minute per project, 60 of each per user; a 2 MB request is recommended at most; `drive.file` is non-sensitive, `spreadsheets` sensitive, `drive` and `drive.readonly` restricted. Google states no per-cell limit for the API; the limits above are this package's.
+- **Pending.** Google's `spreadsheet-account` capabilities are in `ProviderInfo.Pending` and `drive.file` is in `GoogleWorkspace.NotOffered` (`scopes.json` `notOffered`): a host asks for it only after adding it to its consent screen, setting up the Picker (an API key and the Cloud project number as app id) and turning the capability on.
+- **REST, MCP later.** Google's Sheets MCP server's `get_values` and `append_values` tools accept `drive.file`, so the client can gain an MCP transport behind the same methods.
+
+## Linking Slack
+
+The owner installs the host's Slack app (OAuth v2, bot scopes only). [`slack`](slack) is the client for that, and for sending.
+
+```go
+app := slack.App{ClientID: id, ClientSecret: secret, RedirectURL: "https://example.com/slack"} // secret from the host's store
+url := app.InstallURL(state, []string{slack.ScopeChatWrite})       // a direct message from the app
+url  = app.InstallURL(state, []string{slack.ScopeIncomingWebhook}) // Slack's install screen picks a channel
+in, err := (&slack.Client{}).Exchange(ctx, app, code)               // bot token, workspace, the person's member id, the webhook
+c := &slack.Client{Token: in.BotToken}
+sent, err := c.PostMessage(ctx, in.UserID, slack.Text{Title: "Sort my email", Body: "New email in My boss", LinkURL: "https://example.com"})
+sent, err  = c.PostWebhook(ctx, in.Webhook.URL, slack.Text{Body: "New email in My boss"})
+```
+
+- **Two scopes, one at a time.** `chat:write` lets the app post to the person's direct message with it, by their member id. `incoming-webhook` adds Slack's channel picker to the install screen and returns a webhook for that channel; the app needs no `chat:write` and no channel-reading scope for it.
+- **Plain text, never markup.** The title is a header, the body plain-text sections of up to 3000 characters (up to 4; the rest is cut with "…"), the link one button. Mentions such as `<!channel>` show as typed and notify nobody. The top-level fallback text is escaped (`&`, `<`, `>`).
+- **One token per workspace.** Slack returns the same bot token to everyone who installs the app in a workspace. `Revoke` (`auth.revoke`) turns off the bot user and its webhooks for all of them: a host revokes it when the last person there unlinks, or when Slack sends `app_uninstalled` / `tokens_revoked` (`Verify` checks the request's signature, `ParseEvent` reads it).
+- **Errors say what to do.** `ChatGone()` (the app removed, a revoked token, an archived channel, a turned-off webhook) unwraps to `connect.ErrNeedsReconnect`. `RateLimited()` carries `RetryAfter`; `MaxRetryWait` waits short ones out. `Temporary()`: no answer, 429 or 5xx.
+- **Secrets never leak.** Tokens go in the Authorization header; a webhook URL is never in an error. `ValidWebhookURL` accepts `https://hooks.slack.com/services/…` only, so a stored value can't point a request elsewhere.
+- **What leaves the host:** the message text, to Slack's servers; it stays in the workspace under its retention settings.
+- Limits used here, from [docs.slack.dev](https://docs.slack.dev) read 2026-12-13: about one message a second per channel (chat.postMessage); a text of at most 4000 characters recommended; Block Kit sections of 3000 characters, headers of 150, button labels of 75 and URLs of 3000; signed requests older than five minutes are refused.
+
+## Posting to Microsoft Teams
+
+Teams is a chat on a Microsoft 365 account, through Graph with the person's delegated token. A message is posted **as the person**, never as a bot; work and school accounts only.
+
+```go
+c, _ := msgraph.New(account)                     // the Microsoft 365 account, with the Teams scopes granted
+teams, _ := c.JoinedTeams(ctx)                   // Team.ReadBasic.All
+chans, _ := c.Channels(ctx, teams[0].ID)         // Channel.ReadBasic.All
+chats, _ := c.GroupChats(ctx)                    // Chat.ReadBasic; one-on-one and meeting chats are left out
+p, err := c.PostChannelMessage(ctx, team, channel, msgraph.ChatText{Title: "Sort my email", Body: "New email in My boss"}) // ChannelMessage.Send
+p, err  = c.PostChatMessage(ctx, chat, msgraph.ChatText{Body: "New email in My boss"})                                       // ChatMessage.Send
+```
+
+- **Ask for one side only.** `oauth.TeamsChannelScopes` (list teams and channels, post in a channel) or `oauth.TeamsChatScopes` (list chats, post in a chat), on top of the account's own scopes; none needs an administrator's consent. `teams-send` lists both send scopes in its `x-scopes`.
+- **Offered once the host turns it on.** Microsoft 365's `chat-account` is in `Pending`: people in other organisations can consent to these scopes only for an app from a verified publisher, so a host offers Teams with `WithPending` once its app registration is verified.
+- **Plain text in, escaped HTML out.** `TeamsHTML` puts the title in bold, keeps line breaks and adds the link last; a body over 12000 characters is cut.
+- **Errors say what to do.** `TargetGone(err)` (404, or 403 after the person left): link the destination again, the account still works. A 401 unwraps to `connect.ErrNeedsReconnect`. A 429 the client didn't wait out carries `RetryAfter`.
+- Graph can't create a chat and doesn't post to the person's own chat with themselves; a message in a channel or a group chat is seen by its members.
+
 ## Credentials stay with the host
 
 Nodes never store tokens or passwords. The host (for example the app that runs your flows) keeps each account profile, encrypted as it sees fit. It gives the node a resolved account at run time through [`connect.Credentials`](connect/connect.go), and refreshes OAuth tokens before handing them over. When a provider rejects an account, the node reports it through `Credentials.Invalid` and the host asks the owner to reconnect.
@@ -349,10 +462,10 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 ## Safety rules every provider follows
 
 - **Sends and store writes need approval.** `mail-send`, `mail-forward`, `calendar-create-event` (its attendees get invitations), `calendar-respond` and the shop writes (`shop-order-cancel`, `shop-order-hold`, `shop-product-texts-update`, `shop-image-alt-update`, `shop-prices-update`) refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
-- **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
+- **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice. A Sheets row is never added twice when the node has a key column; without one, it can be (the node says so).
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
-- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes: its node only messages the one chat the owner linked.
+- **Least access.** Free / busy returns availability only. Listing events reads the owner's own calendars only (never one shared with them), returns a private event as its times, never returns a video-call join link, and leaves descriptions out unless the node's `includeDescription` is on. Event titles, places, guests and descriptions are text other people wrote: a host screens them before a model sees them. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes of its own: its node only messages the one chat the owner linked. Teams, which posts with the owner's Microsoft 365 token, asks only for the send scope of the side it posts to. A `spreadsheet-account` has `drive.file` only, and its nodes reach only the spreadsheets the owner picked. Teams, which posts with the owner's Microsoft 365 token, asks only for the send scope of the side it posts to.
 
 ## Versions and releases
 
@@ -385,21 +498,27 @@ go run ./cmd/release index -tag v0.2.0
 nodes/src/*.yaml       manifest sources (edit these)
 nodes/*.flowdsl-node.json   built manifests (npm run build)
 packets/*.schema.json  packet schemas; _defs.json holds shared parts
-profiles/*.schema.json account profile kinds (mail, calendar, shop)
+profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, spreadsheet, crm, billing)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
+billing/               provider-neutral billing reads (read-only); providers register here
 shopops/               the owner's reports and store writes: provider-neutral rules over shop providers
 egress/                HTTP client for owner-typed addresses (public HTTPS only)
 nodes/*.go             the node handlers (package nodes, next to the manifests)
-msgraph/               Microsoft 365 provider (Graph)
+msgraph/               Microsoft 365 provider (Graph): mail, calendar, Teams
 gmail/                 Gmail provider (Gmail API)
 gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
 woocommerce/, shopify/ shop providers (orders, read-only)
 magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
-prestashop/            shop provider (orders and the owner's reports, read-only; Webservice)
+prestashop/            shop provider (orders, the owner's reports and approved store writes; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
+stripe/                Stripe billing provider: restricted key, read-only, write probes (Check)
+crm/                   CRM nodes' provider-neutral interface and rules (reads, compare-before-save, notes once)
+hubspot/               HubSpot CRM provider (contacts, companies, open deals; contact saves and notes after the owner's OK)
+slack/                 Slack client: install (OAuth v2), send, webhooks, revoke, event signatures
+sheets/                Google Sheets: read rows, add a row, on picked spreadsheets only (drive.file)
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate

@@ -124,7 +124,126 @@ func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
 	if len(Providers[Google].Offers[KindCalendar]) != 1 {
 		t.Error("WithPending changed the shared table")
 	}
-	if ms := Providers[Microsoft365]; !reflect.DeepEqual(ms.WithPending(), ms) {
+	if ms := Providers[Telegram]; !reflect.DeepEqual(ms.WithPending(), ms) {
 		t.Error("a provider without pending capabilities changed")
+	}
+}
+
+func TestStripeReadsBillingOnly(t *testing.T) {
+	p := Providers[Stripe]
+	if p.OAuth || OAuthKind(KindBilling) || len(p.Offers) != 1 || len(p.Pending) != 0 {
+		t.Fatalf("%+v", p)
+	}
+	if got := p.Offers[KindBilling]; len(got) != 1 || got[0] != CapBilling {
+		t.Errorf("offers %v", got)
+	}
+	for id, n := range NodeNeeds {
+		if n.Kind == KindBilling && n.Capability != CapBilling {
+			t.Errorf("%s needs %s: there is no billing write", id, n.Capability)
+		}
+	}
+}
+
+func TestHubSpotOffersTheCRMWords(t *testing.T) {
+	p := Providers[HubSpot]
+	if p.OAuth || len(p.Kinds()) != 1 || p.Kinds()[0] != KindCRM {
+		t.Fatalf("hubspot = %+v", p)
+	}
+	needs, unknown := NeedsFor("flowdsl/crm-contact-find", "flowdsl/crm-note-add")
+	if len(unknown) != 0 || len(p.Covers(KindCRM, needs[KindCRM])) != 0 {
+		t.Errorf("needs %v unknown %v", needs, unknown)
+	}
+	if OAuthKind(KindCRM) {
+		t.Error("a crm-account takes a key, not a sign-in")
+	}
+}
+
+// Teams waits for the host's publisher verification: Microsoft 365 offers
+// chat only with WithPending, and its kinds stay mail and calendar.
+func TestTeamsIsPending(t *testing.T) {
+	ms := Providers[Microsoft365]
+	if m := ms.Covers(KindChat, []string{CapNotify}); len(m) != 1 {
+		t.Fatalf("Teams offered before the host turns it on: missing %v", m)
+	}
+	if !reflect.DeepEqual(ms.Kinds(), []string{KindCalendar, KindMail}) {
+		t.Fatalf("kinds %v", ms.Kinds())
+	}
+	if m := ms.WithPending().Covers(KindChat, []string{CapNotify}); len(m) != 0 {
+		t.Fatalf("with pending: missing %v", m)
+	}
+	if Implements(Microsoft365, "flowdsl/telegram-send") || !Implements(Microsoft365, "flowdsl/teams-send") || !Implements(Slack, "flowdsl/slack-send") || !Implements(Google, "flowdsl/mail-new") {
+		t.Fatal("Implements")
+	}
+}
+
+func TestReadingEventsIsPendingOnGoogleAndOfferedOnOutlook(t *testing.T) {
+	if NodeNeeds["flowdsl/calendar-list-events"] != (Need{KindCalendar, CapEvents}) {
+		t.Fatalf("need %+v", NodeNeeds["flowdsl/calendar-list-events"])
+	}
+	g := Providers[Google]
+	if m := g.Covers(KindCalendar, []string{CapEvents}); len(m) != 1 {
+		t.Errorf("Google offers reading events before its review of calendar.events.readonly: missing = %v", m)
+	}
+	if m := g.WithPending().Covers(KindCalendar, []string{CapFreeBusy, CapEvents}); len(m) != 0 {
+		t.Errorf("Google with pending: missing %v", m)
+	}
+	if m := Providers[Microsoft365].Covers(KindCalendar, []string{CapEvents}); len(m) != 0 {
+		t.Errorf("Outlook: missing %v", m)
+	}
+	if m := Providers[IMAPSMTP].Covers(KindCalendar, []string{CapEvents}); len(m) != 1 {
+		t.Errorf("IMAP has no calendar: %v", m)
+	}
+}
+
+func TestGoogleSheetsIsPendingAndOnItsOwnAccount(t *testing.T) {
+	g := Providers[Google]
+	if m := g.Covers(KindSpreadsheet, []string{CapRows}); len(m) != 1 {
+		t.Fatalf("Sheets offered before a host turns it on: missing = %v", m)
+	}
+	if !g.SignsInFor(KindSpreadsheet) || Providers[Microsoft365].SignsInFor(KindSpreadsheet) || Providers[IMAPSMTP].SignsInFor(KindSpreadsheet) {
+		t.Error("only Google signs in for a spreadsheet-account")
+	}
+	if !OAuthKind(KindSpreadsheet) {
+		t.Error("a spreadsheet-account is signed in to: it needs scopes")
+	}
+	// Mail and calendar accounts never carry the Sheets capabilities.
+	for _, k := range []string{KindMail, KindCalendar} {
+		if m := g.WithPending().Covers(k, []string{CapRows}); len(m) != 1 {
+			t.Errorf("%s offers rows", k)
+		}
+	}
+	needs, _ := NeedsFor("flowdsl/sheets-read-rows", "flowdsl/sheets-append-row", "flowdsl/mail-new")
+	if !reflect.DeepEqual(needs[KindSpreadsheet], []string{CapRows, CapRowsAppend}) || !reflect.DeepEqual(needs[KindMail], []string{CapRead}) {
+		t.Errorf("needs %v", needs)
+	}
+}
+
+func TestWithPendingForTurnsOnOnlyWhatItNames(t *testing.T) {
+	g := Providers[Google]
+	read := g.WithPendingFor(KindSpreadsheet, CapRows)
+	if m := read.Covers(KindSpreadsheet, []string{CapRows}); len(m) != 0 {
+		t.Errorf("rows not offered: %v", m)
+	}
+	if m := read.Covers(KindSpreadsheet, []string{CapRowsAppend}); len(m) != 1 {
+		t.Errorf("rows-append offered without being named")
+	}
+	if m := read.Covers(KindCalendar, []string{CapWrite}); len(m) != 1 {
+		t.Errorf("turning on Sheets turned on adding calendar events")
+	}
+	if !reflect.DeepEqual(read.Pending[KindCalendar], []string{CapWrite, CapEvents}) || !reflect.DeepEqual(read.Pending[KindSpreadsheet], []string{CapRowsAppend}) {
+		t.Errorf("pending left %v", read.Pending)
+	}
+	both := g.WithPendingFor(KindSpreadsheet, CapRows, CapRowsAppend, CapSend)
+	if m := both.Covers(KindSpreadsheet, []string{CapRows, CapRowsAppend}); len(m) != 0 {
+		t.Errorf("missing %v", m)
+	}
+	if _, left := both.Pending[KindSpreadsheet]; left {
+		t.Errorf("nothing of Sheets should stay pending: %v", both.Pending)
+	}
+	if !reflect.DeepEqual(g.WithPendingFor(KindSpreadsheet, CapSend), g) {
+		t.Error("a capability that is not pending changed the provider")
+	}
+	if _, offered := Providers[Google].Offers[KindSpreadsheet]; offered {
+		t.Error("WithPendingFor changed the shared table")
 	}
 }

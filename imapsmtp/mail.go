@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -223,6 +224,79 @@ func (c *Client) Recent(ctx context.Context, opt mail.RecentOptions) ([]packet.E
 	return out, err
 }
 
+// List returns the folder's emails received in [After, Before), oldest
+// first unless NewestFirst, leaving out those that carry any of
+// ExcludeLabels as a keyword (a server without keywords keeps labels as
+// folder copies, which this can't see). The folder is opened read-only and
+// bodies are fetched with BODY.PEEK. IMAP searches by day, so the exact
+// bounds are checked on each message.
+func (c *Client) List(ctx context.Context, opt mail.ListOptions) ([]packet.EmailReceived, bool, error) {
+	folder := folderOr(opt.Folder)
+	limit := opt.Limit
+	if limit <= 0 || limit > mail.MaxList {
+		limit = mail.MaxList
+	}
+	crit := &imap.SearchCriteria{NotFlag: []imap.Flag{imap.FlagDeleted}}
+	if !opt.After.IsZero() {
+		crit.Since = opt.After.UTC().Add(-24 * time.Hour)
+	}
+	if !opt.Before.IsZero() {
+		crit.Before = opt.Before.UTC().Add(24 * time.Hour)
+	}
+	for _, l := range opt.ExcludeLabels {
+		if strings.TrimSpace(l) != "" {
+			crit.NotFlag = append(crit.NotFlag, keyword(l))
+		}
+	}
+	var out []packet.EmailReceived
+	more := false
+	err := c.session(ctx, func(s *session) error {
+		box, err := s.resolve(folder, false)
+		if err != nil {
+			return err
+		}
+		d, err := s.selectBox(box, false)
+		if err != nil {
+			return err
+		}
+		if d.NumMessages == 0 {
+			return nil
+		}
+		uids, err := s.search(crit)
+		if err != nil {
+			return err
+		}
+		sort.Slice(uids, func(i, j int) bool { return (uids[i] < uids[j]) != opt.NewestFirst })
+		for start := 0; start < len(uids); start += mail.MaxList {
+			chunk := uids[start:min(start+mail.MaxList, len(uids))]
+			msgs, err := s.fetchMessages(box, d.UIDValidity, chunk, opt.IncludeBody, opt.MaxBodyChars)
+			if err != nil {
+				return err
+			}
+			sort.SliceStable(msgs, func(i, j int) bool {
+				if msgs[i].at.Equal(msgs[j].at) {
+					return (msgs[i].uid < msgs[j].uid) != opt.NewestFirst
+				}
+				return msgs[i].at.Before(msgs[j].at) != opt.NewestFirst
+			})
+			for _, m := range msgs {
+				if (!opt.After.IsZero() && m.at.Before(opt.After)) || (!opt.Before.IsZero() && !m.at.Before(opt.Before)) {
+					continue
+				}
+				if len(out) == limit {
+					more = true
+					return nil
+				}
+				out = append(out, m.toPacket(folder))
+			}
+		}
+		return nil
+	})
+	return out, more, err
+}
+
+var _ mail.Lister = (*Client)(nil)
+
 // fetched is one message read from the server.
 type fetched struct {
 	ref     ref
@@ -403,8 +477,9 @@ func hasAttachments(bs imap.BodyStructure) bool {
 
 // Thread returns the message's conversation, oldest first. IMAP has no
 // conversation id every server supports, so the thread is rebuilt from the
-// References and In-Reply-To headers, searched in the message's folder and
-// the Sent folder.
+// References and In-Reply-To headers, searched in the message's folder, the
+// Sent folder and the Inbox: an email the owner sent is in Sent, and the
+// answers to it arrive in the Inbox.
 func (c *Client) Thread(ctx context.Context, messageID string, opt mail.ThreadOptions) (packet.MailThread, error) {
 	r, err := parseRef(messageID)
 	if err != nil {
@@ -425,6 +500,9 @@ func (c *Client) Thread(ctx context.Context, messageID string, opt mail.ThreadOp
 		folders := []string{loc.folder}
 		if sent, err := s.resolve("sent", false); err == nil && sent != loc.folder {
 			folders = append(folders, sent)
+		}
+		if !slices.Contains(folders, "INBOX") {
+			folders = append(folders, "INBOX")
 		}
 		seen := map[string]bool{}
 		var all []fetched
@@ -824,17 +902,35 @@ func (s *session) keepSent(sent string, raw []byte, msgID string) error {
 
 // deleteDraft removes the draft after its send. Failing to remove it is
 // not an error: the send happened, and a retry finds the message in Sent.
+//
+// It removes every copy in the draft's folder that carries the draft's
+// Message-ID, and the UID the draft was saved at if it is still there. A
+// mail client that saves an edit appends it as a new message with the same
+// Message-ID (Roundcube, Thunderbird), so the saved UID may be gone and the
+// sent copy may sit at another UID.
 func (s *session) deleteDraft(r ref) error {
 	d, err := s.selectBox(r.F, true)
-	if err != nil || d.UIDValidity != r.V {
+	if err != nil {
 		return nil
 	}
-	uids := imap.UIDSetNum(imap.UID(r.U))
-	if err := s.ic.Store(uids, &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagDeleted}}, nil).Close(); err != nil {
+	var uids []imap.UID
+	if d.UIDValidity == r.V {
+		uids = append(uids, imap.UID(r.U))
+	}
+	if r.M != "" {
+		if more, err := s.withMessageID(r.M); err == nil {
+			uids = append(uids, more...)
+		}
+	}
+	if len(uids) == 0 {
+		return nil
+	}
+	set := imap.UIDSetNum(uids...)
+	if err := s.ic.Store(set, &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagDeleted}}, nil).Close(); err != nil {
 		return nil
 	}
 	if s.ic.Caps().Has(imap.CapUIDPlus) {
-		_ = s.ic.UIDExpunge(uids).Close()
+		_ = s.ic.UIDExpunge(set).Close()
 	}
 	// Without UIDPLUS the draft stays marked \Deleted rather than expunging
 	// other messages someone else marked.

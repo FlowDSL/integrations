@@ -1,0 +1,163 @@
+{
+  "id": "flowdsl/sheets-append-row",
+  "name": "Google Sheets: add a row",
+  "version": "0.1.0",
+  "summary": "Adds one row after the table of one sheet of a spreadsheet the owner picked.",
+  "description": "Adds one row after the sheet's table, with values in columns A, B, C… in order. Text is written as text and never becomes a formula, so a value from outside cannot make the sheet fetch a link or read other cells; numbers and true/false keep their type. Never changes or deletes a row. With keyColumn set, the input's idempotencyKey is written in that column and a retry that finds the key there adds nothing; without it, a retry after an unclear failure can add the row twice. Only a spreadsheet the owner picked for the account in the Google Picker is written to.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "table",
+  "color": "#0F9D58",
+  "tags": [
+    "sheets",
+    "spreadsheet",
+    "write"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.SheetsAppendRow",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "SheetRowRequested",
+      "description": "The row's values, in column order, and the key that makes a retry safe.",
+      "schema": {
+        "title": "SheetRowRequested",
+        "description": "One row to add after the sheet's table. Values go in columns A, B, C… in order. Text is written as text and never becomes a formula.",
+        "type": "object",
+        "required": [
+          "values",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ],
+              "maxLength": 5000
+            },
+            "description": "The cells, from column A. A number stays a number; null leaves the cell empty."
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "SheetRowAdded",
+      "description": "The row's number, or that the key was already there.",
+      "schema": {
+        "title": "SheetRowAdded",
+        "description": "The row that was added, or that an earlier try with the same key had already added.",
+        "type": "object",
+        "required": [
+          "spreadsheetId",
+          "sheet",
+          "row",
+          "alreadyAdded"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "spreadsheetId": {
+            "type": "string"
+          },
+          "sheet": {
+            "type": "string"
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The row's number in the sheet when it was added or found; 0 if Google did not say. Rows move when people sort or insert, so this is a hint, not an id."
+          },
+          "alreadyAdded": {
+            "type": "boolean",
+            "description": "The key was already in the key column, so nothing was added."
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account",
+      "spreadsheetId",
+      "sheet"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Google Sheets account",
+        "description": "The connected Google Sheets account. It reaches only the spreadsheets the owner picked with it.",
+        "x-profile-kind": "spreadsheet-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "spreadsheetId": {
+        "type": "string",
+        "title": "Spreadsheet",
+        "description": "Set when the owner picks the spreadsheet in the Google Picker; nobody types it. Must be one of the account's picked spreadsheets.",
+        "pattern": "^[A-Za-z0-9_-]{10,200}$",
+        "x-picked-file": "application/vnd.google-apps.spreadsheet",
+        "readOnly": true,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "sheet": {
+        "type": "string",
+        "title": "Sheet",
+        "description": "The tab's name, as shown at the bottom of the spreadsheet.",
+        "minLength": 1,
+        "maxLength": 100,
+        "x-ui": {
+          "order": 2
+        }
+      },
+      "keyColumn": {
+        "type": "string",
+        "title": "Key column",
+        "description": "A column after the last value (e.g. the next free one) where each row's key is written, so the same item is never added twice. Empty: no check.",
+        "pattern": "^[A-Za-z]{1,2}$",
+        "x-ui": {
+          "order": 3
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "google": [
+      "https://www.googleapis.com/auth/drive.file"
+    ]
+  },
+  "x-providers": {
+    "google": "planned"
+  }
+}

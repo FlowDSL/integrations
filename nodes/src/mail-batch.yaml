@@ -1,0 +1,42 @@
+# Source for nodes/mail-batch.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/mail-batch
+name: "Mail: change a list of emails"
+version: 0.1.0
+summary: Moves, labels or saves a reply draft for each email of a list. Never deletes, never sends.
+description: >-
+  Applies a list of changes in order: move to a folder (Archive archives), add a label, or save a reply draft
+  in the email's thread. Each change is idempotent under the request's key, so a retried batch repeats none.
+  A change whose email is gone is reported with a code and the others go on; a temporary failure fails the
+  step so the host retries it whole. It has no way to delete or to send: drafts wait in the mailbox.
+kind: action
+language: go
+icon: list-checks
+color: "#3B82F6"
+tags: [email, mail, batch, write]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.MailBatch
+  supports: [proc, grpc]
+inputs:
+  - name: MailBatchRequested
+    description: The changes, one per email and op.
+outputs:
+  - name: MailBatchDone
+    description: How many went through and which failed, with codes.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Mailbox
+      description: The connected mailbox this node reads or writes. The host lists the owner's mail-account profiles here.
+      x-profile-kind: mail-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    createIfMissing: { type: boolean, title: Create labels and folders that don't exist, default: true, x-ui: { order: 1 } }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned
+  imap-smtp: planned

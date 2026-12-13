@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/NoteAdded.schema.json",
+  "title": "NoteAdded",
+  "description": "added: the note is new; already: a note with this approval's reference was found, nothing was added.",
+  "type": "object",
+  "required": [
+    "outcome",
+    "noteId"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "added",
+        "already"
+      ]
+    },
+    "noteId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "contactId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "dealId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "ref": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "The short reference at the note's end."
+    }
+  }
+}

@@ -18,21 +18,27 @@ const (
 	Shopify      = "shopify"
 	PrestaShop   = "prestashop"
 	Telegram     = "telegram"
+	Slack        = "slack"
 	Magento      = "magento"
+	Stripe       = "stripe"
+	HubSpot      = "hubspot"
 )
 
-// Account is a resolved mail-account, calendar-account, shop-account or
-// chat-account profile. Secret fields (AccessToken, RefreshToken, Password,
-// APISecret, TokenSecret, BotToken) must never be logged, put in a packet or
-// returned to a flow.
+// Account is a resolved mail-account, calendar-account, shop-account,
+// chat-account, spreadsheet-account or crm-account profile. Secret fields
+// (AccessToken, RefreshToken, Password, APISecret, TokenSecret, BotToken) must
+// never be logged, put in a packet or returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account", "calendar-account", "shop-account" or "chat-account"
+	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account", "spreadsheet-account" or "crm-account"
 	Provider  string
 	Address   string
 	TenantID  string
 	Scopes    []string
 
+	// AccessToken is also a Stripe restricted key (rk_live_… or rk_test_…)
+	// on a billing-account (kind "billing-account"): read-only, never a
+	// secret key (package stripe).
 	AccessToken  string
 	RefreshToken string
 
@@ -65,9 +71,32 @@ type Account struct {
 
 	// chat-account (Telegram): the bot that sends, the chat it sends to and,
 	// optionally, a self-hosted Bot API server (empty: api.telegram.org).
-	BotToken string
-	ChatID   string
-	APIURL   string
+	// Slack: BotToken is the app's bot token (xoxb-) and ChatID the channel
+	// or the owner's member id (a direct message from the app), or
+	// WebhookURL an incoming webhook for one channel. Microsoft Teams
+	// (provider microsoft-365): AccessToken is the owner's, and ChatID is a
+	// channel of TeamID, or a chat when TeamID is empty.
+	BotToken   string
+	ChatID     string
+	APIURL     string
+	WebhookURL string
+	TeamID     string
+
+	// spreadsheet-account (Google Sheets): the ids of the spreadsheets the
+	// owner picked for this account in the provider's file picker. The host
+	// records them from the picker's answer; nobody types them. A node
+	// refuses any spreadsheet that is not in this list, whatever the token
+	// could open.
+	Files []string
+
+	// crm-account (HubSpot): AccessToken is the key the owner pasted (a
+	// service key, or an older private app's access token). AccountID is the
+	// CRM account's own id (HubSpot's hub id), which the host learns when it
+	// checks the key; Region is where the CRM account is hosted ("na1",
+	// "eu1", …), from the key's prefix. Neither is secret. APIURL, when set,
+	// replaces the provider's API address (tests, a regional address).
+	AccountID string
+	Region    string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

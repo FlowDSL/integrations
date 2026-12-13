@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/MailBatchRequested.schema.json",
+  "title": "MailBatchRequested",
+  "description": "A list of changes to the owner's mailbox, applied in order: move (Archive archives), label, or save a reply draft. Never deletes and never sends.",
+  "type": "object",
+  "required": [
+    "changes",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "changes": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "messageId",
+          "op"
+        ],
+        "description": "One change. Other fields (a line the person read) are allowed and ignored.",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "op": {
+            "enum": [
+              "move",
+              "label",
+              "draft"
+            ]
+          },
+          "folder": {
+            "type": "string",
+            "description": "move: the destination folder."
+          },
+          "label": {
+            "type": "string",
+            "description": "label: the label to add."
+          },
+          "bodyText": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "draft: the reply's text, saved as a draft in the email's thread."
+          }
+        }
+      }
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

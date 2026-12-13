@@ -1,0 +1,53 @@
+# Source for nodes/mail-list.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/mail-list
+name: "Mail: list emails"
+version: 0.1.0
+summary: Reads the emails of a folder received in a time window, without changing anything.
+description: >-
+  Returns up to 50 emails of a folder received after and before given times, oldest first (or newest first),
+  leaving out the ones that carry given labels, as the same EmailReceived records mail-new emits. It says when
+  the window holds more. It moves no cursor and marks nothing read, so a flow the person starts can work over
+  mail already in the mailbox, a batch at a time: label what it handled and leave those labels out next time.
+kind: integration
+language: go
+icon: list
+color: "#3B82F6"
+tags: [email, mail, read, batch]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.MailList
+  supports: [proc, grpc]
+inputs:
+  - name: MailListRequested
+    description: The window, and optionally a limit, a folder and labels to leave out. Empty uses the settings.
+outputs:
+  - name: MailList
+    description: The emails, in the order the settings ask, and whether there are more.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Mailbox
+      description: The connected mailbox this node reads or writes. The host lists the owner's mail-account profiles here.
+      x-profile-kind: mail-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    folder: { type: string, title: Folder, default: Inbox, x-ui: { order: 1 } }
+    limit: { type: integer, title: How many at most, default: 25, minimum: 1, maximum: 50, x-ui: { order: 2 } }
+    order: { type: string, title: Order, enum: [oldest_first, newest_first], default: oldest_first, x-ui: { order: 3 } }
+    excludeLabels:
+      type: array
+      title: Leave out emails with these labels
+      maxItems: 20
+      items: { type: string, minLength: 1, maxLength: 100 }
+      default: []
+      x-ui: { order: 4 }
+    includeBody: { type: boolean, title: Include the text body, default: true, x-ui: { order: 5 } }
+    maxBodyChars: { type: integer, title: Max body characters, default: 2000, minimum: 0, maximum: 20000, x-ui: { order: 6 } }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned
+  imap-smtp: planned

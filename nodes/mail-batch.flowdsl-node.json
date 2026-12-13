@@ -1,0 +1,183 @@
+{
+  "id": "flowdsl/mail-batch",
+  "name": "Mail: change a list of emails",
+  "version": "0.1.0",
+  "summary": "Moves, labels or saves a reply draft for each email of a list. Never deletes, never sends.",
+  "description": "Applies a list of changes in order: move to a folder (Archive archives), add a label, or save a reply draft in the email's thread. Each change is idempotent under the request's key, so a retried batch repeats none. A change whose email is gone is reported with a code and the others go on; a temporary failure fails the step so the host retries it whole. It has no way to delete or to send: drafts wait in the mailbox.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "list-checks",
+  "color": "#3B82F6",
+  "tags": [
+    "email",
+    "mail",
+    "batch",
+    "write"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.MailBatch",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "MailBatchRequested",
+      "description": "The changes, one per email and op.",
+      "schema": {
+        "title": "MailBatchRequested",
+        "description": "A list of changes to the owner's mailbox, applied in order: move (Archive archives), label, or save a reply draft. Never deletes and never sends.",
+        "type": "object",
+        "required": [
+          "changes",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": [
+                "messageId",
+                "op"
+              ],
+              "description": "One change. Other fields (a line the person read) are allowed and ignored.",
+              "properties": {
+                "messageId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "op": {
+                  "enum": [
+                    "move",
+                    "label",
+                    "draft"
+                  ]
+                },
+                "folder": {
+                  "type": "string",
+                  "description": "move: the destination folder."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "label: the label to add."
+                },
+                "bodyText": {
+                  "type": "string",
+                  "maxLength": 20000,
+                  "description": "draft: the reply's text, saved as a draft in the email's thread."
+                }
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "MailBatchDone",
+      "description": "How many went through and which failed, with codes.",
+      "schema": {
+        "title": "MailBatchDone",
+        "description": "What mail-batch did: changes that went through, drafts saved, and the changes that failed with a code (never content).",
+        "type": "object",
+        "required": [
+          "changed",
+          "drafts",
+          "failed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "drafts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "messageId",
+                "op",
+                "code"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                },
+                "op": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Mailbox",
+        "description": "The connected mailbox this node reads or writes. The host lists the owner's mail-account profiles here.",
+        "x-profile-kind": "mail-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "createIfMissing": {
+        "type": "boolean",
+        "title": "Create labels and folders that don't exist",
+        "default": true,
+        "x-ui": {
+          "order": 1
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "google": [
+      "https://www.googleapis.com/auth/gmail.modify"
+    ],
+    "microsoft-365": [
+      "Mail.ReadWrite"
+    ]
+  },
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned",
+    "imap-smtp": "planned"
+  }
+}

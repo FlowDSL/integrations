@@ -1,0 +1,59 @@
+# Source for nodes/billing-customer-find.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/billing-customer-find
+name: 'Billing: find a customer by email'
+version: 0.1.0
+summary: The customers whose email is exactly the address (letter case aside). Never changes a customer.
+description: >-
+  Looks the address up among the billing account's customers (Stripe: customer_read; the list filter, then Stripe's
+  search when the filter finds no one because of letter case). found: exactly one; several: more than one, for the flow
+  to decide; not_found: none. Each customer carries its id, name, email, created date, currency and whether the provider
+  marks it delinquent. No address, phone, tax ids, payment methods, balance or metadata. Read-only: never creates,
+  changes, refunds, pays, cancels or sends anything.
+kind: integration
+language: go
+icon: user-search
+color: '#635BFF'
+tags:
+  - billing
+  - payments
+  - owner
+  - read
+  - customers
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.BillingCustomerFind
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: CustomerFindRequested
+    description: The address to look up.
+outputs:
+  - name: CustomersFound
+    description: The customers with that address.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Billing account
+      description: >-
+        The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the
+        owner's billing-account profiles here.
+      x-profile-kind: billing-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    maxCustomers:
+      type: integer
+      title: At most (customers)
+      default: 3
+      minimum: 1
+      maximum: 5
+      x-ui:
+        order: 1
+published: false
+x-providers:
+  stripe: planned

@@ -1,0 +1,222 @@
+{
+  "id": "flowdsl/billing-disputes-open",
+  "name": "Billing: open disputes",
+  "version": "0.1.0",
+  "summary": "Disputes still open, the soonest answer-by first, with which need the owner's response. Never answers a dispute.",
+  "description": "Reads the disputes made in the period (Stripe: dispute_read; default the last 120 days) and keeps those still open (warning or needs response, under review, appeal). Each carries its id, the disputed payment, amount, status, reason, whether the owner has to respond, by when, and whether evidence was given. Never the evidence, the customer's words or card details. The owner answers in the provider's dashboard. Read-only: never creates, changes, refunds, pays, cancels or sends anything.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "shield-alert",
+  "color": "#635BFF",
+  "tags": [
+    "billing",
+    "payments",
+    "owner",
+    "read",
+    "disputes"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.BillingDisputesOpen",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "BillingPeriodRequested",
+      "description": "The period to read; empty uses the node's lookback.",
+      "schema": {
+        "title": "BillingPeriodRequested",
+        "description": "Bounds a read of refunds or disputes by when they were made. Empty: the node's lookback, until now.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: now."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "OpenDisputes",
+      "description": "The open disputes.",
+      "schema": {
+        "title": "OpenDisputes",
+        "description": "Disputes still open, made since the period's start, the soonest answer-by first. Read-only: the owner answers in the provider's dashboard.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "livemode",
+          "since",
+          "disputes",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disputes": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "amount",
+                "status",
+                "needsResponse",
+                "pastDue",
+                "hasEvidence",
+                "createdAt"
+              ],
+              "additionalProperties": false,
+              "description": "An open dispute as a flow may see it: never its evidence, the customer's words or the card details.",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Stripe: dp_..."
+                },
+                "chargeId": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "The disputed payment."
+                },
+                "paymentIntentId": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Stripe: pi_..."
+                },
+                "amount": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "warning_needs_response",
+                    "warning_under_review",
+                    "needs_response",
+                    "under_review",
+                    "appeal_needs_response",
+                    "appeal_under_review"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "As the provider names it, e.g. fraudulent, product_not_received."
+                },
+                "needsResponse": {
+                  "type": "boolean",
+                  "description": "The owner has to answer it in the provider's dashboard."
+                },
+                "respondBy": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When evidence is due."
+                },
+                "pastDue": {
+                  "type": "boolean"
+                },
+                "hasEvidence": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Billing account",
+        "description": "The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the owner's billing-account profiles here.",
+        "x-profile-kind": "billing-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "lookbackDays": {
+        "type": "integer",
+        "title": "Disputes made in the last (days)",
+        "default": 120,
+        "minimum": 1,
+        "maximum": 365,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "maxDisputes": {
+        "type": "integer",
+        "title": "At most (disputes)",
+        "default": 50,
+        "minimum": 1,
+        "maximum": 200,
+        "x-ui": {
+          "order": 2
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "stripe": "planned"
+  }
+}
