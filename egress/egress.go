@@ -14,6 +14,12 @@
 //
 // AllowPrivateHosts turns the address check off, for tests and self-hosted
 // setups; a public deployment never sets it.
+//
+// Guard (guard.go) is the client for requests a person or a flow shapes,
+// such as a call to the owner's own API: the same address rule (Public),
+// plus a few redirects that are each checked again, an optional host
+// allowlist, credential headers removed when a redirect leaves the origin,
+// and error codes a run can act on.
 package egress
 
 import (
@@ -212,8 +218,8 @@ var nonPublic = []netip.Prefix{
 	netip.MustParsePrefix("fec0::/10"),      // site-local (deprecated)
 }
 
-// The ranges match coded's api/internal/egress (UseCoded/coded#110,
-// ADR-028 §3.3), so a shop and an API call are held to the same rules.
+// Client and Guard both use these ranges, so a shop and an API call are held
+// to the same rules (UseCoded/coded ADR-028 §3.3).
 
 // Public reports whether ip is a public unicast address.
 func Public(ip netip.Addr) bool {
