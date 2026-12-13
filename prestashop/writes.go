@@ -609,51 +609,127 @@ func zero(t text) bool {
 	return t.String() == "" || ok && r.Sign() == 0
 }
 
-// special reports whether a specific price is a plain special price: a
-// fixed price for everyone (no customer, group, country, currency, cart,
-// combination or catalog rule), from one unit, with no reduction, in this
-// shop or every shop.
-func (c *Client) special(s psSpecific) bool {
-	shopOK := zero(s.IDShop) || c.shopID != "" && s.IDShop.String() == c.shopID
-	price, ok := new(big.Rat).SetString(s.Price.String())
-	return shopOK && zero(s.IDShopGroup) && zero(s.IDCart) && zero(s.IDProductAttribute) && zero(s.IDCurrency) &&
-		zero(s.IDCountry) && zero(s.IDGroup) && zero(s.IDCustomer) && zero(s.IDRule) && zero(s.Reduction) &&
-		s.FromQuantity.Int() <= 1 && ok && price.Sign() >= 0
+// group is the customer group a price list names ("0": everyone).
+func group(priceList string) string {
+	if priceList == "" {
+		return "0"
+	}
+	return priceList
 }
 
-// specials reads a product's plain special prices.
-func (c *Client) specials(ctx context.Context, productID string) ([]psSpecific, error) {
+// forList reports whether a specific price applies to the whole price
+// list: everyone (group 0) or one customer group, with no customer,
+// country, currency, cart, combination or catalog rule, from one unit, in
+// this shop or every shop.
+func (c *Client) forList(s psSpecific, grp string) bool {
+	shopOK := zero(s.IDShop) || c.shopID != "" && s.IDShop.String() == c.shopID
+	return shopOK && s.IDGroup.String() == grp && zero(s.IDShopGroup) && zero(s.IDCart) && zero(s.IDProductAttribute) &&
+		zero(s.IDCurrency) && zero(s.IDCountry) && zero(s.IDCustomer) && zero(s.IDRule) && s.FromQuantity.Int() <= 1
+}
+
+// fixed reports whether a specific price sets a price (rather than taking
+// a discount off the product's own price).
+func fixed(s psSpecific) bool {
+	p, ok := new(big.Rat).SetString(s.Price.String())
+	return ok && p.Sign() >= 0 && zero(s.Reduction)
+}
+
+// listPrices is one product's prices in a price list: the fixed price
+// without dates (a group's price; for everyone it is the product's own),
+// the dated fixed prices, and whether the list also takes a discount off.
+type listPrices struct {
+	undated  *psSpecific
+	dated    []psSpecific
+	discount bool
+}
+
+// prices reads a product's specific prices for the list. Where a shop's
+// own row and an every-shop row have the same dates, the shop's own wins,
+// as it does in PrestaShop.
+func (c *Client) prices(ctx context.Context, productID, grp string) (listPrices, error) {
 	var got struct {
 		SpecificPrices []psSpecific `json:"specific_prices"`
 	}
 	if err := c.list(ctx, "specific_prices", url.Values{"display": {"full"}, "filter[id_product]": {"[" + productID + "]"}}, &got); err != nil {
-		return nil, err
+		return listPrices{}, err
 	}
-	var out []psSpecific
+	var out listPrices
+	byDates := map[string]int{}
 	for _, s := range got.SpecificPrices {
-		if c.special(s) {
-			out = append(out, s)
+		if !c.forList(s, grp) {
+			continue
 		}
+		if !fixed(s) {
+			out.discount = true
+			continue
+		}
+		from, to := c.endpoint(s.From), c.endpoint(s.To)
+		switch {
+		case from == nil && to == nil:
+			if out.undated == nil || zero(out.undated.IDShop) {
+				s := s
+				out.undated = &s
+			}
+		case from != nil && to != nil:
+			k := from.String() + to.String()
+			if i, ok := byDates[k]; ok {
+				if zero(out.dated[i].IDShop) {
+					out.dated[i] = s
+				}
+				continue
+			}
+			byDates[k] = len(out.dated)
+			out.dated = append(out.dated, s)
+		}
+		// One date only: not a price the list can show or change here.
 	}
 	return out, nil
 }
 
-// endpoint reads a specific price's from or to: "0000-00-00 00:00:00" is
-// open, which a special price here never is.
+// endpoint reads a specific price's from or to; "0000-00-00 00:00:00" is
+// open (nil).
 func (c *Client) endpoint(t text) *time.Time { return c.at(t.String()) }
 
 func (c *Client) shopTime(t time.Time) string { return t.In(c.loc).Format("2006-01-02 15:04:05") }
 
-// Prices (shopops.PriceEdits): each product's own price, before tax in the
-// shop's default currency (Currency is left empty: the default currency
-// is only in the shop's configuration, which the key is not asked to
-// read), and its special prices with both dates. Discounts, quantity
-// tiers and prices for one group, customer, country or currency are left
-// out and never changed. A price list (a customer group's prices) is not
-// read here yet.
+// checkList: a price list is a customer group's id, and the group exists.
+func (c *Client) checkList(ctx context.Context, priceList string) error {
+	if priceList == "" {
+		return nil
+	}
+	if !digitsRE.MatchString(priceList) || priceList == "0" {
+		return &shopops.InvalidError{Reason: fmt.Sprintf("priceList %q is not a customer group's id", priceList)}
+	}
+	var got struct {
+		Groups []struct {
+			ID text `json:"id"`
+		} `json:"groups"`
+	}
+	if err := c.list(ctx, "groups", url.Values{"display": {"[id]"}, "filter[id]": {"[" + priceList + "]"}}, &got); err != nil {
+		return err
+	}
+	for _, g := range got.Groups {
+		if g.ID.String() == priceList {
+			return nil
+		}
+	}
+	return &shopops.InvalidError{Reason: fmt.Sprintf("the shop has no customer group %s", priceList)}
+}
+
+// Prices (shopops.PriceEdits), all before tax in the shop's default
+// currency (Currency is left empty: the default currency is only in the
+// shop's configuration, which the key is not asked to read):
+//   - priceList "": each product's own price, and its dated special prices
+//     for everyone;
+//   - priceList a customer group's id (B2B): the group's fixed price for
+//     the product (empty when it has none, and the group's own reduction
+//     or the product's price applies), and its dated fixed prices.
+//
+// Quantity tiers, discounts, and prices for one customer, country,
+// currency or combination are left out and never changed.
 func (c *Client) Prices(ctx context.Context, priceList string, skus []string) ([]packet.PriceItem, []string, error) {
-	if priceList != "" {
-		return nil, nil, shopops.ErrNotSupported
+	if err := c.checkList(ctx, priceList); err != nil {
+		return nil, nil, err
 	}
 	out := []packet.PriceItem{}
 	var unknown []string
@@ -670,17 +746,19 @@ func (c *Client) Prices(ctx context.Context, priceList string, skus []string) ([
 		if lang == "" {
 			lang = p.Name.lowest()
 		}
-		it := packet.PriceItem{SKU: p.Reference, Name: p.Name.get(lang), Price: decimal(p.Price)}
-		sp, err := c.specials(ctx, p.ID)
+		lp, err := c.prices(ctx, p.ID, group(priceList))
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, s := range sp {
-			from, to := c.endpoint(s.From), c.endpoint(s.To)
-			if from == nil || to == nil {
-				continue // open-ended: not a dated special price
-			}
-			it.Special = append(it.Special, packet.SpecialPrice{Price: decimal(s.Price.String()), From: from, To: to})
+		it := packet.PriceItem{SKU: p.Reference, Name: p.Name.get(lang)}
+		switch {
+		case priceList == "":
+			it.Price = decimal(p.Price)
+		case lp.undated != nil:
+			it.Price = decimal(lp.undated.Price.String())
+		}
+		for _, s := range lp.dated {
+			it.Special = append(it.Special, packet.SpecialPrice{Price: decimal(s.Price.String()), From: c.endpoint(s.From), To: c.endpoint(s.To)})
 		}
 		out = append(out, it)
 	}
@@ -697,22 +775,28 @@ func decimal(s string) string {
 	return strings.TrimSuffix(s, ".")
 }
 
-// SavePrices (shopops.PriceEdits): a base price is the product's own price
-// (PATCH products, before tax); a special price changes the plain special
-// price with the same dates (PATCH specific_prices) or adds one (POST
-// specific_prices, for everyone, from one unit, in this shop). One request
-// per change: a refusal by the shop is listed with its SKU and the others
-// go on.
+// errListDiscount: the group also takes a discount off this product, so
+// which price a buyer pays after a change is PrestaShop's choice between
+// two rows; the change is not made.
+var errListDiscount = errors.New("the group also has a discount on this product; change it in your back office")
+
+// SavePrices (shopops.PriceEdits). For everyone, a base price is the
+// product's own price (PATCH products). Otherwise a price is a specific
+// price for the list: the row with the same dates (none for a group's
+// base price) is PATCHed when it is this shop's (or every shop's, without
+// a shop id), else one is added (POST specific_prices, from one unit, for
+// the list's group, in this shop). One request per change: a refusal by
+// the shop is listed with its SKU and the others go on.
 func (c *Client) SavePrices(ctx context.Context, priceList string, changes []packet.PriceChange) ([]packet.PriceFailure, error) {
-	if priceList != "" {
-		return nil, shopops.ErrNotSupported
+	if err := c.checkList(ctx, priceList); err != nil {
+		return nil, err
 	}
 	if err := c.canPatch(); err != nil {
 		return nil, err
 	}
 	var failed []packet.PriceFailure
 	for _, ch := range changes {
-		err := c.savePrice(ctx, ch)
+		err := c.savePrice(ctx, priceList, ch)
 		var e *Error
 		switch {
 		case err == nil:
@@ -720,6 +804,8 @@ func (c *Client) SavePrices(ctx context.Context, priceList string, changes []pac
 			failed = append(failed, packet.PriceFailure{SKU: ch.SKU, Reason: fmt.Sprintf("the shop refused this price (HTTP 400, code %d)", e.Code)})
 		case errors.Is(err, shopops.ErrProductNotFound):
 			failed = append(failed, packet.PriceFailure{SKU: ch.SKU, Reason: "no single product has this reference any more"})
+		case errors.Is(err, errListDiscount):
+			failed = append(failed, packet.PriceFailure{SKU: ch.SKU, Reason: errListDiscount.Error()})
 		default:
 			return failed, err
 		}
@@ -727,7 +813,7 @@ func (c *Client) SavePrices(ctx context.Context, priceList string, changes []pac
 	return failed, nil
 }
 
-func (c *Client) savePrice(ctx context.Context, ch packet.PriceChange) error {
+func (c *Client) savePrice(ctx context.Context, priceList string, ch packet.PriceChange) error {
 	p, err := c.product(ctx, ch.SKU)
 	if err != nil {
 		return err
@@ -735,29 +821,44 @@ func (c *Client) savePrice(ctx context.Context, ch packet.PriceChange) error {
 	if p == nil {
 		return shopops.ErrProductNotFound
 	}
-	if ch.Kind != packet.PriceSpecial {
+	if priceList == "" && ch.Kind != packet.PriceSpecial {
 		return c.patch(ctx, "products", p.ID, []xmlField{{name: "price", value: ch.Price}})
 	}
-	sp, err := c.specials(ctx, p.ID)
+	grp := group(priceList)
+	lp, err := c.prices(ctx, p.ID, grp)
 	if err != nil {
 		return err
 	}
-	for _, s := range sp {
-		if f, t := c.endpoint(s.From), c.endpoint(s.To); f != nil && t != nil && f.Equal(*ch.From) && t.Equal(*ch.To) {
-			return c.patch(ctx, "specific_prices", s.ID.String(), []xmlField{{name: "price", value: ch.Price}})
+	if priceList != "" && lp.discount {
+		return errListDiscount
+	}
+	var row *psSpecific
+	from, to := "0000-00-00 00:00:00", "0000-00-00 00:00:00"
+	if ch.Kind == packet.PriceSpecial {
+		from, to = c.shopTime(*ch.From), c.shopTime(*ch.To)
+		for i, s := range lp.dated {
+			if f, t := c.endpoint(s.From), c.endpoint(s.To); f.Equal(*ch.From) && t.Equal(*ch.To) {
+				row = &lp.dated[i]
+			}
 		}
+	} else {
+		row = lp.undated
 	}
 	shopID := c.shopID
 	if shopID == "" {
 		shopID = "0"
 	}
+	// An every-shop row read for one shop is not changed: this shop gets its own.
+	if row != nil && (row.IDShop.String() == shopID || zero(row.IDShop) && shopID == "0") {
+		return c.patch(ctx, "specific_prices", row.ID.String(), []xmlField{{name: "price", value: ch.Price}})
+	}
 	body := xmlDoc("specific_price", []xmlField{
 		{name: "id_shop", value: shopID}, {name: "id_shop_group", value: "0"}, {name: "id_cart", value: "0"},
 		{name: "id_product", value: p.ID}, {name: "id_product_attribute", value: "0"}, {name: "id_currency", value: "0"},
-		{name: "id_country", value: "0"}, {name: "id_group", value: "0"}, {name: "id_customer", value: "0"},
+		{name: "id_country", value: "0"}, {name: "id_group", value: grp}, {name: "id_customer", value: "0"},
 		{name: "id_specific_price_rule", value: "0"}, {name: "price", value: ch.Price}, {name: "from_quantity", value: "1"},
 		{name: "reduction", value: "0"}, {name: "reduction_tax", value: "1"}, {name: "reduction_type", value: "amount"},
-		{name: "from", value: c.shopTime(*ch.From)}, {name: "to", value: c.shopTime(*ch.To)},
+		{name: "from", value: from}, {name: "to", value: to},
 	})
 	_, _, err = c.call(ctx, request{method: http.MethodPost, path: "specific_prices", body: body, asJSON: true})
 	return err

@@ -309,9 +309,6 @@ func TestPrices(t *testing.T) {
 		!mug.Special[0].From.Equal(time.Date(2026, 12, 19, 23, 0, 0, 0, time.UTC)) || len(items[1].Special) != 0 {
 		t.Fatalf("mug %+v tee %+v", mug, items[1])
 	}
-	if _, _, err := c.Prices(ctx, "3", []string{"MUG-1"}); !errors.Is(err, shopops.ErrNotSupported) {
-		t.Errorf("group list: %v", err)
-	}
 
 	from, to := mug.Special[0].From, mug.Special[0].To
 	newFrom := time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)
@@ -391,5 +388,91 @@ func TestMissingChanges(t *testing.T) {
 		if _, ok := Needs[node]; !ok {
 			t.Errorf("%s changes but reads nothing", node)
 		}
+	}
+}
+
+func TestGroupPrices(t *testing.T) {
+	ctx := context.Background()
+	f := newFake(t)
+	writable(f, "specific_prices")
+	c := client(t, f, connect.Account{TimeZone: "Europe/Paris"})
+
+	for _, bad := range []string{"0", "x", "99"} {
+		if _, _, err := c.Prices(ctx, bad, []string{"MUG-1"}); !errors.As(err, new(*shopops.InvalidError)) {
+			t.Errorf("list %q: %v", bad, err)
+		}
+	}
+	// Wholesale (group 4): MUG-1 has a fixed group price and a dated one;
+	// the every-shop discount and the price for everyone are not the
+	// group's. NB-A5 has no group price.
+	items, _, err := c.Prices(ctx, "4", []string{"MUG-1", "NB-A5", "TEE"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mug, nb := items[0], items[1]
+	if mug.Price != "9" || len(mug.Special) != 1 || mug.Special[0].Price != "8" || nb.Price != "" || len(nb.Special) != 0 {
+		t.Fatalf("mug %+v nb %+v", mug, nb)
+	}
+
+	upd := func(ch ...packet.PriceChange) (packet.PricesUpdated, error) {
+		return shopops.UpdatePrices(ctx, c, packet.PriceChangesApproved{PriceList: "4", Changes: ch, Approval: ok, IdempotencyKey: "k"})
+	}
+	res, err := upd(
+		packet.PriceChange{SKU: "MUG-1", Price: "9.5", Was: "9"},
+		packet.PriceChange{SKU: "NB-A5", Price: "24", Was: ""},
+		packet.PriceChange{SKU: "TEE", Price: "17", Was: ""},
+	)
+	if err != nil || res.Count != 2 || len(res.Failed) != 1 || res.Failed[0].SKU != "TEE" || !strings.Contains(res.Failed[0].Reason, "discount") {
+		t.Fatalf("save: %+v %v", res, err)
+	}
+	if got := f.sent(); !reflect.DeepEqual(got, []string{"PATCH specific_prices/2", "POST specific_prices"}) {
+		t.Fatalf("sent %v", got)
+	}
+	post := f.writes[1].body
+	for _, s := range []string{"<id_product>12</id_product>", "<id_group>4</id_group>", "<from>0000-00-00 00:00:00</from>", "<id_shop>0</id_shop>"} {
+		if !strings.Contains(post, s) {
+			t.Errorf("POST lacks %s: %s", s, post)
+		}
+	}
+	if f.record("products", "10")["price"] != "12.500000" {
+		t.Errorf("the product's own price changed")
+	}
+	// Again: unchanged.
+	res, _ = upd(packet.PriceChange{SKU: "MUG-1", Price: "9.5", Was: "9"}, packet.PriceChange{SKU: "NB-A5", Price: "24", Was: ""})
+	if res.Unchanged != 2 || len(f.sent()) != 2 {
+		t.Errorf("again: %+v %v", res, f.sent())
+	}
+}
+
+func TestGroupPricesInOneShop(t *testing.T) {
+	ctx := context.Background()
+	f := newFake(t)
+	writable(f, "specific_prices")
+	c := client(t, f, connect.Account{StoreCode: "2"})
+	// Shop 2 has its own Wholesale price for MUG-1, which wins over the
+	// every-shop one; it is the one changed.
+	items, _, err := c.Prices(ctx, "4", []string{"MUG-1", "NB-A5"})
+	if err != nil || items[0].Price != "8.5" {
+		t.Fatalf("%+v %v", items, err)
+	}
+	res, err := shopops.UpdatePrices(ctx, c, packet.PriceChangesApproved{PriceList: "4", Approval: ok, IdempotencyKey: "k",
+		Changes: []packet.PriceChange{{SKU: "MUG-1", Price: "8.9", Was: "8.5"}}})
+	if err != nil || res.Count != 1 || !reflect.DeepEqual(f.sent(), []string{"PATCH specific_prices/7"}) {
+		t.Fatalf("%+v %v %v", res, err, f.sent())
+	}
+	if f.record("specific_prices", "2")["price"] != "9.000000" {
+		t.Errorf("every-shop row changed")
+	}
+	// The dated Wholesale price is every shop's: shop 2 gets its own row,
+	// and the other shops keep theirs.
+	sp := items[0].Special[0]
+	res, err = shopops.UpdatePrices(ctx, c, packet.PriceChangesApproved{PriceList: "4", Approval: ok, IdempotencyKey: "k2",
+		Changes: []packet.PriceChange{{SKU: "MUG-1", Kind: packet.PriceSpecial, Price: "7.5", Was: "8", From: sp.From, To: sp.To}}})
+	if err != nil || res.Count != 1 || f.sent()[1] != "POST specific_prices" || !strings.Contains(f.writes[1].body, "<id_shop>2</id_shop>") ||
+		!strings.Contains(f.writes[1].body, "<from>2026-12-20 00:00:00</from>") {
+		t.Fatalf("dated: %+v %v %v", res, err, f.writes)
+	}
+	if f.record("specific_prices", "6")["price"] != "8.000000" {
+		t.Errorf("every-shop dated row changed")
 	}
 }

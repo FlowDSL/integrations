@@ -6,8 +6,9 @@ version: 0.2.0
 summary: Reads products' prices and special prices by SKU. Changes nothing.
 description: 'For each SKU (at most 200): the price every website shares, its special prices with their dates, the shop''s
   base currency, and whether the shop keeps prices per website (then the price writes refuse it). Products without a price
-  of their own (configurable, grouped, dynamic bundles) are listed with the unknown SKUs. A price list (customer group, B2B)
-  is not read yet. Read-only; on Magento the price read is a POST that changes nothing.'
+  of their own (configurable, grouped, dynamic bundles) are listed with the unknown SKUs. A price list (B2B) is a customer
+  group''s id on PrestaShop: the group''s fixed price and dated prices for each product; Magento does not read price lists
+  yet. Read-only; on Magento the price read is a POST that changes nothing.'
 kind: integration
 language: go
 icon: tag
@@ -25,7 +26,7 @@ runtime:
   - grpc
 inputs:
 - name: PricesRequested
-  description: The SKUs (and, later, a price list).
+  description: 'The SKUs, and optionally a price list (on PrestaShop, a customer group''s id).'
 outputs:
 - name: Prices
   description: The prices as the shop holds them.

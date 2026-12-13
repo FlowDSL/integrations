@@ -217,13 +217,14 @@ var Needs = map[string]struct{ Required, Optional []string }{
 	"flowdsl/shop-order-cancel":         {Required: []string{"orders", "order_states", "customers"}},
 	"flowdsl/shop-product-texts":        {Required: []string{"products"}, Optional: []string{"languages"}},
 	"flowdsl/shop-product-texts-update": {Required: []string{"products"}, Optional: []string{"languages"}},
-	"flowdsl/shop-prices-read":          {Required: []string{"products", "specific_prices"}},
-	"flowdsl/shop-prices-update":        {Required: []string{"products", "specific_prices"}},
+	"flowdsl/shop-prices-read":          {Required: []string{"products", "specific_prices"}, Optional: []string{"groups"}},
+	"flowdsl/shop-prices-update":        {Required: []string{"products", "specific_prices"}, Optional: []string{"groups"}},
 }
 
 // Changes are the methods each write node needs beyond GET, per resource.
 // Each change waits for the owner's OK in the flow. languages is read only
-// when a step names a language (storeView).
+// when a step names a language (storeView), groups only for a price list.
+// A group's prices are specific_prices only: products is not changed.
 var Changes = map[string]map[string][]string{
 	"flowdsl/shop-order-cancel":         {"order_histories": {http.MethodPost}},
 	"flowdsl/shop-product-texts-update": {"products": {http.MethodPatch}},
