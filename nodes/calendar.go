@@ -145,3 +145,65 @@ func (h *CalendarRespond) Handle(ctx context.Context, in node.NodeInput) (node.N
 	}
 	return emit("EventResponded", res)
 }
+
+// CalendarListEvents is flowdsl/calendar-list-events: TimeRange →
+// CalendarEvents. It reads the owner's own calendars only, never changes
+// them, and returns private events as times only. Event text (titles,
+// places, guests, descriptions) is written by other people: the host
+// screens it before a model sees it.
+type CalendarListEvents struct {
+	deps    Deps
+	account string
+	opt     calendar.ListOptions
+}
+
+func (*CalendarListEvents) NodeID() string      { return "flowdsl/calendar-list-events" }
+func (*CalendarListEvents) OperationID() string { return "calendar_list_events" }
+
+func (h *CalendarListEvents) Init(s node.Settings) (err error) {
+	if h.account, err = account(s); err != nil {
+		return err
+	}
+	h.opt = calendar.ListOptions{}
+	if s.Has("calendars") {
+		ids, ok := s.GetStringSlice("calendars")
+		if !ok {
+			return node.NewNodeError(node.ErrCodeValidation, `setting "calendars" must be a list of calendar ids`, nil)
+		}
+		h.opt.Calendars = ids
+		if _, err := h.opt.CalendarIDs(); err != nil {
+			return node.NewNodeError(node.ErrCodeValidation, "setting \"calendars\": "+reason(err), err)
+		}
+	}
+	h.opt.AllOwned = boolSetting(s, "allOwnedCalendars", false)
+	h.opt.IncludeDescription = boolSetting(s, "includeDescription", false)
+	if h.opt.MaxDescription, err = intSetting(s, "maxDescriptionChars", 2000, 0, calendar.MaxDescriptionCap); err != nil {
+		return err
+	}
+	h.opt.MaxEvents, err = intSetting(s, "maxEvents", 250, 1, calendar.MaxEventsCap)
+	return err
+}
+
+func (h *CalendarListEvents) Handle(ctx context.Context, in node.NodeInput) (node.NodeOutput, error) {
+	r, err := decode[packet.TimeRange](in, "TimeRange")
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	o := h.opt
+	if err := o.Range(r.Start, r.End, r.TimeZone); err != nil {
+		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input TimeRange: "+reason(err), err)
+	}
+	c, err := openCalendar(ctx, h.deps, h.account)
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	l, ok := c.(calendar.EventLister)
+	if !ok {
+		return node.NodeOutput{}, node.NewNodeError(node.ErrCodePermanent, "this calendar provider can't list events", nil)
+	}
+	evs, err := l.ListEvents(ctx, o)
+	if err != nil {
+		return node.NodeOutput{}, classify(ctx, h.deps, h.account, err)
+	}
+	return emit("CalendarEvents", evs)
+}

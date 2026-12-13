@@ -453,6 +453,7 @@ func TestClassify(t *testing.T) {
 		{context.DeadlineExceeded, node.ErrCodeTimeout},
 		{connect.ErrNotApproved, node.ErrCodePermanent},
 		{&calendar.InvalidError{Reason: "x"}, node.ErrCodeValidation},
+		{&calendar.NotOwnedError{CalendarID: "team", Role: "reader"}, node.ErrCodeValidation},
 		{errors.New("bug"), node.ErrCodePermanent},
 	}
 	for _, c := range cases {
