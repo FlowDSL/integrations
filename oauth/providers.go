@@ -62,6 +62,12 @@ type ScopeTable struct {
 	// Implies lists scopes covered by a broader one, e.g. Mail.ReadWrite
 	// implies Mail.Read, so asking for both is pointless.
 	Implies map[string][]string
+	// NotOffered lists scopes a node needs that a host does not ask for
+	// until it has turned the node's capability on (connect.ProviderInfo
+	// Pending): scope → why. For hosts and tools that print a consent
+	// screen or a verification list, so a scope that is built but held
+	// back is never put there by accident.
+	NotOffered map[string]string
 }
 
 // For returns the scopes for a set of node ids: Base plus each node's
@@ -154,6 +160,18 @@ var GoogleWorkspace = ScopeTable{
 		"flowdsl/calendar-freebusy":     {"https://www.googleapis.com/auth/calendar.freebusy"},
 		"flowdsl/calendar-create-event": {"https://www.googleapis.com/auth/calendar.events"},
 		"flowdsl/calendar-respond":      {"https://www.googleapis.com/auth/calendar.events"},
+		// Google Sheets: drive.file only, never spreadsheets, drive or
+		// drive.readonly. With drive.file Google lets the app open only the
+		// files the person picked in the Google Picker (or the app made);
+		// the sheets package also refuses any spreadsheet not on the
+		// account's picked list. Asked for on a spreadsheet-account, a
+		// connection of its own: its token carries no mail or calendar
+		// scope, so it can be handed to the Picker in the browser.
+		"flowdsl/sheets-read-rows":  {"https://www.googleapis.com/auth/drive.file"},
+		"flowdsl/sheets-append-row": {"https://www.googleapis.com/auth/drive.file"},
+	},
+	NotOffered: map[string]string{
+		"https://www.googleapis.com/auth/drive.file": "Google Sheets (spreadsheet-account) is pending: a host asks for drive.file only after adding it to its consent screen, setting up the Google Picker and turning the capability on.",
 	},
 	Implies: map[string][]string{
 		// Google accepts gmail.modify on every method gmail.compose and

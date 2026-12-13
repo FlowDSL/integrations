@@ -72,6 +72,13 @@ func Set() component.Set {
 			Effect: component.EffectActsAsPerson, DryRunVerb: "update_image_alt", Change: "image_alt_saved"},
 		{ID: "flowdsl/shop-prices-update", Input: component.FieldsOf(packet.PriceChangesApproved{}), New: build("flowdsl/shop-prices-update"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "update_prices", Change: "prices_updated"},
+		// Google Sheets, on a spreadsheet the owner picked. Adding a row
+		// writes to the owner's own spreadsheet (U2 in UseCoded/coded's
+		// usage classes): reversible by the owner, shown in a dry run first,
+		// never the same key twice with a key column.
+		{ID: "flowdsl/sheets-read-rows", Input: component.FieldsOf(packet.SheetRowsRequested{}), New: build("flowdsl/sheets-read-rows")},
+		{ID: "flowdsl/sheets-append-row", Input: component.FieldsOf(packet.SheetRowRequested{}), New: build("flowdsl/sheets-append-row"),
+			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: component.RequireFields("flowdsl/sheets-append-row", "values")},
 	}}
 }
 

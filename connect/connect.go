@@ -21,13 +21,13 @@ const (
 	Magento      = "magento"
 )
 
-// Account is a resolved mail-account, calendar-account, shop-account or
-// chat-account profile. Secret fields (AccessToken, RefreshToken, Password,
+// Account is a resolved mail-account, calendar-account, shop-account,
+// chat-account or spreadsheet-account profile. Secret fields (AccessToken, RefreshToken, Password,
 // APISecret, TokenSecret, BotToken) must never be logged, put in a packet or
 // returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account", "calendar-account", "shop-account" or "chat-account"
+	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account" or "spreadsheet-account"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -68,6 +68,13 @@ type Account struct {
 	BotToken string
 	ChatID   string
 	APIURL   string
+
+	// spreadsheet-account (Google Sheets): the ids of the spreadsheets the
+	// owner picked for this account in the provider's file picker. The host
+	// records them from the picker's answer; nobody types them. A node
+	// refuses any spreadsheet that is not in this list, whatever the token
+	// could open.
+	Files []string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

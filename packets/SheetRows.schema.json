@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/SheetRows.schema.json",
+  "title": "SheetRows",
+  "description": "Rows of one sheet, as the sheet shows them (never formulas). Cell texts are written by whoever can edit the spreadsheet: text from outside, to screen before a model sees it.",
+  "type": "object",
+  "required": [
+    "spreadsheetId",
+    "sheet",
+    "rows",
+    "more",
+    "cellsCut"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "spreadsheetId": {
+      "type": "string"
+    },
+    "sheet": {
+      "type": "string",
+      "description": "The sheet's (tab's) name."
+    },
+    "headers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 100,
+      "description": "The header row's cells from column A, when the node reads one."
+    },
+    "rows": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "row",
+          "values"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "row": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The row's number in the sheet."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "description": "Cells from column A, as shown; empty cells at the end are left out."
+          }
+        }
+      },
+      "description": "Rows in sheet order. Rows with no text in any cell are left out."
+    },
+    "more": {
+      "type": "boolean",
+      "description": "The sheet has rows after the last one returned."
+    },
+    "nextRow": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "When more is true: the row number to read from next."
+    },
+    "cellsCut": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Cells whose text was longer than the node's limit and was cut."
+    }
+  }
+}

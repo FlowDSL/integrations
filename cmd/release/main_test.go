@@ -20,8 +20,9 @@ func chdirRoot(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(wd) })
 }
 
-// Every manifest on an OAuth account has scopes on every OAuth provider, and
-// every scope table entry names such a manifest.
+// Every manifest on an OAuth account has scopes on every OAuth provider that
+// signs in for its kind (Google only for a spreadsheet-account), and every
+// scope table entry names such a manifest.
 func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	chdirRoot(t)
 	ms, err := workingManifests()
@@ -30,9 +31,9 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	}
 	for prov, table := range scopesDoc().Providers {
 		for id := range ms {
-			if !connect.OAuthKind(connect.NodeNeeds[id].Kind) {
+			if kind := connect.NodeNeeds[id].Kind; !connect.OAuthKind(kind) || !connect.Providers[prov].SignsInFor(kind) {
 				if len(table.Nodes[id]) > 0 {
-					t.Errorf("%s: scopes for %s, whose account takes none", prov, id)
+					t.Errorf("%s: scopes for %s, whose %s account takes none there", prov, id, kind)
 				}
 				continue
 			}
@@ -61,9 +62,11 @@ func TestManifestScopesMatchTables(t *testing.T) {
 		b, _ := json.Marshal(m["x-scopes"])
 		json.Unmarshal(b, &got)
 		want := map[string][]string{}
-		if connect.OAuthKind(connect.NodeNeeds[id].Kind) {
+		if kind := connect.NodeNeeds[id].Kind; connect.OAuthKind(kind) {
 			for prov, table := range doc.Providers {
-				want[prov] = table.Nodes[id]
+				if connect.Providers[prov].SignsInFor(kind) {
+					want[prov] = table.Nodes[id]
+				}
 			}
 		}
 		if !reflect.DeepEqual(got, want) && (len(got) > 0 || len(want) > 0) {
@@ -155,7 +158,7 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 35 {
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 37 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {

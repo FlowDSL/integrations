@@ -73,6 +73,7 @@ func New(d Deps) map[string]Handler {
 		&ShopRiskyOrders{shopNode: shopNode{deps: d}}, &ShopProductTexts{shopNode{deps: d}}, &ShopProductImages{shopNode{deps: d}},
 		&ShopPricesRead{shopNode{deps: d}}, &ShopOrderCancel{shopNode{deps: d}}, &ShopOrderHold{shopNode{deps: d}},
 		&ShopProductTextsUpdate{shopNode{deps: d}}, &ShopImageAltUpdate{shopNode{deps: d}}, &ShopPricesUpdate{shopNode{deps: d}},
+		&SheetsReadRows{deps: d}, &SheetsAppendRow{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {

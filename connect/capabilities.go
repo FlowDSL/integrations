@@ -8,6 +8,11 @@ const (
 	KindCalendar = "calendar-account"
 	KindShop     = "shop-account"
 	KindChat     = "chat-account"
+	// KindSpreadsheet is a spreadsheet account: a sign-in that reaches only
+	// the spreadsheets the owner picked (Google: drive.file and the Google
+	// Picker). A connection of its own, not a grant on the owner's mail or
+	// calendar account, so its token never carries mail or calendar access.
+	KindSpreadsheet = "spreadsheet-account"
 )
 
 // Capability words. A flow lists the ones it needs on each account
@@ -35,12 +40,18 @@ const (
 	// CapNotify messages the chat the owner linked: themselves, or a group
 	// they added the bot to. It speaks as the bot, never as the person.
 	CapNotify = "notify" // telegram-send
+	// Spreadsheet accounts: reading rows and adding rows are separate
+	// words, so an installation that only reads never holds the write.
+	CapRows       = "rows"        // sheets-read-rows: rows of a sheet the owner picked, never changes them
+	CapRowsAppend = "rows-append" // sheets-append-row: adds one row to a sheet the owner picked; never changes or deletes a row
 )
 
 // OAuthKind reports whether accounts of kind are connected by signing in with
 // a provider, so their nodes need permission scopes (oauth.ScopeTable). A
 // chat-account is linked by the owner pressing Start on a bot: no scopes.
-func OAuthKind(kind string) bool { return kind == KindMail || kind == KindCalendar }
+func OAuthKind(kind string) bool {
+	return kind == KindMail || kind == KindCalendar || kind == KindSpreadsheet
+}
 
 // Need is the profile kind and capability a node needs on its account.
 type Need struct {
@@ -85,6 +96,8 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/shop-product-texts-update": {KindShop, CapProductsWrite},
 	"flowdsl/shop-image-alt-update":     {KindShop, CapProductsWrite},
 	"flowdsl/shop-prices-update":        {KindShop, CapPricesWrite},
+	"flowdsl/sheets-read-rows":          {KindSpreadsheet, CapRows},
+	"flowdsl/sheets-append-row":         {KindSpreadsheet, CapRowsAppend},
 }
 
 // ProviderInfo is what one provider offers. It is data, so a host can list
@@ -107,6 +120,40 @@ type ProviderInfo struct {
 	// Limits says, in plain sentences, what this provider does differently
 	// or can't do, so a host can tell the owner before they connect.
 	Limits []string
+}
+
+// WithPendingFor returns the provider with only the named Pending
+// capabilities of kind offered too, so a host can turn on one pending
+// capability without the others (e.g. Google Sheets without adding events
+// to Google Calendar). Names that are not Pending for kind are ignored.
+func (p ProviderInfo) WithPendingFor(kind string, caps ...string) ProviderInfo {
+	var on []string
+	for _, c := range caps {
+		if contains(p.Pending[kind], c) {
+			on = append(on, c)
+		}
+	}
+	if len(on) == 0 {
+		return p
+	}
+	offers := make(map[string][]string, len(p.Offers)+1)
+	for k, cs := range p.Offers {
+		offers[k] = append([]string(nil), cs...)
+	}
+	pending := make(map[string][]string, len(p.Pending))
+	for k, cs := range p.Pending {
+		for _, c := range cs {
+			if k == kind && contains(on, c) {
+				if !contains(offers[k], c) {
+					offers[k] = append(offers[k], c)
+				}
+				continue
+			}
+			pending[k] = append(pending[k], c)
+		}
+	}
+	p.Offers, p.Pending = offers, pending
+	return p
 }
 
 // WithPending returns the provider with its Pending capabilities offered
@@ -159,6 +206,14 @@ func (p ProviderInfo) Covers(kind string, needs []string) (missing []string) {
 	return missing
 }
 
+// SignsInFor reports whether the provider has kind at all, offered or
+// pending: a node of that kind needs scopes on it when it is an OAuth kind.
+func (p ProviderInfo) SignsInFor(kind string) bool {
+	_, offered := p.Offers[kind]
+	_, pending := p.Pending[kind]
+	return offered || pending
+}
+
 // Kinds returns the profile kinds the provider offers, sorted.
 func (p ProviderInfo) Kinds() []string {
 	out := make([]string, 0, len(p.Offers))
@@ -197,7 +252,12 @@ var Providers = map[string]ProviderInfo{
 		},
 		// Adding events needs calendar.events, a sensitive scope Google
 		// reviews on its own: built and tested, offered once Google approves.
-		Pending: map[string][]string{KindCalendar: {CapWrite}},
+		// Google Sheets (a spreadsheet-account on drive.file and the Google
+		// Picker) is built and tested against a fake Sheets API; drive.file
+		// is not on a host's consent screen until the host adds it and sets
+		// up the Picker, so it stays pending until the host turns it on
+		// (WithPendingFor).
+		Pending: map[string][]string{KindCalendar: {CapWrite}, KindSpreadsheet: {CapRows, CapRowsAppend}},
 		Limits: []string{
 			"Google Calendar gives free/busy; adding events waits for Google's review of the calendar.events permission, and answering invitations is not built. Busy times come without tentative or out-of-office status.",
 			"Gmail has labels, not folders: a move adds the label and takes the message out of the inbox; other labels stay. Archive only leaves the inbox.",
@@ -205,6 +265,9 @@ var Providers = map[string]ProviderInfo{
 			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",
 			"Gmail's read, modify and compose scopes are restricted: until Google's verification and security assessment are done, only test users added to the Google Cloud project can connect.",
 			"New mail is checked by polling the history API; Pub/Sub push (mail.Pusher) can only wake that poll sooner, it never carries mail.",
+			"Google Sheets is a connection of its own (drive.file): it reaches only the spreadsheets the person picks in the Google Picker, never their other files, mail or calendar. Picking another spreadsheet later adds it; nothing is searched or listed.",
+			"Sheets reads at most 1,000 rows and 100 columns at a time, as the sheet shows them (never formulas). A new row is added after the sheet's table; text is written as text, never as a formula. Rows are never changed or deleted.",
+			"Google allows about 60 Sheets reads and 60 writes a minute per person for one app; above that it answers 429 and the node waits and retries.",
 		},
 	},
 	IMAPSMTP: {

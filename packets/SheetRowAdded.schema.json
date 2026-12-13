@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/SheetRowAdded.schema.json",
+  "title": "SheetRowAdded",
+  "description": "The row that was added, or that an earlier try with the same key had already added.",
+  "type": "object",
+  "required": [
+    "spreadsheetId",
+    "sheet",
+    "row",
+    "alreadyAdded"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "spreadsheetId": {
+      "type": "string"
+    },
+    "sheet": {
+      "type": "string"
+    },
+    "row": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The row's number in the sheet when it was added or found; 0 if Google did not say. Rows move when people sort or insert, so this is a hint, not an id."
+    },
+    "alreadyAdded": {
+      "type": "boolean",
+      "description": "The key was already in the key column, so nothing was added."
+    }
+  }
+}

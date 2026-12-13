@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/SheetRowsRequested.schema.json",
+  "title": "SheetRowsRequested",
+  "description": "Asks for the rows of the sheet the node's settings name. The spreadsheet and the sheet are settings, never fields here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "fromRow": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000000,
+      "description": "The sheet's row number of the first row to read. Default: the first row after the header row."
+    }
+  }
+}
