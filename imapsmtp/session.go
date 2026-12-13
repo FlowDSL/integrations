@@ -267,24 +267,36 @@ func (s *session) findByMessageID(folder, msgID string, write bool) (imap.UID, u
 	if err != nil {
 		return 0, 0, err
 	}
+	uids, err := s.withMessageID(msgID)
+	if err != nil || len(uids) == 0 {
+		return 0, d.UIDValidity, err
+	}
+	return uids[0], d.UIDValidity, nil
+}
+
+// withMessageID lists the UIDs in the selected folder, not marked
+// \Deleted, whose Message-ID is exactly msgID.
+func (s *session) withMessageID(msgID string) ([]imap.UID, error) {
 	uids, err := s.search(&imap.SearchCriteria{
 		Header:  []imap.SearchCriteriaHeaderField{{Key: "Message-ID", Value: msgID}},
 		NotFlag: []imap.Flag{imap.FlagDeleted},
 	})
 	if err != nil || len(uids) == 0 {
-		return 0, d.UIDValidity, err
+		return nil, err
 	}
 	// SEARCH HEADER matches substrings: confirm the exact id.
 	msgs, err := s.ic.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true, Envelope: true}).Collect()
 	if err != nil {
-		return 0, d.UIDValidity, s.wrap("fetch", err)
+		return nil, s.wrap("fetch", err)
 	}
+	var out []imap.UID
 	for _, m := range msgs {
 		if m.Envelope != nil && trimID(m.Envelope.MessageID) == trimID(msgID) {
-			return m.UID, d.UIDValidity, nil
+			out = append(out, m.UID)
 		}
 	}
-	return 0, d.UIDValidity, nil
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out, nil
 }
 
 func (s *session) search(c *imap.SearchCriteria) ([]imap.UID, error) {
