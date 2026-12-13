@@ -24,6 +24,9 @@ const Source = "github.com/flowdsl/integrations"
 func Set() component.Set {
 	return component.Set{Source: Source, Nodes: []component.Node{
 		{ID: "flowdsl/mail-list-recent", Input: component.FieldsOf(packet.RecentMailRequested{}), New: build("flowdsl/mail-list-recent")},
+		{ID: "flowdsl/mail-list", Input: component.FieldsOf(packet.MailListRequested{}), New: build("flowdsl/mail-list")},
+		{ID: "flowdsl/mail-batch", Input: component.FieldsOf(packet.MailBatchRequested{}), New: build("flowdsl/mail-batch"),
+			Effect: component.EffectWrite, DryRunVerb: "change", Change: "changed", Check: CheckBatch},
 		{ID: "flowdsl/mail-get-thread", Input: component.FieldsOf(packet.EmailReceived{}), New: build("flowdsl/mail-get-thread")},
 		{ID: "flowdsl/mail-label", Input: component.FieldsOf(packet.MailChangeRequested{}), New: build("flowdsl/mail-label"),
 			Effect: component.EffectWrite, DryRunVerb: "label", Check: component.RequireFields("flowdsl/mail-label", "label")},

@@ -60,7 +60,7 @@ type Handler interface {
 // New returns every handler in this package, keyed by manifest id.
 func New(d Deps) map[string]Handler {
 	hs := []Handler{
-		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
+		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailList{deps: d}, &MailBatch{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
 		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d}, &CalendarListEvents{deps: d},
 		&ShopOrderLookup{deps: d},

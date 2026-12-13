@@ -107,6 +107,7 @@ var (
 	reFolder     = regexp.MustCompile(`^/me/mailFolders/([^/]+)$`)
 	reQuoted     = regexp.MustCompile(`'((?:[^']|'')*)'`)
 	reGE         = regexp.MustCompile(`receivedDateTime ge (\S+)`)
+	reLT         = regexp.MustCompile(`receivedDateTime lt (\S+)`)
 )
 
 func unquote(s string) string { return strings.ReplaceAll(s, "''", "'") }
@@ -151,13 +152,16 @@ func (g *graphMailbox) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusOK, map[string]string{"id": id})
 	case r.Method == http.MethodGet && reFolderMsgs.MatchString(path):
 		fid := reFolderMsgs.FindStringSubmatch(path)[1]
-		var since time.Time
+		var since, until time.Time
 		if ge := reGE.FindStringSubmatch(filter); ge != nil {
 			since, _ = time.Parse(time.RFC3339, ge[1])
 		}
+		if lt := reLT.FindStringSubmatch(filter); lt != nil {
+			until, _ = time.Parse(time.RFC3339, lt[1])
+		}
 		var v []message
 		for _, m := range g.msgs {
-			if m.ParentFolderID == fid && !m.ReceivedDateTime.Before(since) {
+			if m.ParentFolderID == fid && !m.ReceivedDateTime.Before(since) && (until.IsZero() || m.ReceivedDateTime.Before(until)) {
 				mm := m.message
 				if !strings.Contains(r.URL.Query().Get("$select"), "body") {
 					mm.Body = nil

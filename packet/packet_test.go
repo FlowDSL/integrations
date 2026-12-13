@@ -15,6 +15,7 @@ import (
 var types = map[string]any{
 	"EmailReceived": EmailReceived{}, "MailThread": MailThread{},
 	"RecentMailRequested": RecentMailRequested{}, "RecentMail": RecentMail{},
+	"MailListRequested": MailListRequested{}, "MailList": MailList{}, "MailBatchRequested": MailBatchRequested{}, "MailBatchDone": MailBatchDone{},
 	"MailChangeRequested": MailChangeRequested{}, "MailChanged": MailChanged{},
 	"DraftRequested": DraftRequested{}, "DraftSaved": DraftSaved{},
 	"DraftApproved": DraftApproved{}, "ForwardApproved": ForwardApproved{},
