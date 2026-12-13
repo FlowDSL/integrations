@@ -224,7 +224,7 @@ What `imapsmtp` can't do, also listed in `connect.Providers["imap-smtp"].Limits`
 - No calendar (CalDAV is not built).
 - Send and forward need an SMTP server on the account.
 - On a server that doesn't allow keywords, a label is a copy of the message in a folder of that name.
-- Threads are rebuilt from References / In-Reply-To in the message's folder and Sent.
+- Threads are rebuilt from References / In-Reply-To in the message's folder, Sent and the Inbox, so the thread of an email you sent holds the answers to it.
 - Reply drafts don't quote the original. Forwards attach the original as a `.eml` instead of quoting it.
 - One retry window remains: if the process stops after the SMTP server accepted a message and before its copy reached Sent, a retry sends it again.
 - Polling only, no IMAP IDLE yet.
