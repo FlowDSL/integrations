@@ -286,8 +286,14 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 		if _, missing := tbl.For(ids...); len(missing) > 0 {
 			t.Errorf("%s: no scopes for %v", p, missing)
 		}
-		if len(tbl.Nodes) != len(ids) {
-			t.Errorf("%s: %d entries for %d manifests", p, len(tbl.Nodes), len(ids))
+		own := 0 // chat nodes that only this provider runs (teams-send)
+		for id, ps := range connect.NodeProviders {
+			if len(ps) == 1 && ps[0] == p && len(tbl.Nodes[id]) > 0 {
+				own++
+			}
+		}
+		if len(tbl.Nodes) != len(ids)+own {
+			t.Errorf("%s: %d entries for %d manifests", p, len(tbl.Nodes), len(ids)+own)
 		}
 	}
 	if _, ok := Scopes(connect.IMAPSMTP); ok {

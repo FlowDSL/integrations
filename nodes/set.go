@@ -52,6 +52,11 @@ func Set() component.Set {
 		{ID: "flowdsl/shop-company-accounts", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-company-accounts")},
 		{ID: "flowdsl/telegram-send", Input: component.FieldsOf(packet.ChatMessageRequested{}), New: build("flowdsl/telegram-send"),
 			Effect: component.EffectWrite, DryRunVerb: "notify", Change: "notified", Check: component.RequireFields("flowdsl/telegram-send", "text")},
+		{ID: "flowdsl/slack-send", Input: component.FieldsOf(packet.ChatMessageRequested{}), New: build("flowdsl/slack-send"),
+			Effect: component.EffectWrite, DryRunVerb: "notify", Change: "notified", Check: component.RequireFields("flowdsl/slack-send", "text")},
+		// Graph posts in Teams as the owner, never as a bot.
+		{ID: "flowdsl/teams-send", Input: component.FieldsOf(packet.ChatMessageRequested{}), New: build("flowdsl/teams-send"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "notify", Change: "notified", Check: component.RequireFields("flowdsl/teams-send", "text")},
 		{ID: "flowdsl/shop-shipping-digest", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-shipping-digest")},
 		{ID: "flowdsl/shop-refunds-list", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-refunds-list")},
 		{ID: "flowdsl/shop-slow-movers", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-slow-movers")},
