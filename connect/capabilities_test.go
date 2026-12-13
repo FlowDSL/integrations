@@ -124,8 +124,45 @@ func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
 	if len(Providers[Google].Offers[KindCalendar]) != 1 {
 		t.Error("WithPending changed the shared table")
 	}
-	if ms := Providers[Microsoft365]; !reflect.DeepEqual(ms.WithPending(), ms) {
+	if ms := Providers[Telegram]; !reflect.DeepEqual(ms.WithPending(), ms) {
 		t.Error("a provider without pending capabilities changed")
+	}
+}
+
+// Teams waits for the host's publisher verification: Microsoft 365 offers
+// chat only with WithPending, and its kinds stay mail and calendar.
+func TestTeamsIsPending(t *testing.T) {
+	ms := Providers[Microsoft365]
+	if m := ms.Covers(KindChat, []string{CapNotify}); len(m) != 1 {
+		t.Fatalf("Teams offered before the host turns it on: missing %v", m)
+	}
+	if !reflect.DeepEqual(ms.Kinds(), []string{KindCalendar, KindMail}) {
+		t.Fatalf("kinds %v", ms.Kinds())
+	}
+	if m := ms.WithPending().Covers(KindChat, []string{CapNotify}); len(m) != 0 {
+		t.Fatalf("with pending: missing %v", m)
+	}
+	if Implements(Microsoft365, "flowdsl/telegram-send") || !Implements(Microsoft365, "flowdsl/teams-send") || !Implements(Slack, "flowdsl/slack-send") || !Implements(Google, "flowdsl/mail-new") {
+		t.Fatal("Implements")
+	}
+}
+
+func TestReadingEventsIsPendingOnGoogleAndOfferedOnOutlook(t *testing.T) {
+	if NodeNeeds["flowdsl/calendar-list-events"] != (Need{KindCalendar, CapEvents}) {
+		t.Fatalf("need %+v", NodeNeeds["flowdsl/calendar-list-events"])
+	}
+	g := Providers[Google]
+	if m := g.Covers(KindCalendar, []string{CapEvents}); len(m) != 1 {
+		t.Errorf("Google offers reading events before its review of calendar.events.readonly: missing = %v", m)
+	}
+	if m := g.WithPending().Covers(KindCalendar, []string{CapFreeBusy, CapEvents}); len(m) != 0 {
+		t.Errorf("Google with pending: missing %v", m)
+	}
+	if m := Providers[Microsoft365].Covers(KindCalendar, []string{CapEvents}); len(m) != 0 {
+		t.Errorf("Outlook: missing %v", m)
+	}
+	if m := Providers[IMAPSMTP].Covers(KindCalendar, []string{CapEvents}); len(m) != 1 {
+		t.Errorf("IMAP has no calendar: %v", m)
 	}
 }
 
@@ -164,7 +201,7 @@ func TestWithPendingForTurnsOnOnlyWhatItNames(t *testing.T) {
 	if m := read.Covers(KindCalendar, []string{CapWrite}); len(m) != 1 {
 		t.Errorf("turning on Sheets turned on adding calendar events")
 	}
-	if !reflect.DeepEqual(read.Pending[KindCalendar], []string{CapWrite}) || !reflect.DeepEqual(read.Pending[KindSpreadsheet], []string{CapRowsAppend}) {
+	if !reflect.DeepEqual(read.Pending[KindCalendar], []string{CapWrite, CapEvents}) || !reflect.DeepEqual(read.Pending[KindSpreadsheet], []string{CapRowsAppend}) {
 		t.Errorf("pending left %v", read.Pending)
 	}
 	both := g.WithPendingFor(KindSpreadsheet, CapRows, CapRowsAppend, CapSend)

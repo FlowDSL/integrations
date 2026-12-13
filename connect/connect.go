@@ -18,6 +18,7 @@ const (
 	Shopify      = "shopify"
 	PrestaShop   = "prestashop"
 	Telegram     = "telegram"
+	Slack        = "slack"
 	Magento      = "magento"
 )
 
@@ -65,9 +66,16 @@ type Account struct {
 
 	// chat-account (Telegram): the bot that sends, the chat it sends to and,
 	// optionally, a self-hosted Bot API server (empty: api.telegram.org).
-	BotToken string
-	ChatID   string
-	APIURL   string
+	// Slack: BotToken is the app's bot token (xoxb-) and ChatID the channel
+	// or the owner's member id (a direct message from the app), or
+	// WebhookURL an incoming webhook for one channel. Microsoft Teams
+	// (provider microsoft-365): AccessToken is the owner's, and ChatID is a
+	// channel of TeamID, or a chat when TeamID is empty.
+	BotToken   string
+	ChatID     string
+	APIURL     string
+	WebhookURL string
+	TeamID     string
 
 	// spreadsheet-account (Google Sheets): the ids of the spreadsheets the
 	// owner picked for this account in the provider's file picker. The host

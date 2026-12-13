@@ -15,10 +15,11 @@ import (
 var types = map[string]any{
 	"EmailReceived": EmailReceived{}, "MailThread": MailThread{},
 	"RecentMailRequested": RecentMailRequested{}, "RecentMail": RecentMail{},
+	"MailListRequested": MailListRequested{}, "MailList": MailList{}, "MailBatchRequested": MailBatchRequested{}, "MailBatchDone": MailBatchDone{},
 	"MailChangeRequested": MailChangeRequested{}, "MailChanged": MailChanged{},
 	"DraftRequested": DraftRequested{}, "DraftSaved": DraftSaved{},
 	"DraftApproved": DraftApproved{}, "ForwardApproved": ForwardApproved{},
-	"MailSent": MailSent{}, "TimeRange": TimeRange{}, "BusySlots": BusySlots{},
+	"MailSent": MailSent{}, "TimeRange": TimeRange{}, "BusySlots": BusySlots{}, "CalendarEvents": CalendarEvents{},
 	"EventRequested": EventRequested{}, "EventApproved": EventApproved{}, "EventCreated": EventCreated{},
 	"EventResponseApproved": EventResponseApproved{}, "EventResponded": EventResponded{},
 	"OrderLookupRequested": OrderLookupRequested{}, "OrderLookup": OrderLookup{},

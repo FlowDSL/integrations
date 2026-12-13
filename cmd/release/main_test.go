@@ -32,7 +32,7 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	for prov, table := range scopesDoc().Providers {
 		for id := range ms {
 			if kind := connect.NodeNeeds[id].Kind; !connect.OAuthKind(kind) || !connect.Providers[prov].SignsInFor(kind) {
-				if len(table.Nodes[id]) > 0 {
+				if len(table.Nodes[id]) > 0 && !onlyOn(id, prov) {
 					t.Errorf("%s: scopes for %s, whose %s account takes none there", prov, id, kind)
 				}
 				continue
@@ -62,17 +62,23 @@ func TestManifestScopesMatchTables(t *testing.T) {
 		b, _ := json.Marshal(m["x-scopes"])
 		json.Unmarshal(b, &got)
 		want := map[string][]string{}
-		if kind := connect.NodeNeeds[id].Kind; connect.OAuthKind(kind) {
-			for prov, table := range doc.Providers {
-				if connect.Providers[prov].SignsInFor(kind) {
-					want[prov] = table.Nodes[id]
-				}
+		kind := connect.NodeNeeds[id].Kind
+		for prov, table := range doc.Providers {
+			if (connect.OAuthKind(kind) && connect.Providers[prov].SignsInFor(kind)) || (onlyOn(id, prov) && len(table.Nodes[id]) > 0) {
+				want[prov] = table.Nodes[id]
 			}
 		}
 		if !reflect.DeepEqual(got, want) && (len(got) > 0 || len(want) > 0) {
 			t.Errorf("%s: x-scopes %v, want %v (run go run ./cmd/release scopes && npm run build)", id, got, want)
 		}
 	}
+}
+
+// onlyOn reports a node that only prov implements (connect.NodeProviders),
+// such as teams-send on microsoft-365: its scopes are on that table alone.
+func onlyOn(id, prov string) bool {
+	ps, ok := connect.NodeProviders[id]
+	return ok && len(ps) == 1 && ps[0] == prov
 }
 
 func TestScopesFileIsFresh(t *testing.T) {
@@ -158,12 +164,12 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 37 {
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 42 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {
-		oauthKind := connect.OAuthKind(connect.NodeNeeds[n.ID].Kind)
-		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || (len(n.Scopes) == 0) == oauthKind {
+		scoped := connect.OAuthKind(connect.NodeNeeds[n.ID].Kind) || n.ID == "flowdsl/teams-send"
+		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || (len(n.Scopes) == 0) == scoped {
 			t.Errorf("entry %+v", n)
 		}
 	}

@@ -18,8 +18,14 @@
         "flowdsl/calendar-freebusy": [
           "https://www.googleapis.com/auth/calendar.freebusy"
         ],
+        "flowdsl/calendar-list-events": [
+          "https://www.googleapis.com/auth/calendar.events.readonly"
+        ],
         "flowdsl/calendar-respond": [
           "https://www.googleapis.com/auth/calendar.events"
+        ],
+        "flowdsl/mail-batch": [
+          "https://www.googleapis.com/auth/gmail.modify"
         ],
         "flowdsl/mail-draft": [
           "https://www.googleapis.com/auth/gmail.compose",
@@ -34,6 +40,9 @@
         ],
         "flowdsl/mail-label": [
           "https://www.googleapis.com/auth/gmail.modify"
+        ],
+        "flowdsl/mail-list": [
+          "https://www.googleapis.com/auth/gmail.readonly"
         ],
         "flowdsl/mail-list-recent": [
           "https://www.googleapis.com/auth/gmail.readonly"
@@ -57,7 +66,8 @@
       },
       "implies": {
         "https://www.googleapis.com/auth/calendar.events": [
-          "https://www.googleapis.com/auth/calendar.freebusy"
+          "https://www.googleapis.com/auth/calendar.freebusy",
+          "https://www.googleapis.com/auth/calendar.events.readonly"
         ],
         "https://www.googleapis.com/auth/gmail.modify": [
           "https://www.googleapis.com/auth/gmail.readonly",
@@ -87,8 +97,14 @@
         "flowdsl/calendar-freebusy": [
           "Calendars.ReadBasic"
         ],
+        "flowdsl/calendar-list-events": [
+          "Calendars.Read"
+        ],
         "flowdsl/calendar-respond": [
           "Calendars.ReadWrite"
+        ],
+        "flowdsl/mail-batch": [
+          "Mail.ReadWrite"
         ],
         "flowdsl/mail-draft": [
           "Mail.ReadWrite"
@@ -103,6 +119,9 @@
         "flowdsl/mail-label": [
           "Mail.ReadWrite"
         ],
+        "flowdsl/mail-list": [
+          "Mail.Read"
+        ],
         "flowdsl/mail-list-recent": [
           "Mail.Read"
         ],
@@ -115,6 +134,10 @@
         "flowdsl/mail-send": [
           "Mail.Read",
           "Mail.Send"
+        ],
+        "flowdsl/teams-send": [
+          "ChannelMessage.Send",
+          "ChatMessage.Send"
         ]
       },
       "implies": {

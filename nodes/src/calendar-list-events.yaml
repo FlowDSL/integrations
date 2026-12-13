@@ -1,0 +1,62 @@
+# Source for nodes/calendar-list-events.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/calendar-list-events
+name: "Calendar: list events"
+version: 0.1.0
+summary: Returns the events of a day or a range from the owner's own calendars.
+description: >-
+  Reads the owner's own calendars, never changes them. Recurring events come as their occurrences, cancelled ones are left out.
+  A private event comes as its times only. Calendars shared with the owner are refused. Video-call join links are never returned,
+  and the description only when includeDescription is on. Titles, places, guests and descriptions are written by other people
+  (an invitation is text from outside): screen them before a model sees them.
+kind: integration
+language: go
+icon: calendar-days
+color: "#14B8A6"
+tags: [calendar, events, read]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CalendarListEvents
+  supports: [proc, grpc]
+inputs:
+  - name: TimeRange
+    description: The range to read, at most 35 days. Its timeZone names the days of all-day events.
+outputs:
+  - name: CalendarEvents
+    description: The events, earliest first.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Calendar
+      description: The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.
+      x-profile-kind: calendar-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    calendars:
+      type: array
+      title: Calendars
+      description: Calendar ids to read, "primary" for the main one. Only calendars the owner owns.
+      items: { type: string }
+      default: [primary]
+      maxItems: 10
+      x-ui: { order: 1 }
+    allOwnedCalendars:
+      type: boolean
+      title: All calendars I own
+      description: Read every calendar the owner owns instead of the list above. Outlook only.
+      default: false
+      x-ui: { order: 2 }
+    includeDescription:
+      type: boolean
+      title: Include each event's description
+      description: Off by default. The description is text from whoever sent the invitation.
+      default: false
+      x-ui: { order: 3 }
+    maxDescriptionChars: { type: integer, title: Max description characters, default: 2000, minimum: 0, maximum: 8000, x-ui: { order: 4 } }
+    maxEvents: { type: integer, title: Most events, default: 250, minimum: 1, maximum: 1000, x-ui: { order: 5 } }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned

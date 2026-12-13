@@ -292,8 +292,14 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 		if _, missing := tbl.For(mine...); len(missing) > 0 {
 			t.Errorf("%s: no scopes for %v", p, missing)
 		}
-		if len(tbl.Nodes) != len(mine) {
-			t.Errorf("%s: %d entries for %d manifests", p, len(tbl.Nodes), len(mine))
+		own := 0 // chat nodes that only this provider runs (teams-send)
+		for id, ps := range connect.NodeProviders {
+			if len(ps) == 1 && ps[0] == p && len(tbl.Nodes[id]) > 0 {
+				own++
+			}
+		}
+		if len(tbl.Nodes) != len(mine)+own {
+			t.Errorf("%s: %d entries for %d manifests", p, len(tbl.Nodes), len(mine)+own)
 		}
 	}
 	if _, ok := Scopes(connect.IMAPSMTP); ok {
@@ -330,6 +336,29 @@ func TestGmailModifyCoversDraftsAndReading(t *testing.T) {
 	draftOnly, _ := GoogleWorkspace.For("flowdsl/mail-new", "flowdsl/mail-draft")
 	if slices.Contains(draftOnly, modify) {
 		t.Errorf("a draft-only flow must not ask for gmail.modify: %v", draftOnly)
+	}
+}
+
+// Reading events asks for its own read scope, never a write one, and the
+// sorter's set (the four scopes under Google's review) does not change.
+func TestReadingEventsAsksForReadScopesOnly(t *testing.T) {
+	const events = "https://www.googleapis.com/auth/calendar.events"
+	const eventsRead = "https://www.googleapis.com/auth/calendar.events.readonly"
+	read, _ := GoogleWorkspace.For("flowdsl/calendar-list-events")
+	if !slices.Contains(read, eventsRead) || slices.Contains(read, events) {
+		t.Errorf("google list-events asks for %v", read)
+	}
+	sorter, _ := GoogleWorkspace.For("flowdsl/mail-new", "flowdsl/mail-label", "flowdsl/mail-move", "flowdsl/mail-draft", "flowdsl/calendar-freebusy")
+	if strings.Join(sorter, " ") != "openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.freebusy" {
+		t.Errorf("the sorter's Google scopes changed: %v", sorter)
+	}
+	readAndAdd, _ := GoogleWorkspace.For("flowdsl/calendar-list-events", "flowdsl/calendar-create-event")
+	if slices.Contains(readAndAdd, eventsRead) || !slices.Contains(readAndAdd, events) {
+		t.Errorf("calendar.events covers reading: %v", readAndAdd)
+	}
+	ms, _ := MicrosoftGraph.For("flowdsl/calendar-list-events")
+	if !slices.Contains(ms, "Calendars.Read") || slices.Contains(ms, "Calendars.ReadWrite") || slices.Contains(ms, "Calendars.Read.Shared") {
+		t.Errorf("microsoft list-events asks for %v", ms)
 	}
 }
 

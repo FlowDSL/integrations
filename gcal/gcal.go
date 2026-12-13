@@ -17,6 +17,9 @@
 //     calendar.events is a sensitive scope Google reviews separately, so
 //     connect.Providers lists "write" on a Google calendar-account as
 //     Pending: a host offers it only once it has Google's approval.
+//   - ListEvents, on events.list, with the calendar.events.readonly scope
+//     (see list.go): the owner's own calendars only, private events as
+//     times only. Also Pending on Google until it reviews the scope.
 //   - Respond is not built yet. It returns ErrNotBuilt, and connect.Providers
 //     does not offer "send" on a Google calendar-account.
 //

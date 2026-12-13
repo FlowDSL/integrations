@@ -60,13 +60,13 @@ type Handler interface {
 // New returns every handler in this package, keyed by manifest id.
 func New(d Deps) map[string]Handler {
 	hs := []Handler{
-		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
+		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailList{deps: d}, &MailBatch{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
-		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d},
+		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d}, &CalendarListEvents{deps: d},
 		&ShopOrderLookup{deps: d},
 		&ShopOrdersReview{reportNode: reportNode{deps: d}}, &ShopStockLow{reportNode: reportNode{deps: d}},
 		&ShopSalesSummary{reportNode{deps: d}}, &ShopReturnsList{reportNode{deps: d}}, &ShopCompanyAccounts{reportNode{deps: d}},
-		&TelegramSend{deps: d},
+		&TelegramSend{deps: d}, &SlackSend{deps: d}, &TeamsSend{deps: d},
 		&ShopShippingDigest{reportNode: reportNode{deps: d}}, &ShopRefundsList{reportNode: reportNode{deps: d}}, &ShopInvoiceLookup{deps: d},
 		&ShopSlowMovers{reportNode: reportNode{deps: d}}, &ShopCatalogGaps{reportNode: reportNode{deps: d}}, &ShopCouponCheck{reportNode: reportNode{deps: d}},
 		&ShopCartsLeft{reportNode: reportNode{deps: d}}, &ShopOrderPace{reportNode: reportNode{deps: d}},
@@ -185,7 +185,7 @@ func classify(ctx context.Context, d Deps, profileID string, err error) error {
 		return node.NewNodeError(node.ErrCodePermanent, "the account needs connecting again", err)
 	case errors.Is(err, connect.ErrNotApproved):
 		return node.NewNodeError(node.ErrCodePermanent, "refused: the owner has not approved this", err)
-	case errors.As(err, new(*calendar.InvalidError)):
+	case errors.As(err, new(*calendar.InvalidError)), errors.As(err, new(*calendar.NotOwnedError)):
 		return node.NewNodeError(node.ErrCodeValidation, err.Error(), err)
 	case errors.Is(err, mail.ErrNoReplyRecipient):
 		return node.NewNodeError(node.ErrCodeValidation, "input DraftRequested: no to, and the original has no Reply-To or sender", err)

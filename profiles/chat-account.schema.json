@@ -2,18 +2,18 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/chat-account.schema.json",
   "title": "chat-account",
-  "description": "Profile kind for a chat the owner linked, so a flow can message them there. Telegram: the host's bot (or the owner's own) and the chat that pressed Start on it. The host fills chatId from the update it received when the owner pressed Start; nobody types it.",
+  "description": "Profile kind for a chat the owner linked, so a flow can message them there. Telegram: the host's bot (or the owner's own) and the chat that pressed Start on it. Slack: the host's app, installed by the owner, and either their direct message with it (botToken and chatId, their member id) or one channel's incoming webhook (webhookUrl). Microsoft Teams (provider microsoft-365): the owner's own account token, and a channel (teamId and chatId) or a group chat (chatId); messages appear as the owner's. The host fills these from what the provider returned when the owner linked the chat; nobody types them.",
   "type": "object",
   "required": [
-    "provider",
-    "chatId",
-    "botToken"
+    "provider"
   ],
   "properties": {
     "provider": {
       "type": "string",
       "enum": [
-        "telegram"
+        "telegram",
+        "slack",
+        "microsoft-365"
       ],
       "x-ui": {
         "order": 0
@@ -30,7 +30,7 @@
     "chatId": {
       "type": "string",
       "title": "Chat id",
-      "description": "Set by the host when the owner links the chat.",
+      "description": "Telegram: the chat. Slack: the owner's member id (a direct message from the app) or a channel the app is in. Teams: the channel (with teamId) or the chat. Set by the host when the owner links the chat.",
       "x-ui": {
         "order": 2,
         "readOnly": true
@@ -39,7 +39,7 @@
     "botToken": {
       "type": "string",
       "title": "Bot token",
-      "description": "From @BotFather. A host with its own bot keeps this in its secret store and never shows it.",
+      "description": "Telegram: from @BotFather. Slack: the app's bot token (xoxb-). A host with its own bot or app keeps this in its secret store and never shows it.",
       "format": "password",
       "x-ui": {
         "secret": true,
@@ -56,6 +56,82 @@
         "order": 4,
         "group": "Bot"
       }
+    },
+    "webhookUrl": {
+      "type": "string",
+      "format": "password",
+      "title": "Incoming webhook",
+      "description": "Slack only: the channel's incoming webhook from the app's install (https://hooks.slack.com/services/…). A secret: anyone holding it can post to the channel.",
+      "x-ui": {
+        "secret": true,
+        "order": 5,
+        "group": "Slack"
+      }
+    },
+    "teamId": {
+      "type": "string",
+      "title": "Team",
+      "description": "Microsoft Teams only: the team whose channel chatId is. Empty for a chat.",
+      "x-ui": {
+        "order": 6,
+        "readOnly": true,
+        "group": "Microsoft Teams"
+      }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "const": "telegram"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "chatId",
+          "botToken"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "const": "slack"
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "webhookUrl"
+            ]
+          },
+          {
+            "required": [
+              "chatId",
+              "botToken"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "const": "microsoft-365"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "chatId"
+        ]
+      }
+    }
+  ]
 }
