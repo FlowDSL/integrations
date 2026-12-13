@@ -31,6 +31,9 @@ var types = map[string]any{
 	"PricesRequested": PricesRequested{}, "Prices": Prices{}, "OrderCancelApproved": OrderCancelApproved{}, "OrderCancelResult": OrderCancelResult{},
 	"OrderHoldApproved": OrderHoldApproved{}, "OrderHoldResult": OrderHoldResult{}, "ProductTextsApproved": ProductTextsApproved{}, "ProductTextsSaved": ProductTextsSaved{},
 	"ImageAltApproved": ImageAltApproved{}, "ImageAltSaved": ImageAltSaved{}, "PriceChangesApproved": PriceChangesApproved{}, "PricesUpdated": PricesUpdated{},
+	// Billing reads (billing.go).
+	"InvoicesRequested": InvoicesRequested{}, "Invoices": Invoices{}, "CustomerFindRequested": CustomerFindRequested{}, "CustomersFound": CustomersFound{},
+	"PaymentsRequested": PaymentsRequested{}, "Payments": Payments{}, "BillingPeriodRequested": BillingPeriodRequested{}, "Refunds": Refunds{}, "OpenDisputes": OpenDisputes{},
 }
 
 func TestPacketsMatchSchemas(t *testing.T) {

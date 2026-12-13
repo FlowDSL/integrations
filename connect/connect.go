@@ -19,6 +19,7 @@ const (
 	PrestaShop   = "prestashop"
 	Telegram     = "telegram"
 	Magento      = "magento"
+	Stripe       = "stripe"
 )
 
 // Account is a resolved mail-account, calendar-account, shop-account or
@@ -33,6 +34,9 @@ type Account struct {
 	TenantID  string
 	Scopes    []string
 
+	// AccessToken is also a Stripe restricted key (rk_live_… or rk_test_…)
+	// on a billing-account (kind "billing-account"): read-only, never a
+	// secret key (package stripe).
 	AccessToken  string
 	RefreshToken string
 

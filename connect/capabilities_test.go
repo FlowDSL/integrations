@@ -128,3 +128,18 @@ func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
 		t.Error("a provider without pending capabilities changed")
 	}
 }
+
+func TestStripeReadsBillingOnly(t *testing.T) {
+	p := Providers[Stripe]
+	if p.OAuth || OAuthKind(KindBilling) || len(p.Offers) != 1 || len(p.Pending) != 0 {
+		t.Fatalf("%+v", p)
+	}
+	if got := p.Offers[KindBilling]; len(got) != 1 || got[0] != CapBilling {
+		t.Errorf("offers %v", got)
+	}
+	for id, n := range NodeNeeds {
+		if n.Kind == KindBilling && n.Capability != CapBilling {
+			t.Errorf("%s needs %s: there is no billing write", id, n.Capability)
+		}
+	}
+}

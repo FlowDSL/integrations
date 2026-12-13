@@ -1,0 +1,81 @@
+# Source for nodes/billing-invoices.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/billing-invoices
+name: 'Billing: invoices'
+version: 0.1.0
+summary: >-
+  Open or overdue invoices, or one customer's invoices, with what is still to pay per currency. Never changes an
+  invoice.
+description: >-
+  Reads the billing account's invoices (Stripe: invoice_read). overdue: open invoices past their due date (plus the
+  grace days you set) and open invoices whose automatic payment failed; open: every open invoice; any: open, paid,
+  uncollectible and void, newest first, never drafts. Each invoice carries its number, customer name and email, amounts,
+  dates, attempts and the provider's payment page link (for messages to that invoice's own customer only). No lines,
+  memo, footer, address or payment details. Amounts are decimal text; what is still to pay is totalled per currency,
+  never across currencies. Read-only: never creates, changes, refunds, pays, cancels or sends anything.
+kind: integration
+language: go
+icon: file-text
+color: '#635BFF'
+tags:
+  - billing
+  - payments
+  - owner
+  - read
+  - invoices
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.BillingInvoices
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: InvoicesRequested
+    description: Which invoices; empty uses the node's settings.
+outputs:
+  - name: Invoices
+    description: The invoices and what is still to pay.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Billing account
+      description: >-
+        The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the
+        owner's billing-account profiles here.
+      x-profile-kind: billing-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    status:
+      type: string
+      title: Invoices
+      enum:
+        - overdue
+        - open
+        - any
+      default: overdue
+      description: 'overdue: past the due date or a failed automatic payment. open: every open invoice. any: all but drafts.'
+      x-ui:
+        order: 1
+    overdueAfterDays:
+      type: integer
+      title: Overdue after (days past the due date)
+      default: 0
+      minimum: 0
+      maximum: 90
+      x-ui:
+        order: 2
+    maxInvoices:
+      type: integer
+      title: At most (invoices)
+      default: 100
+      minimum: 1
+      maximum: 500
+      x-ui:
+        order: 3
+published: false
+x-providers:
+  stripe: planned

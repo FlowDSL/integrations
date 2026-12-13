@@ -45,6 +45,11 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-product-texts-update` | action | `ProductTextsApproved` → `ProductTextsSaved` | Saves a product's texts in one store view after the owner's OK, only if they are still what the owner saw. Requires approval |
 | `flowdsl/shop-image-alt-update` | action | `ImageAltApproved` → `ImageAltSaved` | Saves images' alt text after the owner's OK, only if it is still what the owner saw. Requires approval |
 | `flowdsl/shop-prices-update` | action | `PriceChangesApproved` → `PricesUpdated` | Saves base and special prices after the owner's OK; if any price changed since, nothing is saved. Requires approval |
+| `flowdsl/billing-invoices` | integration | `InvoicesRequested` → `Invoices` | Open or overdue invoices (past the due date, or an automatic payment failed), or one customer's; what is still to pay per currency. Read-only |
+| `flowdsl/billing-customer-find` | integration | `CustomerFindRequested` → `CustomersFound` | The customers with exactly one email address (letter case aside): found, several or not_found. Read-only |
+| `flowdsl/billing-payments-recent` | integration | `PaymentsRequested` → `Payments` | One customer's payments since a time: amount, refunded, status, disputed. No card details. Read-only |
+| `flowdsl/billing-refunds-list` | integration | `BillingPeriodRequested` → `Refunds` | Refunds made in the period, those needing attention, succeeded ones per currency. Never refunds |
+| `flowdsl/billing-disputes-open` | integration | `BillingPeriodRequested` → `OpenDisputes` | Open disputes, soonest answer-by first. Never the evidence. Never answers |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -149,6 +154,7 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `products-write` | shop-account | shop-product-texts-update, shop-image-alt-update (with approval) |
 | `prices-write` | shop-account | shop-prices-update (with approval) |
 | `notify` | chat-account | telegram-send (speaks as the bot, to the chat the owner linked) |
+| `billing` | billing-account | billing-invoices, billing-customer-find, billing-payments-recent, billing-refunds-list, billing-disputes-open (read-only; there is no billing write) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
@@ -284,6 +290,10 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
 
 **`prestashop`**: the Webservice (PrestaShop 1.7.8, 8 and 9), with a key the owner makes in Advanced Parameters > Webservice, sent as the HTTP Basic user name with an empty password over HTTPS (never `ws_key` in the query string). Only GET requests. JSON answers (`output_format=JSON`); `Check` reads the key's resource list as XML, says which resources it may read (`Access.Missing`) and which it could change (`Access.Writable`). `prestashop.Needs` lists the resources per node. Without friendly URLs the client switches to `/webservice/dispatcher.php`. Values that hold filter syntax (`[ ] | , % !`) are never sent. A multistore account reads one shop (`id_shop`), never `all`. Dates are read in the account's `TimeZone` (PrestaShop's carry none). Order states, return states and risk levels a fresh install numbers 1… are recognised by id; other order states by their paid/shipped flags. `order_returns` is in PrestaShop's source but not in every version's docs: without it the returns list says `supported: false`. Sources (read 2026-12-11): devdocs.prestashop-project.org/9/webservice/ and `classes/webservice/WebserviceRequest.php`.
 
+### Stripe: billing reads, read-only
+
+**`stripe`** registers in [`billing`](billing), the provider-neutral contract for a `billing-account`. Access is a restricted key (`rk_live_…` or `rk_test_…`) the owner makes in their own Stripe Dashboard with Read on Charges, Customers, Disputes and Invoices and None on everything else; it is sent as a Bearer token to api.stripe.com only, with a pinned `Stripe-Version`, never a `Stripe-Account` header. `New` refuses a secret key (`sk_`, it can do everything) and a publishable key (`pk_`) before any request. Stripe gives a key no way to read its own permissions, so `Check` (for the host, before it saves the key) reads one page of each resource and sends `WriteProbes`: empty POSTs that would update objects that can't exist, one per write permission it tests. 403 means no write; 404 means the key may write and it is refused; any other answer refuses the key too (fails closed). Reads are GETs, 100 per page with `starting_after`, capped per node; amounts become decimal text per currency (zero- and three-decimal currencies included) and are never added across currencies. Only the fields in the package's types are decoded: no card or bank details, billing details, addresses, phone numbers, metadata, descriptions, receipt links or dispute evidence. Every answer carries `livemode`. Sources (read 2026-12-13): docs.stripe.com/keys/restricted-api-keys, /keys/permissions-reference, /rate-limits, /api/pagination, /api/errors, /search.
+
 ### Egress: addresses an owner typed
 
 [`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved (`magento.ParseStoreURL` first cuts a pasted `/rest/V1`). `imapsmtp` uses the same `egress.Public` ranges.
@@ -383,10 +393,11 @@ go run ./cmd/release index -tag v0.2.0
 nodes/src/*.yaml       manifest sources (edit these)
 nodes/*.flowdsl-node.json   built manifests (npm run build)
 packets/*.schema.json  packet schemas; _defs.json holds shared parts
-profiles/*.schema.json account profile kinds (mail, calendar, shop)
+profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, billing)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
+billing/               provider-neutral billing reads (read-only); providers register here
 shopops/               the owner's reports and store writes: provider-neutral rules over shop providers
 egress/                HTTP client for owner-typed addresses (public HTTPS only)
 nodes/*.go             the node handlers (package nodes, next to the manifests)
@@ -398,6 +409,7 @@ woocommerce/, shopify/ shop providers (orders, read-only)
 magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
 prestashop/            shop provider (orders and the owner's reports, read-only; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
+stripe/                Stripe billing provider: restricted key, read-only, write probes (Check)
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate

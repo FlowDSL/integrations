@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/BillingPeriodRequested.schema.json",
+  "title": "BillingPeriodRequested",
+  "description": "Bounds a read of refunds or disputes by when they were made. Empty: the node's lookback, until now.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Default: now."
+    }
+  }
+}
