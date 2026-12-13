@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/billing-account.schema.json",
+  "title": "billing-account",
+  "description": "Profile kind for a billing account a flow reads: invoices, customers, payments, refunds and disputes. Stripe: a restricted key the owner makes in their own Stripe Dashboard with Read on Charges, Customers, Disputes and Invoices and None on everything else. Read-only: no node of this kind writes, so no money moves. The host runs the provider's check before it saves the key (package stripe, Client.Check) and refuses a key that can write.",
+  "type": "object",
+  "required": [
+    "provider",
+    "restrictedKey"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "stripe"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "restrictedKey": {
+      "type": "string",
+      "title": "Restricted key",
+      "description": "Starts with rk_live_ or rk_test_. A secret key (sk_) or publishable key (pk_) is refused. The host keeps it sealed and never shows it again.",
+      "pattern": "^rk_(live|test)_[A-Za-z0-9]+$",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 1
+      }
+    },
+    "livemode": {
+      "type": "boolean",
+      "title": "Live data",
+      "description": "Set by the host from the key: false for a test-mode or sandbox key.",
+      "x-ui": {
+        "order": 2,
+        "readOnly": true
+      }
+    },
+    "accountName": {
+      "type": "string",
+      "title": "Name",
+      "description": "The owner's own name for this account, e.g. the business it belongs to.",
+      "maxLength": 100,
+      "x-ui": {
+        "order": 3
+      }
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Checked",
+      "description": "Set by the host when the check last passed (reads work, no write permission it tests).",
+      "x-ui": {
+        "order": 4,
+        "readOnly": true
+      }
+    }
+  }
+}

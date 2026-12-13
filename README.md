@@ -50,6 +50,11 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-product-texts-update` | action | `ProductTextsApproved` → `ProductTextsSaved` | Saves a product's texts in one store view after the owner's OK, only if they are still what the owner saw. Requires approval |
 | `flowdsl/shop-image-alt-update` | action | `ImageAltApproved` → `ImageAltSaved` | Saves images' alt text after the owner's OK, only if it is still what the owner saw. Requires approval |
 | `flowdsl/shop-prices-update` | action | `PriceChangesApproved` → `PricesUpdated` | Saves base and special prices after the owner's OK; if any price changed since, nothing is saved. Requires approval |
+| `flowdsl/billing-invoices` | integration | `InvoicesRequested` → `Invoices` | Open or overdue invoices (past the due date, or an automatic payment failed), or one customer's; what is still to pay per currency. Read-only |
+| `flowdsl/billing-customer-find` | integration | `CustomerFindRequested` → `CustomersFound` | The customers with exactly one email address (letter case aside): found, several or not_found. Read-only |
+| `flowdsl/billing-payments-recent` | integration | `PaymentsRequested` → `Payments` | One customer's payments since a time: amount, refunded, status, disputed. No card details. Read-only |
+| `flowdsl/billing-refunds-list` | integration | `BillingPeriodRequested` → `Refunds` | Refunds made in the period, those needing attention, succeeded ones per currency. Never refunds |
+| `flowdsl/billing-disputes-open` | integration | `BillingPeriodRequested` → `OpenDisputes` | Open disputes, soonest answer-by first. Never the evidence. Never answers |
 | `flowdsl/sheets-read-rows` | integration | `SheetRowsRequested` → `SheetRows` | Up to 1,000 rows of one sheet of a spreadsheet the owner picked, as shown (never formulas), header row apart. Read-only |
 | `flowdsl/sheets-append-row` | action | `SheetRowRequested` → `SheetRowAdded` | Adds one row after the sheet's table; text stays text (never a formula); with a key column, never the same key twice. Never changes or deletes a row |
 | `flowdsl/crm-contact-find` | integration | `ContactLookupRequested` → `ContactLookup` | One CRM contact by exact email: names, company, job title, stages. Never phone, address, notes or custom fields. Read-only |
@@ -173,6 +178,7 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `deals` | crm-account | crm-open-deals (read-only) |
 | `contacts-write` | crm-account | crm-contact-save (with approval; never deletes or merges) |
 | `notes-write` | crm-account | crm-note-add (with approval) |
+| `billing` | billing-account | billing-invoices, billing-customer-find, billing-payments-recent, billing-refunds-list, billing-disputes-open (read-only; there is no billing write) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability; `connect.NodeProviders` names the providers of a node only some run (the chat nodes), and `connect.Implements(provider, node)` checks it.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
@@ -332,6 +338,10 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
   - **Prices:** the product's own `price` (before tax, default currency, per shop with `id_shop`), and plain special prices: a fixed price for everyone from one unit with both dates, in this shop or all. A special price with the same dates is PATCHed, otherwise one is added. A **price list** is a customer group's id (B2B; checked against `groups`): its price is the group's undated fixed price for the product (empty when it has none), its specials the group's dated fixed prices, and a change PATCHes that row or adds one for the group; the product's own price is untouched. A product where the group also has a discount (a reduction, or price -1) is listed in `failed`: which row a buyer would pay is then PrestaShop's choice. Where this shop has its own row and every shop has one with the same dates, this shop's is read and changed; an every-shop row is never changed from a one-shop account (the shop gets its own row). Quantity tiers and customer, country, currency or combination prices are never read or changed here. A price the shop refuses (HTTP 400) is listed in `failed` and the others go on.
   - `prestashop.Changes` lists the methods each write node needs per resource (`order_histories` POST; `products` PATCH; `specific_prices` POST and PATCH), and `Access.MissingChanges` what a key lacks. A write the key may not make fails with `AccessError{Write: true}`, which does not mark the account for reconnecting.
 
+### Stripe: billing reads, read-only
+
+**`stripe`** registers in [`billing`](billing), the provider-neutral contract for a `billing-account`. Access is a restricted key (`rk_live_…` or `rk_test_…`) the owner makes in their own Stripe Dashboard with Read on Charges, Customers, Disputes and Invoices and None on everything else; it is sent as a Bearer token to api.stripe.com only, with a pinned `Stripe-Version`, never a `Stripe-Account` header. `New` refuses a secret key (`sk_`, it can do everything) and a publishable key (`pk_`) before any request. Stripe gives a key no way to read its own permissions, so `Check` (for the host, before it saves the key) reads one page of each resource and sends `WriteProbes`: empty POSTs that would update objects that can't exist, one per write permission it tests. 403 means no write; 404 means the key may write and it is refused; any other answer refuses the key too (fails closed). Reads are GETs, 100 per page with `starting_after`, capped per node; amounts become decimal text per currency (zero- and three-decimal currencies included) and are never added across currencies. Only the fields in the package's types are decoded: no card or bank details, billing details, addresses, phone numbers, metadata, descriptions, receipt links or dispute evidence. Every answer carries `livemode`. Sources (read 2026-12-13): docs.stripe.com/keys/restricted-api-keys, /keys/permissions-reference, /rate-limits, /api/pagination, /api/errors, /search.
+
 ### Egress: addresses an owner typed
 
 [`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved (`magento.ParseStoreURL` first cuts a pasted `/rest/V1`). `imapsmtp` uses the same `egress.Public` ranges.
@@ -486,10 +496,11 @@ go run ./cmd/release index -tag v0.2.0
 nodes/src/*.yaml       manifest sources (edit these)
 nodes/*.flowdsl-node.json   built manifests (npm run build)
 packets/*.schema.json  packet schemas; _defs.json holds shared parts
-profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, spreadsheet, crm)
+profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, spreadsheet, crm, billing)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
+billing/               provider-neutral billing reads (read-only); providers register here
 shopops/               the owner's reports and store writes: provider-neutral rules over shop providers
 egress/                HTTP client for owner-typed addresses (public HTTPS only)
 nodes/*.go             the node handlers (package nodes, next to the manifests)
@@ -501,6 +512,7 @@ woocommerce/, shopify/ shop providers (orders, read-only)
 magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
 prestashop/            shop provider (orders, the owner's reports and approved store writes; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
+stripe/                Stripe billing provider: restricted key, read-only, write probes (Check)
 crm/                   CRM nodes' provider-neutral interface and rules (reads, compare-before-save, notes once)
 hubspot/               HubSpot CRM provider (contacts, companies, open deals; contact saves and notes after the owner's OK)
 slack/                 Slack client: install (OAuth v2), send, webhooks, revoke, event signatures

@@ -129,6 +129,21 @@ func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
 	}
 }
 
+func TestStripeReadsBillingOnly(t *testing.T) {
+	p := Providers[Stripe]
+	if p.OAuth || OAuthKind(KindBilling) || len(p.Offers) != 1 || len(p.Pending) != 0 {
+		t.Fatalf("%+v", p)
+	}
+	if got := p.Offers[KindBilling]; len(got) != 1 || got[0] != CapBilling {
+		t.Errorf("offers %v", got)
+	}
+	for id, n := range NodeNeeds {
+		if n.Kind == KindBilling && n.Capability != CapBilling {
+			t.Errorf("%s needs %s: there is no billing write", id, n.Capability)
+		}
+	}
+}
+
 func TestHubSpotOffersTheCRMWords(t *testing.T) {
 	p := Providers[HubSpot]
 	if p.OAuth || len(p.Kinds()) != 1 || p.Kinds()[0] != KindCRM {

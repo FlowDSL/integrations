@@ -1,0 +1,109 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/Refunds.schema.json",
+  "title": "Refunds",
+  "description": "The refunds made in the period, newest first, read-only. needsAttention counts those requiring action or failed. succeeded is totalled per currency. Nothing here refunds anything.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "livemode",
+    "since",
+    "until",
+    "refunds",
+    "needsAttention",
+    "succeeded",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "livemode": {
+      "type": "boolean"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "refunds": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "amount",
+          "status",
+          "createdAt"
+        ],
+        "additionalProperties": false,
+        "description": "A refund as a flow may see it: no description, metadata or destination details.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Stripe: re_..."
+          },
+          "chargeId": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The payment refunded."
+          },
+          "paymentIntentId": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Stripe: pi_..."
+          },
+          "amount": {
+            "$ref": "_defs.json#/Money"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "requires_action",
+              "succeeded",
+              "failed",
+              "canceled"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "As the provider names it, e.g. requested_by_customer, duplicate, fraudulent."
+          },
+          "failureReason": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "As the provider names it, when status is failed."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "needsAttention": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "succeeded": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "_defs.json#/Money"
+      },
+      "description": "Succeeded refunds, per currency."
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

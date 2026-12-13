@@ -20,6 +20,7 @@ const (
 	Telegram     = "telegram"
 	Slack        = "slack"
 	Magento      = "magento"
+	Stripe       = "stripe"
 	HubSpot      = "hubspot"
 )
 
@@ -35,6 +36,9 @@ type Account struct {
 	TenantID  string
 	Scopes    []string
 
+	// AccessToken is also a Stripe restricted key (rk_live_… or rk_test_…)
+	// on a billing-account (kind "billing-account"): read-only, never a
+	// secret key (package stripe).
 	AccessToken  string
 	RefreshToken string
 

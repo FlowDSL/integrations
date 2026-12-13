@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OpenDisputes.schema.json",
+  "title": "OpenDisputes",
+  "description": "Disputes still open, made since the period's start, the soonest answer-by first. Read-only: the owner answers in the provider's dashboard.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "livemode",
+    "since",
+    "disputes",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "livemode": {
+      "type": "boolean"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "disputes": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "amount",
+          "status",
+          "needsResponse",
+          "pastDue",
+          "hasEvidence",
+          "createdAt"
+        ],
+        "additionalProperties": false,
+        "description": "An open dispute as a flow may see it: never its evidence, the customer's words or the card details.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Stripe: dp_..."
+          },
+          "chargeId": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The disputed payment."
+          },
+          "paymentIntentId": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Stripe: pi_..."
+          },
+          "amount": {
+            "$ref": "_defs.json#/Money"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "warning_needs_response",
+              "warning_under_review",
+              "needs_response",
+              "under_review",
+              "appeal_needs_response",
+              "appeal_under_review"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "As the provider names it, e.g. fraudulent, product_not_received."
+          },
+          "needsResponse": {
+            "type": "boolean",
+            "description": "The owner has to answer it in the provider's dashboard."
+          },
+          "respondBy": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When evidence is due."
+          },
+          "pastDue": {
+            "type": "boolean"
+          },
+          "hasEvidence": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

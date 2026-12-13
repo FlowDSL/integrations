@@ -8,7 +8,10 @@ const (
 	KindCalendar = "calendar-account"
 	KindShop     = "shop-account"
 	KindChat     = "chat-account"
-	KindCRM      = "crm-account"
+	// KindBilling is a billing account read with a key the owner makes:
+	// invoices, customers, payments, refunds and disputes (Stripe).
+	KindBilling = "billing-account"
+	KindCRM     = "crm-account"
 	// KindSpreadsheet is a spreadsheet account: a sign-in that reaches only
 	// the spreadsheets the owner picked (Google: drive.file and the Google
 	// Picker). A connection of its own, not a grant on the owner's mail or
@@ -54,6 +57,11 @@ const (
 	CapDeals         = "deals"          // crm-open-deals: a contact's open deals
 	CapContactsWrite = "contacts-write" // crm-contact-save: always with the owner's approval; never deletes or merges
 	CapNotesWrite    = "notes-write"    // crm-note-add: always with the owner's approval
+	// CapBilling reads a billing account: billing-invoices,
+	// billing-customer-find, billing-payments-recent, billing-refunds-list,
+	// billing-disputes-open. There is no billing write: nothing creates,
+	// changes, refunds, pays, cancels or sends anything, so no money moves.
+	CapBilling = "billing"
 )
 
 // OAuthKind reports whether accounts of kind are connected by signing in with
@@ -132,6 +140,11 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/shop-product-texts-update": {KindShop, CapProductsWrite},
 	"flowdsl/shop-image-alt-update":     {KindShop, CapProductsWrite},
 	"flowdsl/shop-prices-update":        {KindShop, CapPricesWrite},
+	"flowdsl/billing-invoices":          {KindBilling, CapBilling},
+	"flowdsl/billing-customer-find":     {KindBilling, CapBilling},
+	"flowdsl/billing-payments-recent":   {KindBilling, CapBilling},
+	"flowdsl/billing-refunds-list":      {KindBilling, CapBilling},
+	"flowdsl/billing-disputes-open":     {KindBilling, CapBilling},
 	"flowdsl/crm-contact-find":          {KindCRM, CapContacts},
 	"flowdsl/crm-company-find":          {KindCRM, CapCompanies},
 	"flowdsl/crm-open-deals":            {KindCRM, CapDeals},
@@ -431,6 +444,23 @@ var Providers = map[string]ProviderInfo{
 			"Magento records no delivery: an order is shipped once the store has shipped it; the carrier's page says whether it arrived.",
 			"Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS instead of an Integration and is not supported. Adobe I/O Events and Commerce webhooks are not used.",
 			"The store must be on HTTPS at a public address, on the standard port. Redirects are not followed: give the address the store answers on (with /index.php if its addresses have it).",
+		},
+	},
+	Stripe: {
+		Name:  Stripe,
+		Title: "Stripe",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindBilling: {CapBilling},
+		},
+		Limits: []string{
+			"Needs a restricted key (rk_live_ or rk_test_) the account owner makes in the Stripe Dashboard (Developers > API keys > Create restricted key) with Read on Charges, Customers, Disputes and Invoices and None on everything else. A secret key (sk_) or publishable key (pk_) is refused.",
+			"Read-only by rule: there is no node that creates, changes, refunds, pays, cancels or sends anything in Stripe, so no money moves through a flow. Before the key is saved, the host asks Stripe to change objects that don't exist (an update with no fields); a key that Stripe doesn't refuse for want of permission is not accepted.",
+			"Stripe tells a key nothing about its own permissions; only the write permissions the check tests (customers, invoices, charges and refunds, payment intents, disputes, payouts, transfers, subscriptions, credit notes, payment links, setup intents, payment methods) are proved absent.",
+			"Test-mode and sandbox keys (rk_test_) read test data; every answer says whether it is live, and a flow never mixes test data into real messages.",
+			"Card and bank details, addresses, phone numbers, metadata, descriptions, receipt links and dispute evidence are never read into a flow. An invoice's payment page link is, for messages to that invoice's own customer.",
+			"Stripe Connect is not used: one key reads one Stripe account, never its connected accounts.",
+			"Customers are found by exact email. Stripe's email filter is case-sensitive; when it finds no one, Stripe's search (which ignores letter case, is not offered to businesses in India and can lag about a minute) is asked.",
 		},
 	},
 	HubSpot: {

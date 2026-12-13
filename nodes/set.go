@@ -81,6 +81,12 @@ func Set() component.Set {
 			Effect: component.EffectActsAsPerson, DryRunVerb: "update_image_alt", Change: "image_alt_saved"},
 		{ID: "flowdsl/shop-prices-update", Input: component.FieldsOf(packet.PriceChangesApproved{}), New: build("flowdsl/shop-prices-update"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "update_prices", Change: "prices_updated"},
+		// Billing reads (Stripe): read-only, no billing write exists.
+		{ID: "flowdsl/billing-invoices", Input: component.FieldsOf(packet.InvoicesRequested{}), New: build("flowdsl/billing-invoices")},
+		{ID: "flowdsl/billing-customer-find", Input: component.FieldsOf(packet.CustomerFindRequested{}), New: build("flowdsl/billing-customer-find")},
+		{ID: "flowdsl/billing-payments-recent", Input: component.FieldsOf(packet.PaymentsRequested{}), New: build("flowdsl/billing-payments-recent")},
+		{ID: "flowdsl/billing-refunds-list", Input: component.FieldsOf(packet.BillingPeriodRequested{}), New: build("flowdsl/billing-refunds-list")},
+		{ID: "flowdsl/billing-disputes-open", Input: component.FieldsOf(packet.BillingPeriodRequested{}), New: build("flowdsl/billing-disputes-open")},
 		// CRM: three reads, and two writes that change the owner's CRM, so the
 		// runner's gate requires Your OK before them too.
 		{ID: "flowdsl/crm-contact-find", Input: component.FieldsOf(packet.ContactLookupRequested{}), New: build("flowdsl/crm-contact-find")},
