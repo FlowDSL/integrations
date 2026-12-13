@@ -19,15 +19,16 @@ const (
 	PrestaShop   = "prestashop"
 	Telegram     = "telegram"
 	Magento      = "magento"
+	HubSpot      = "hubspot"
 )
 
-// Account is a resolved mail-account, calendar-account, shop-account or
-// chat-account profile. Secret fields (AccessToken, RefreshToken, Password,
-// APISecret, TokenSecret, BotToken) must never be logged, put in a packet or
-// returned to a flow.
+// Account is a resolved mail-account, calendar-account, shop-account,
+// chat-account or crm-account profile. Secret fields (AccessToken,
+// RefreshToken, Password, APISecret, TokenSecret, BotToken) must never be
+// logged, put in a packet or returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account", "calendar-account", "shop-account" or "chat-account"
+	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account" or "crm-account"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -68,6 +69,15 @@ type Account struct {
 	BotToken string
 	ChatID   string
 	APIURL   string
+
+	// crm-account (HubSpot): AccessToken is the key the owner pasted (a
+	// service key, or an older private app's access token). AccountID is the
+	// CRM account's own id (HubSpot's hub id), which the host learns when it
+	// checks the key; Region is where the CRM account is hosted ("na1",
+	// "eu1", …), from the key's prefix. Neither is secret. APIURL, when set,
+	// replaces the provider's API address (tests, a regional address).
+	AccountID string
+	Region    string
 }
 
 // Credentials is implemented by the host. A node calls Account with the

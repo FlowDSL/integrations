@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/NoteApproved.schema.json",
+  "title": "NoteApproved",
+  "description": "Add a note to a contact, a deal or both, after the owner's OK. The text is saved as plain text.",
+  "type": "object",
+  "required": [
+    "text",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contactId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "dealId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 5000,
+      "minLength": 1
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it happened (the email or meeting). Default: the approval's time."
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

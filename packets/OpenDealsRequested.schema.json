@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OpenDealsRequested.schema.json",
+  "title": "OpenDealsRequested",
+  "description": "A contact's open deals, by the contact's id in the CRM (from flowdsl/crm-contact-find).",
+  "type": "object",
+  "required": [
+    "contactId"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contactId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    }
+  }
+}

@@ -72,6 +72,15 @@ func Set() component.Set {
 			Effect: component.EffectActsAsPerson, DryRunVerb: "update_image_alt", Change: "image_alt_saved"},
 		{ID: "flowdsl/shop-prices-update", Input: component.FieldsOf(packet.PriceChangesApproved{}), New: build("flowdsl/shop-prices-update"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "update_prices", Change: "prices_updated"},
+		// CRM: three reads, and two writes that change the owner's CRM, so the
+		// runner's gate requires Your OK before them too.
+		{ID: "flowdsl/crm-contact-find", Input: component.FieldsOf(packet.ContactLookupRequested{}), New: build("flowdsl/crm-contact-find")},
+		{ID: "flowdsl/crm-company-find", Input: component.FieldsOf(packet.CompanyLookupRequested{}), New: build("flowdsl/crm-company-find")},
+		{ID: "flowdsl/crm-open-deals", Input: component.FieldsOf(packet.OpenDealsRequested{}), New: build("flowdsl/crm-open-deals")},
+		{ID: "flowdsl/crm-contact-save", Input: component.FieldsOf(packet.ContactSaveApproved{}), New: build("flowdsl/crm-contact-save"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "save_contact", Change: "contact_saved"},
+		{ID: "flowdsl/crm-note-add", Input: component.FieldsOf(packet.NoteApproved{}), New: build("flowdsl/crm-note-add"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "add_note", Change: "note_added"},
 	}}
 }
 

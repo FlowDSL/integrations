@@ -34,6 +34,7 @@ import (
 	// Providers register themselves for their account provider name.
 	_ "github.com/flowdsl/integrations/gcal"
 	_ "github.com/flowdsl/integrations/gmail"
+	_ "github.com/flowdsl/integrations/hubspot"
 	_ "github.com/flowdsl/integrations/imapsmtp"
 	_ "github.com/flowdsl/integrations/magento"
 	_ "github.com/flowdsl/integrations/msgraph"
@@ -73,6 +74,8 @@ func New(d Deps) map[string]Handler {
 		&ShopRiskyOrders{shopNode: shopNode{deps: d}}, &ShopProductTexts{shopNode{deps: d}}, &ShopProductImages{shopNode{deps: d}},
 		&ShopPricesRead{shopNode{deps: d}}, &ShopOrderCancel{shopNode{deps: d}}, &ShopOrderHold{shopNode{deps: d}},
 		&ShopProductTextsUpdate{shopNode{deps: d}}, &ShopImageAltUpdate{shopNode{deps: d}}, &ShopPricesUpdate{shopNode{deps: d}},
+		&CrmContactFind{crmNode{deps: d}}, &CrmCompanyFind{crmNode: crmNode{deps: d}}, &CrmOpenDeals{crmNode: crmNode{deps: d}},
+		&CrmContactSave{crmNode{deps: d}}, &CrmNoteAdd{crmNode{deps: d}},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {

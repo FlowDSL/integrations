@@ -128,3 +128,17 @@ func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
 		t.Error("a provider without pending capabilities changed")
 	}
 }
+
+func TestHubSpotOffersTheCRMWords(t *testing.T) {
+	p := Providers[HubSpot]
+	if p.OAuth || len(p.Kinds()) != 1 || p.Kinds()[0] != KindCRM {
+		t.Fatalf("hubspot = %+v", p)
+	}
+	needs, unknown := NeedsFor("flowdsl/crm-contact-find", "flowdsl/crm-note-add")
+	if len(unknown) != 0 || len(p.Covers(KindCRM, needs[KindCRM])) != 0 {
+		t.Errorf("needs %v unknown %v", needs, unknown)
+	}
+	if OAuthKind(KindCRM) {
+		t.Error("a crm-account takes a key, not a sign-in")
+	}
+}

@@ -1,0 +1,50 @@
+# Source for nodes/crm-contact-find.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json. x-key-scopes must equal hubspot.Scopes (a test checks).
+id: flowdsl/crm-contact-find
+name: 'CRM: find a contact'
+version: 0.1.0
+summary: 'Finds one contact in the owner''s CRM by exact email address: names, company, job title and stages only.'
+description: 'Reads the contact whose email is the one asked for, directly by the email property (so a contact created a moment
+  ago is found). Returns its names, company, job title, lifecycle stage, lead status, dates and a link to the record. Never
+  phone numbers, addresses, notes, emails, files, custom or sensitive properties. A contact whose own email is not the one
+  asked for is never returned. Every text in the answer was typed by someone else (a form, an import, a colleague): flows
+  treat it as untrusted. Changes nothing.'
+kind: integration
+language: go
+icon: user-search
+color: '#FF7A59'
+tags:
+- crm
+- contacts
+- read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CrmContactFind
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: ContactLookupRequested
+  description: The email address to look up.
+outputs:
+- name: ContactLookup
+  description: The contact, or found false.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: CRM
+      x-profile-kind: crm-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected CRM this node reads. The host lists the owner's crm-account profiles whose access allows
+        it.
+published: false
+x-providers:
+  hubspot: planned
+x-key-scopes:
+  hubspot:
+  - crm.objects.contacts.read

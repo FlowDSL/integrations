@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/OpenDeals.schema.json",
+  "title": "OpenDeals",
+  "description": "flowdsl/crm-open-deals' answer: the contact's deals that are not closed (won or lost), soonest close date first.",
+  "type": "object",
+  "required": [
+    "contactId",
+    "deals"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contactId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "deals": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "stage": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The stage's id."
+          },
+          "stageLabel": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "pipeline": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "pipelineLabel": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "As the CRM holds it, a decimal number without a currency sign."
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 3
+          },
+          "closeDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 300,
+            "description": "The record in the CRM, for the owner. Empty when the host does not know the CRM account's id."
+          }
+        }
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}
