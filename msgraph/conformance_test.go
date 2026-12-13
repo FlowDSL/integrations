@@ -261,6 +261,8 @@ func (g *graphMailbox) draft(msg map[string]any, conv, subject string) *fakeMsg 
 	d := &fakeMsg{message: message{ID: id, ConversationID: conv, InternetMessageID: "<" + id + "@example.com>", Subject: subject, IsDraft: true, ParentFolderID: "f-drafts", ReceivedDateTime: g.clock}}
 	raw, _ := json.Marshal(msg["toRecipients"])
 	_ = json.Unmarshal(raw, &d.ToRecipients)
+	raw, _ = json.Marshal(msg["ccRecipients"])
+	_ = json.Unmarshal(raw, &d.CcRecipients)
 	if b, ok := msg["body"].(map[string]any); ok {
 		d.Body = &itemBody{ContentType: "Text", Content: fmt.Sprint(b["content"])}
 	}
