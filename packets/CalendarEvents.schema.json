@@ -1,0 +1,175 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/CalendarEvents.schema.json",
+  "title": "CalendarEvents",
+  "description": "The events of the owner's own calendars that overlap the range, earliest first. A private event carries only its times, showAs and myResponse. Titles, places, guests and descriptions are text other people wrote: screen them before a model sees them.",
+  "type": "object",
+  "required": [
+    "start",
+    "end",
+    "calendars",
+    "events"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "timeZone": {
+      "type": "string",
+      "description": "IANA zone the range was asked in; all-day events' days are in it."
+    },
+    "calendars": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of the calendars read."
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "calendarId",
+          "start",
+          "end",
+          "private",
+          "showAs",
+          "myResponse"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "calendarId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "description": "The day after the last day."
+          },
+          "private": {
+            "type": "boolean",
+            "description": "A private event: only its times are returned."
+          },
+          "showAs": {
+            "type": "string",
+            "enum": [
+              "busy",
+              "free",
+              "tentative",
+              "outOfOffice",
+              "workingElsewhere"
+            ]
+          },
+          "myResponse": {
+            "type": "string",
+            "enum": [
+              "organizer",
+              "accepted",
+              "tentative",
+              "declined",
+              "none"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "organizer": {
+            "$ref": "_defs.json#/Address"
+          },
+          "attendees": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "Guests other than the owner, at most 50; attendeeCount has the total.",
+            "items": {
+              "type": "object",
+              "required": [
+                "address",
+                "response"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "format": "email"
+                },
+                "response": {
+                  "type": "string",
+                  "enum": [
+                    "accepted",
+                    "tentative",
+                    "declined",
+                    "none"
+                  ]
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "attendeeCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "onlineMeeting": {
+            "type": "boolean",
+            "description": "The event has a video call. The join link is never returned."
+          },
+          "recurring": {
+            "type": "boolean"
+          },
+          "seriesId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 8000,
+            "description": "Plain text, only when the node's includeDescription is on."
+          },
+          "webLink": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "More events than maxEvents; the earliest are kept."
+    }
+  }
+}

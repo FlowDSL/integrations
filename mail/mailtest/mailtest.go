@@ -101,6 +101,7 @@ func Run(t *testing.T, h Harness) {
 	}
 	t.Run("NewStartsFromNowAndNeverRepeats", func(t *testing.T) { need(t, connect.CapRead); testNew(t, h) })
 	t.Run("RecentIsNewestFirstAndMovesNothing", func(t *testing.T) { need(t, connect.CapRead); testRecent(t, h) })
+	t.Run("ListKeepsTheWindowTheOrderAndTheExclusions", func(t *testing.T) { need(t, connect.CapRead, connect.CapLabel); testList(t, h) })
 	t.Run("ThreadHasTheConversation", func(t *testing.T) { need(t, connect.CapRead); testThread(t, h) })
 	t.Run("LabelIsIdempotent", func(t *testing.T) { need(t, connect.CapRead, connect.CapLabel); testLabel(t, h) })
 	t.Run("MoveIsIdempotent", func(t *testing.T) { need(t, connect.CapRead, connect.CapMove); testMove(t, h) })
@@ -273,6 +274,97 @@ func testRecent(t *testing.T, h Harness) {
 	none, err := mb.Recent(ctx(t), mail.RecentOptions{Folder: "Inbox", Limit: 1})
 	if err != nil || len(none) != 1 || none[0].BodyText != "" {
 		t.Errorf("Recent without body: %v %+v", err, none)
+	}
+}
+
+func testList(t *testing.T, h Harness) {
+	mb := h.Open(t)
+	l, ok := mb.(mail.Lister)
+	if !ok {
+		t.Fatalf("%s's Mailbox does not implement mail.Lister (flowdsl/mail-list)", h.Provider)
+	}
+	h.tick()
+	s1, s2, s3 := unique("list one"), unique("list two"), unique("list three")
+	for _, s := range []string{s1, s2, s3} {
+		h.Deliver(t, Incoming{From: sender, Subject: s, Body: "Body of " + s})
+		h.tick()
+	}
+	recent, err := mb.Recent(ctx(t), mail.RecentOptions{Folder: "Inbox", Limit: 3})
+	if err != nil || len(recent) != 3 || recent[2].Subject != s1 || recent[0].Subject != s3 {
+		t.Fatalf("Recent: %v %v", err, subjects(recent))
+	}
+	first, last := recent[2], recent[0]
+	ours := func(msgs []packet.EmailReceived) []string {
+		var out []string
+		for _, m := range msgs {
+			if m.Subject == s1 || m.Subject == s2 || m.Subject == s3 {
+				out = append(out, m.Subject)
+			}
+		}
+		return out
+	}
+	win := mail.ListOptions{Folder: "Inbox", After: first.ReceivedAt, Before: last.ReceivedAt.Add(time.Second), Limit: 50, IncludeBody: true, MaxBodyChars: 2000}
+	got, _, err := l.List(ctx(t), win)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if o := ours(got); strings.Join(o, "|") != strings.Join([]string{s1, s2, s3}, "|") {
+		t.Fatalf("List oldest first: want [%s %s %s], got %v", s1, s2, s3, o)
+	}
+	for _, m := range got {
+		if m.Subject == s2 && (!strings.Contains(m.BodyText, "Body of "+s2) || m.MessageID == "" || m.IsRead) {
+			t.Errorf("List must return full, unread EmailReceived records, got %+v", m)
+		}
+	}
+	newest := win
+	newest.NewestFirst = true
+	got, _, err = l.List(ctx(t), newest)
+	if o := ours(got); err != nil || strings.Join(o, "|") != strings.Join([]string{s3, s2, s1}, "|") {
+		t.Fatalf("List newest first: want [%s %s %s], got %v %v", s3, s2, s1, err, o)
+	}
+	one := win
+	one.Limit = 1
+	full, _, err := l.List(ctx(t), win)
+	if err != nil || len(full) < 3 {
+		t.Fatalf("List: %v %v", err, subjects(full))
+	}
+	got, more, err := l.List(ctx(t), one)
+	if err != nil || len(got) != 1 || got[0].MessageID != full[0].MessageID || !more {
+		t.Fatalf("List limit 1: want the window's oldest [%s] and more, got %v %v more=%v", full[0].Subject, err, subjects(got), more)
+	}
+	// Bounds: after is inclusive, before exclusive (some servers keep only
+	// seconds, so the three may share one).
+	before := win
+	before.Before = first.ReceivedAt
+	got, _, err = l.List(ctx(t), before)
+	if o := ours(got); err != nil || len(o) != 0 {
+		t.Fatalf("List before the first: want none of ours (before is exclusive), got %v %v", err, o)
+	}
+	after := win
+	after.After = last.ReceivedAt
+	got, _, err = l.List(ctx(t), after)
+	if o := ours(got); err != nil || len(o) == 0 || o[len(o)-1] != s3 {
+		t.Fatalf("List from the last: want %s in it (after is inclusive), got %v %v", s3, err, o)
+	}
+	tag := unique("Kept")
+	if _, err := mb.Label(ctx(t), packet.MailChangeRequested{MessageID: first.MessageID, Label: tag, IdempotencyKey: key(t)}, true); err != nil {
+		t.Fatalf("Label: %v", err)
+	}
+	excl := win
+	excl.ExcludeLabels = []string{tag, unique("No such label")}
+	got, _, err = l.List(ctx(t), excl)
+	if o := ours(got); err != nil || strings.Join(o, "|") != strings.Join([]string{s2, s3}, "|") {
+		t.Fatalf("List excluding a label: want [%s %s], got %v %v", s2, s3, err, o)
+	}
+	// Listing changed nothing: still unread.
+	again, err := mb.Recent(ctx(t), mail.RecentOptions{Folder: "Inbox", Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range again {
+		if m.IsRead {
+			t.Errorf("List marked %q read", m.Subject)
+		}
 	}
 }
 

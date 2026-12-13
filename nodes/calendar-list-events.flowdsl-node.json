@@ -1,0 +1,336 @@
+{
+  "id": "flowdsl/calendar-list-events",
+  "name": "Calendar: list events",
+  "version": "0.1.0",
+  "summary": "Returns the events of a day or a range from the owner's own calendars.",
+  "description": "Reads the owner's own calendars, never changes them. Recurring events come as their occurrences, cancelled ones are left out. A private event comes as its times only. Calendars shared with the owner are refused. Video-call join links are never returned, and the description only when includeDescription is on. Titles, places, guests and descriptions are written by other people (an invitation is text from outside): screen them before a model sees them.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "calendar-days",
+  "color": "#14B8A6",
+  "tags": [
+    "calendar",
+    "events",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.CalendarListEvents",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "TimeRange",
+      "description": "The range to read, at most 35 days. Its timeZone names the days of all-day events.",
+      "schema": {
+        "title": "TimeRange",
+        "description": "A window to check.",
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA zone, e.g. Europe/Warsaw."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "CalendarEvents",
+      "description": "The events, earliest first.",
+      "schema": {
+        "title": "CalendarEvents",
+        "description": "The events of the owner's own calendars that overlap the range, earliest first. A private event carries only its times, showAs and myResponse. Titles, places, guests and descriptions are text other people wrote: screen them before a model sees them.",
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "calendars",
+          "events"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA zone the range was asked in; all-day events' days are in it."
+          },
+          "calendars": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids of the calendars read."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "eventId",
+                "calendarId",
+                "start",
+                "end",
+                "private",
+                "showAs",
+                "myResponse"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "eventId": {
+                  "type": "string"
+                },
+                "calendarId": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "allDay": {
+                  "type": "boolean"
+                },
+                "startDate": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "endDate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "The day after the last day."
+                },
+                "private": {
+                  "type": "boolean",
+                  "description": "A private event: only its times are returned."
+                },
+                "showAs": {
+                  "type": "string",
+                  "enum": [
+                    "busy",
+                    "free",
+                    "tentative",
+                    "outOfOffice",
+                    "workingElsewhere"
+                  ]
+                },
+                "myResponse": {
+                  "type": "string",
+                  "enum": [
+                    "organizer",
+                    "accepted",
+                    "tentative",
+                    "declined",
+                    "none"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "organizer": {
+                  "type": "object",
+                  "required": [
+                    "address"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string",
+                      "format": "email"
+                    }
+                  }
+                },
+                "attendees": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "description": "Guests other than the owner, at most 50; attendeeCount has the total.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "address",
+                      "response"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "response": {
+                        "type": "string",
+                        "enum": [
+                          "accepted",
+                          "tentative",
+                          "declined",
+                          "none"
+                        ]
+                      },
+                      "optional": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "attendeeCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "onlineMeeting": {
+                  "type": "boolean",
+                  "description": "The event has a video call. The join link is never returned."
+                },
+                "recurring": {
+                  "type": "boolean"
+                },
+                "seriesId": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 8000,
+                  "description": "Plain text, only when the node's includeDescription is on."
+                },
+                "webLink": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More events than maxEvents; the earliest are kept."
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Calendar",
+        "description": "The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.",
+        "x-profile-kind": "calendar-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "calendars": {
+        "type": "array",
+        "title": "Calendars",
+        "description": "Calendar ids to read, \"primary\" for the main one. Only calendars the owner owns.",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "primary"
+        ],
+        "maxItems": 10,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "allOwnedCalendars": {
+        "type": "boolean",
+        "title": "All calendars I own",
+        "description": "Read every calendar the owner owns instead of the list above. Outlook only.",
+        "default": false,
+        "x-ui": {
+          "order": 2
+        }
+      },
+      "includeDescription": {
+        "type": "boolean",
+        "title": "Include each event's description",
+        "description": "Off by default. The description is text from whoever sent the invitation.",
+        "default": false,
+        "x-ui": {
+          "order": 3
+        }
+      },
+      "maxDescriptionChars": {
+        "type": "integer",
+        "title": "Max description characters",
+        "default": 2000,
+        "minimum": 0,
+        "maximum": 8000,
+        "x-ui": {
+          "order": 4
+        }
+      },
+      "maxEvents": {
+        "type": "integer",
+        "title": "Most events",
+        "default": 250,
+        "minimum": 1,
+        "maximum": 1000,
+        "x-ui": {
+          "order": 5
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "google": [
+      "https://www.googleapis.com/auth/calendar.events.readonly"
+    ],
+    "microsoft-365": [
+      "Calendars.Read"
+    ]
+  },
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned"
+  }
+}

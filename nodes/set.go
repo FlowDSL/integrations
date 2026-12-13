@@ -24,6 +24,9 @@ const Source = "github.com/flowdsl/integrations"
 func Set() component.Set {
 	return component.Set{Source: Source, Nodes: []component.Node{
 		{ID: "flowdsl/mail-list-recent", Input: component.FieldsOf(packet.RecentMailRequested{}), New: build("flowdsl/mail-list-recent")},
+		{ID: "flowdsl/mail-list", Input: component.FieldsOf(packet.MailListRequested{}), New: build("flowdsl/mail-list")},
+		{ID: "flowdsl/mail-batch", Input: component.FieldsOf(packet.MailBatchRequested{}), New: build("flowdsl/mail-batch"),
+			Effect: component.EffectWrite, DryRunVerb: "change", Change: "changed", Check: CheckBatch},
 		{ID: "flowdsl/mail-get-thread", Input: component.FieldsOf(packet.EmailReceived{}), New: build("flowdsl/mail-get-thread")},
 		{ID: "flowdsl/mail-label", Input: component.FieldsOf(packet.MailChangeRequested{}), New: build("flowdsl/mail-label"),
 			Effect: component.EffectWrite, DryRunVerb: "label", Check: component.RequireFields("flowdsl/mail-label", "label")},
@@ -36,6 +39,7 @@ func Set() component.Set {
 		{ID: "flowdsl/mail-forward", Input: component.FieldsOf(packet.ForwardApproved{}), New: build("flowdsl/mail-forward"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "forward", Change: "forwarded"},
 		{ID: "flowdsl/calendar-freebusy", Input: component.FieldsOf(packet.TimeRange{}), New: build("flowdsl/calendar-freebusy")},
+		{ID: "flowdsl/calendar-list-events", Input: component.FieldsOf(packet.TimeRange{}), New: build("flowdsl/calendar-list-events")},
 		{ID: "flowdsl/calendar-create-event", Input: component.FieldsOf(packet.EventApproved{}), New: build("flowdsl/calendar-create-event"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "create_event", Change: "event_created"},
 		{ID: "flowdsl/calendar-respond", Input: component.FieldsOf(packet.EventResponseApproved{}), New: build("flowdsl/calendar-respond"),
@@ -48,6 +52,11 @@ func Set() component.Set {
 		{ID: "flowdsl/shop-company-accounts", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-company-accounts")},
 		{ID: "flowdsl/telegram-send", Input: component.FieldsOf(packet.ChatMessageRequested{}), New: build("flowdsl/telegram-send"),
 			Effect: component.EffectWrite, DryRunVerb: "notify", Change: "notified", Check: component.RequireFields("flowdsl/telegram-send", "text")},
+		{ID: "flowdsl/slack-send", Input: component.FieldsOf(packet.ChatMessageRequested{}), New: build("flowdsl/slack-send"),
+			Effect: component.EffectWrite, DryRunVerb: "notify", Change: "notified", Check: component.RequireFields("flowdsl/slack-send", "text")},
+		// Graph posts in Teams as the owner, never as a bot.
+		{ID: "flowdsl/teams-send", Input: component.FieldsOf(packet.ChatMessageRequested{}), New: build("flowdsl/teams-send"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "notify", Change: "notified", Check: component.RequireFields("flowdsl/teams-send", "text")},
 		{ID: "flowdsl/shop-shipping-digest", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-shipping-digest")},
 		{ID: "flowdsl/shop-refunds-list", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-refunds-list")},
 		{ID: "flowdsl/shop-slow-movers", Input: component.FieldsOf(packet.ShopReportRequested{}), New: build("flowdsl/shop-slow-movers")},
@@ -81,6 +90,13 @@ func Set() component.Set {
 			Effect: component.EffectActsAsPerson, DryRunVerb: "save_contact", Change: "contact_saved"},
 		{ID: "flowdsl/crm-note-add", Input: component.FieldsOf(packet.NoteApproved{}), New: build("flowdsl/crm-note-add"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "add_note", Change: "note_added"},
+		// Google Sheets, on a spreadsheet the owner picked. Adding a row
+		// writes to the owner's own spreadsheet (U2 in UseCoded/coded's
+		// usage classes): reversible by the owner, shown in a dry run first,
+		// never the same key twice with a key column.
+		{ID: "flowdsl/sheets-read-rows", Input: component.FieldsOf(packet.SheetRowsRequested{}), New: build("flowdsl/sheets-read-rows")},
+		{ID: "flowdsl/sheets-append-row", Input: component.FieldsOf(packet.SheetRowRequested{}), New: build("flowdsl/sheets-append-row"),
+			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: component.RequireFields("flowdsl/sheets-append-row", "values")},
 	}}
 }
 

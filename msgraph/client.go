@@ -105,6 +105,9 @@ type Error struct {
 	Status  int
 	Code    string
 	Message string
+	// RetryAfter is the Retry-After of a 429 or 503 the client did not wait
+	// out itself.
+	RetryAfter time.Duration
 }
 
 func (e *Error) Error() string {
@@ -186,7 +189,11 @@ func (c *Client) call(ctx context.Context, method, path string, query url.Values
 			}
 		}
 		if resp.StatusCode >= 400 {
-			return graphError(resp.StatusCode, raw)
+			err := graphError(resp.StatusCode, raw)
+			if s, perr := strconv.Atoi(strings.TrimSpace(resp.Header.Get("Retry-After"))); perr == nil && s > 0 {
+				err.(*Error).RetryAfter = time.Duration(s) * time.Second
+			}
+			return err
 		}
 		if out != nil && len(raw) > 0 {
 			if err := json.Unmarshal(raw, out); err != nil {

@@ -23,6 +23,7 @@ import (
 	"github.com/flowdsl/integrations/connect"
 	"github.com/flowdsl/integrations/mail"
 	"github.com/flowdsl/integrations/mail/mailtest"
+	"github.com/flowdsl/integrations/packet"
 )
 
 // The conformance suite runs against a real IMAP + SMTP server in a
@@ -304,5 +305,64 @@ func TestLabelsAreKeywordsAndShowInNew(t *testing.T) {
 	again, _, err := c.New(ctx, cur, mail.NewOptions{Folder: "Inbox"})
 	if err != nil || len(again) != 1 || len(again[0].Labels) != 1 || again[0].Labels[0] != "VIP_Clients" {
 		t.Fatalf("labels after Label: %v %+v", err, again)
+	}
+}
+
+// An email the owner sent is in Sent and the answer arrives in the Inbox: the
+// thread read from the sent email finds both (Waiting on asks this to notice
+// an answer).
+func TestThreadOfASentEmailFindsTheAnswerInTheInbox(t *testing.T) {
+	s := startServer(t)
+	ctx := context.Background()
+	raw, err := s.raw(t, owner, ownerPwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	_ = raw.Create("Sent", nil).Wait() // GreenMail has no Sent until one is made
+	sentID := fmt.Sprintf("sent%d@example.test", time.Now().UnixNano())
+	var h gomail.Header
+	h.SetDate(time.Now().Add(-time.Hour))
+	h.SetAddressList("From", []*gomail.Address{{Address: owner}})
+	h.SetAddressList("To", []*gomail.Address{{Address: "ada@client.example"}})
+	subject := "Signed contract " + sentID
+	h.SetSubject(subject)
+	h.SetMessageID(sentID)
+	h.SetContentType("text/plain", map[string]string{"charset": "utf-8"})
+	var buf bytes.Buffer
+	w, err := gomail.CreateSingleInlineWriter(&buf, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprint(w, "Could you send it back by Friday?")
+	w.Close()
+	cmd := raw.Append("Sent", int64(buf.Len()), nil)
+	cmd.Write(buf.Bytes())
+	cmd.Close()
+	if _, err := cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	s.deliver(t, mailtest.Incoming{From: packet.Address{Address: "ada@client.example"}, Subject: "Re: " + subject, Body: "Here it is.", InReplyTo: "<" + sentID + ">"})
+
+	c := s.client(t, s.account(owner, ownerPwd))
+	recent, err := c.Recent(ctx, mail.RecentOptions{Folder: "Sent", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ref string
+	for _, m := range recent {
+		if m.Subject == subject {
+			ref = m.MessageID
+		}
+	}
+	if ref == "" {
+		t.Fatalf("the sent email is not in Sent: %+v", recent)
+	}
+	th, err := c.Thread(ctx, ref, mail.ThreadOptions{MaxMessages: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(th.Messages) != 2 || !th.Messages[0].FromOwner || th.Messages[1].FromOwner || th.Messages[1].From.Address != "ada@client.example" || th.Messages[1].BodyText != "" {
+		t.Fatalf("thread %+v", th.Messages)
 	}
 }

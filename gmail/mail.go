@@ -554,6 +554,120 @@ func (c *Client) Recent(ctx context.Context, opt mail.RecentOptions) ([]packet.E
 	return out, nil
 }
 
+// listScan bounds how many ids of a window List looks at, oldest first: the
+// newest listScan emails of the window (two list pages), of which it returns
+// the oldest. A window with more says so (more = true).
+const listScan = 1000
+
+// List returns the emails with the folder's label received in [After,
+// Before), oldest first unless NewestFirst, leaving out those with any of
+// ExcludeLabels. It reads only. The exclusion is asked of Gmail's search
+// (-label:) and checked again on every message read, so a label name the
+// search spells differently still excludes.
+func (c *Client) List(ctx context.Context, opt mail.ListOptions) ([]packet.EmailReceived, bool, error) {
+	folder := opt.Folder
+	if folder == "" {
+		folder = "Inbox"
+	}
+	limit := opt.Limit
+	if limit <= 0 || limit > mail.MaxList {
+		limit = mail.MaxList
+	}
+	lid, err := c.labelID(ctx, folder, false)
+	if err != nil {
+		return nil, false, err
+	}
+	var terms []string
+	if lid == archive {
+		terms = append(terms, "-in:inbox -in:sent -in:drafts -in:spam -in:trash")
+	}
+	// Gmail's after: and before: take seconds; the exact bounds are checked
+	// on each message below.
+	if !opt.After.IsZero() {
+		terms = append(terms, "after:"+strconv.FormatInt(opt.After.Unix()-1, 10))
+	}
+	if !opt.Before.IsZero() {
+		terms = append(terms, "before:"+strconv.FormatInt(opt.Before.Unix()+1, 10))
+	}
+	excluded := map[string]bool{}
+	for _, name := range opt.ExcludeLabels {
+		if strings.TrimSpace(name) == "" {
+			continue
+		}
+		id, err := c.labelID(ctx, name, false)
+		if IsNotFound(err) {
+			continue // no such label yet: nothing carries it
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		excluded[id] = true
+		terms = append(terms, "-label:"+labelTerm(name))
+	}
+	scan := listScan
+	if opt.NewestFirst {
+		scan = min(listScan, 4*limit+1)
+	}
+	ids, err := c.search(ctx, lid, strings.Join(terms, " "), scan)
+	if err != nil {
+		return nil, false, err
+	}
+	more := len(ids) >= scan
+	if !opt.NewestFirst {
+		for i, j := 0, len(ids)-1; i < j; i, j = i+1, j-1 {
+			ids[i], ids[j] = ids[j], ids[i]
+		}
+	}
+	format := "metadata"
+	if opt.IncludeBody {
+		format = "full"
+	}
+	out := make([]packet.EmailReceived, 0, min(limit, len(ids)))
+next:
+	for _, id := range ids {
+		if len(out) == limit {
+			more = true
+			break
+		}
+		m, err := c.get(ctx, id, format)
+		if IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		for _, l := range m.LabelIDs {
+			if excluded[l] {
+				continue next
+			}
+		}
+		at := m.received()
+		if (!opt.After.IsZero() && at.Before(opt.After)) || (!opt.Before.IsZero() && !at.Before(opt.Before)) {
+			continue
+		}
+		out = append(out, c.emailReceived(ctx, m, folder, opt.IncludeBody, opt.MaxBodyChars))
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if opt.NewestFirst {
+			return out[i].ReceivedAt.After(out[j].ReceivedAt)
+		}
+		return out[i].ReceivedAt.Before(out[j].ReceivedAt)
+	})
+	return out, more, nil
+}
+
+// labelTerm spells a label name for Gmail's search: lower case, spaces and
+// slashes as hyphens, quoted when anything else is left.
+func labelTerm(name string) string {
+	t := strings.NewReplacer(" ", "-", "/", "-").Replace(strings.ToLower(strings.TrimSpace(name)))
+	if strings.ContainsAny(t, `"():{}`) {
+		return `"` + strings.ReplaceAll(t, `"`, "") + `"`
+	}
+	return t
+}
+
+var _ mail.Lister = (*Client)(nil)
+
 // Thread returns the message's conversation, oldest first.
 func (c *Client) Thread(ctx context.Context, messageID string, opt mail.ThreadOptions) (packet.MailThread, error) {
 	m, err := c.get(ctx, messageID, "minimal")
