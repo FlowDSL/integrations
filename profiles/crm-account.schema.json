@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/crm-account.schema.json",
+  "title": "crm-account",
+  "description": "Profile kind for a connected CRM. The host keeps the profile encrypted and resolves it for a node at run time; nodes never store it. HubSpot: a key the owner makes in their own HubSpot account and pastes, a service key (Development > Keys > Service keys) or the access token of a private app made before 2026, with only the scopes the automations need (each crm-* manifest's x-key-scopes). The host fills accountId and region from hubspot.Check when it saves the key; nobody types them.",
+  "type": "object",
+  "required": [
+    "provider",
+    "accessToken"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "hubspot"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "accessToken": {
+      "type": "string",
+      "title": "Key",
+      "description": "The HubSpot service key or private app access token (starts with pat-).",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 1
+      }
+    },
+    "accountId": {
+      "type": "string",
+      "title": "HubSpot account id",
+      "description": "Set by the host when it checks the key (HubSpot's hub id), for links to records.",
+      "x-ui": {
+        "order": 2,
+        "readOnly": true
+      }
+    },
+    "region": {
+      "type": "string",
+      "title": "Hosted in",
+      "description": "Set by the host when it checks the key: where HubSpot hosts the account (na1, eu1, …).",
+      "x-ui": {
+        "order": 3,
+        "readOnly": true
+      }
+    }
+  }
+}

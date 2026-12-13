@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/shop-product-texts",
   "name": "Shop: product texts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Reads products' name, descriptions and SEO fields in one store view, with short text attributes to write from. Changes nothing.",
   "description": "For each SKU (at most 50): the name, description and short description as stored (HTML kept), meta title, keywords and description, and up to 30 short text attributes (colour, material and the like; not ids, flags or layout). The store view is a code, or empty for the values every store view shares. SKUs the shop doesn't know are listed apart. Read-only.",
   "kind": "integration",
@@ -179,6 +179,7 @@
   },
   "published": false,
   "x-providers": {
+    "prestashop": "planned",
     "magento": "planned"
   }
 }

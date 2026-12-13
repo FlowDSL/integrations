@@ -27,6 +27,39 @@ type RecentOptions struct {
 	MaxBodyChars int
 }
 
+// ListOptions mirrors the flowdsl/mail-list settings and request: the
+// emails of a folder received in [After, Before), leaving out any that
+// carry one of ExcludeLabels, in the given order.
+type ListOptions struct {
+	Folder string
+	// After and Before bound the time the email was received; a zero value
+	// leaves that side open. After is inclusive, Before exclusive.
+	After, Before time.Time
+	// ExcludeLabels: emails carrying any of these labels (Gmail labels,
+	// Outlook categories, IMAP keywords, as mail-label sets them) are left
+	// out. A label that doesn't exist excludes nothing.
+	ExcludeLabels []string
+	// NewestFirst lists the newest emails of the window first; otherwise the
+	// oldest come first.
+	NewestFirst  bool
+	Limit        int
+	IncludeBody  bool
+	MaxBodyChars int
+}
+
+// MaxList is the most emails one List returns.
+const MaxList = 50
+
+// Lister is a Mailbox that lists the emails of a time window
+// (flowdsl/mail-list). It is a separate interface so a provider that
+// can't is refused by the node rather than by every Mailbox.
+type Lister interface {
+	// List returns at most opt.Limit emails of the window in the order asked,
+	// and more = true when the window may hold others it left out because of
+	// the limit. It moves no cursor and changes nothing (not even read state).
+	List(ctx context.Context, opt ListOptions) (msgs []packet.EmailReceived, more bool, err error)
+}
+
 // ThreadOptions mirrors the flowdsl/mail-get-thread settings.
 type ThreadOptions struct {
 	MaxMessages  int

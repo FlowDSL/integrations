@@ -1,0 +1,168 @@
+{
+  "id": "flowdsl/crm-company-find",
+  "name": "CRM: find a company",
+  "version": "0.1.0",
+  "summary": "Finds companies in the owner's CRM by web domain, or by the domain of an email address. Never looks up a personal mail domain.",
+  "description": "Searches companies whose domain property is the domain given (example.com, a web address, or an email's domain). Returns name, domain, industry, lifecycle stage and a link, for up to maxCompanies companies; match says one, several or none. A personal mail domain (gmail.com, outlook.com, …) says nothing about a company and is never looked up (match personal_domain). HubSpot's search may miss a company added in the last few seconds. Changes nothing.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "building-2",
+  "color": "#FF7A59",
+  "tags": [
+    "crm",
+    "companies",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.CrmCompanyFind",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "CompanyLookupRequested",
+      "description": "A domain, or an email whose domain is used.",
+      "schema": {
+        "title": "CompanyLookupRequested",
+        "description": "Find companies in the CRM by web domain. Give domain (example.com, or a web address), or email: its domain is used. A personal mail domain (gmail.com, outlook.com, …) is never looked up.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 254
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "CompanyLookup",
+      "description": "The companies with that domain.",
+      "schema": {
+        "title": "CompanyLookup",
+        "description": "flowdsl/crm-company-find's answer. match: one, several (more than one company has the domain), none, or personal_domain (not looked up).",
+        "type": "object",
+        "required": [
+          "domain",
+          "match",
+          "companies"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 253
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "one",
+              "several",
+              "none",
+              "personal_domain"
+            ]
+          },
+          "companies": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "domain": {
+                  "type": "string",
+                  "maxLength": 253
+                },
+                "industry": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "lifecycleStage": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 300,
+                  "description": "The record in the CRM, for the owner. Empty when the host does not know the CRM account's id."
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "CRM",
+        "x-profile-kind": "crm-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        },
+        "description": "The connected CRM this node reads. The host lists the owner's crm-account profiles whose access allows it."
+      },
+      "maxCompanies": {
+        "type": "integer",
+        "title": "Most companies",
+        "minimum": 1,
+        "maximum": 10,
+        "default": 3,
+        "description": "At most this many companies in the answer.",
+        "x-ui": {
+          "order": 1
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "hubspot": "planned"
+  },
+  "x-key-scopes": {
+    "hubspot": [
+      "crm.objects.companies.read"
+    ]
+  }
+}

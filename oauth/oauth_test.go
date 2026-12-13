@@ -259,7 +259,7 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	if len(files) == 0 {
 		t.Fatal("no manifests")
 	}
-	var ids []string
+	var ids []string // OAuth nodes; each provider covers the kinds it signs in for
 	for _, f := range files {
 		var m struct {
 			ID             string `json:"id"`
@@ -283,11 +283,23 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 		if !ok {
 			t.Fatalf("no table for %s", p)
 		}
-		if _, missing := tbl.For(ids...); len(missing) > 0 {
+		var mine []string
+		for _, id := range ids {
+			if connect.Providers[p].SignsInFor(connect.NodeNeeds[id].Kind) {
+				mine = append(mine, id)
+			}
+		}
+		if _, missing := tbl.For(mine...); len(missing) > 0 {
 			t.Errorf("%s: no scopes for %v", p, missing)
 		}
-		if len(tbl.Nodes) != len(ids) {
-			t.Errorf("%s: %d entries for %d manifests", p, len(tbl.Nodes), len(ids))
+		own := 0 // chat nodes that only this provider runs (teams-send)
+		for id, ps := range connect.NodeProviders {
+			if len(ps) == 1 && ps[0] == p && len(tbl.Nodes[id]) > 0 {
+				own++
+			}
+		}
+		if len(tbl.Nodes) != len(mine)+own {
+			t.Errorf("%s: %d entries for %d manifests", p, len(tbl.Nodes), len(mine)+own)
 		}
 	}
 	if _, ok := Scopes(connect.IMAPSMTP); ok {
@@ -327,6 +339,29 @@ func TestGmailModifyCoversDraftsAndReading(t *testing.T) {
 	}
 }
 
+// Reading events asks for its own read scope, never a write one, and the
+// sorter's set (the four scopes under Google's review) does not change.
+func TestReadingEventsAsksForReadScopesOnly(t *testing.T) {
+	const events = "https://www.googleapis.com/auth/calendar.events"
+	const eventsRead = "https://www.googleapis.com/auth/calendar.events.readonly"
+	read, _ := GoogleWorkspace.For("flowdsl/calendar-list-events")
+	if !slices.Contains(read, eventsRead) || slices.Contains(read, events) {
+		t.Errorf("google list-events asks for %v", read)
+	}
+	sorter, _ := GoogleWorkspace.For("flowdsl/mail-new", "flowdsl/mail-label", "flowdsl/mail-move", "flowdsl/mail-draft", "flowdsl/calendar-freebusy")
+	if strings.Join(sorter, " ") != "openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.freebusy" {
+		t.Errorf("the sorter's Google scopes changed: %v", sorter)
+	}
+	readAndAdd, _ := GoogleWorkspace.For("flowdsl/calendar-list-events", "flowdsl/calendar-create-event")
+	if slices.Contains(readAndAdd, eventsRead) || !slices.Contains(readAndAdd, events) {
+		t.Errorf("calendar.events covers reading: %v", readAndAdd)
+	}
+	ms, _ := MicrosoftGraph.For("flowdsl/calendar-list-events")
+	if !slices.Contains(ms, "Calendars.Read") || slices.Contains(ms, "Calendars.ReadWrite") || slices.Contains(ms, "Calendars.Read.Shared") {
+		t.Errorf("microsoft list-events asks for %v", ms)
+	}
+}
+
 func TestMicrosoftAdminConsentURL(t *testing.T) {
 	u, _ := url.Parse(MicrosoftAdminConsentURL("contoso.com", "client-123", "https://coded.ai/cb", "st", []string{"openid", "offline_access", "Mail.ReadWrite"}))
 	if u.Path != "/contoso.com/v2.0/adminconsent" {
@@ -334,5 +369,57 @@ func TestMicrosoftAdminConsentURL(t *testing.T) {
 	}
 	if got := u.Query().Get("scope"); got != "https://graph.microsoft.com/Mail.ReadWrite" {
 		t.Errorf("scope = %q", got)
+	}
+}
+
+// Google Sheets asks for drive.file and nothing broader: never spreadsheets,
+// drive or drive.readonly, which reach every file the person has.
+func TestSheetsAskForDriveFileOnly(t *testing.T) {
+	const driveFile = "https://www.googleapis.com/auth/drive.file"
+	got, missing := GoogleWorkspace.For("flowdsl/sheets-read-rows", "flowdsl/sheets-append-row")
+	if len(missing) != 0 || !slices.Equal(got, []string{"openid", "email", driveFile}) {
+		t.Errorf("a Sheets connection asks for %v (missing %v)", got, missing)
+	}
+	for id, ss := range GoogleWorkspace.Nodes {
+		for _, s := range ss {
+			if strings.Contains(s, "/auth/spreadsheets") || strings.HasSuffix(s, "/auth/drive") || strings.HasSuffix(s, "/auth/drive.readonly") {
+				t.Errorf("%s asks for %s", id, s)
+			}
+		}
+	}
+	if _, ok := MicrosoftGraph.Nodes["flowdsl/sheets-read-rows"]; ok {
+		t.Error("Microsoft has no spreadsheet-account")
+	}
+}
+
+// A scope marked NotOffered is only needed by capabilities the provider
+// keeps pending, so a host that offers only what is not pending never asks
+// for it.
+func TestNotOfferedScopesBelongToPendingCapabilities(t *testing.T) {
+	for _, p := range []string{connect.Microsoft365, connect.Google} {
+		tbl, _ := Scopes(p)
+		info := connect.Providers[p]
+		for scope, why := range tbl.NotOffered {
+			if why == "" {
+				t.Errorf("%s: %s has no reason", p, scope)
+			}
+			used := false
+			for id, ss := range tbl.Nodes {
+				if !slices.Contains(ss, scope) {
+					continue
+				}
+				used = true
+				n := connect.NodeNeeds[id]
+				if !slices.Contains(info.Pending[n.Kind], n.Capability) {
+					t.Errorf("%s: %s needs %s, marked not offered, but %s/%s is offered", p, id, scope, n.Kind, n.Capability)
+				}
+			}
+			if !used {
+				t.Errorf("%s: %s is marked not offered but no node needs it", p, scope)
+			}
+		}
+	}
+	if _, ok := GoogleWorkspace.NotOffered["https://www.googleapis.com/auth/drive.file"]; !ok {
+		t.Error("drive.file must be marked not offered")
 	}
 }

@@ -15,10 +15,11 @@ import (
 var types = map[string]any{
 	"EmailReceived": EmailReceived{}, "MailThread": MailThread{},
 	"RecentMailRequested": RecentMailRequested{}, "RecentMail": RecentMail{},
+	"MailListRequested": MailListRequested{}, "MailList": MailList{}, "MailBatchRequested": MailBatchRequested{}, "MailBatchDone": MailBatchDone{},
 	"MailChangeRequested": MailChangeRequested{}, "MailChanged": MailChanged{},
 	"DraftRequested": DraftRequested{}, "DraftSaved": DraftSaved{},
 	"DraftApproved": DraftApproved{}, "ForwardApproved": ForwardApproved{},
-	"MailSent": MailSent{}, "TimeRange": TimeRange{}, "BusySlots": BusySlots{},
+	"MailSent": MailSent{}, "TimeRange": TimeRange{}, "BusySlots": BusySlots{}, "CalendarEvents": CalendarEvents{},
 	"EventRequested": EventRequested{}, "EventApproved": EventApproved{}, "EventCreated": EventCreated{},
 	"EventResponseApproved": EventResponseApproved{}, "EventResponded": EventResponded{},
 	"OrderLookupRequested": OrderLookupRequested{}, "OrderLookup": OrderLookup{},
@@ -34,6 +35,10 @@ var types = map[string]any{
 	// Billing reads (billing.go).
 	"InvoicesRequested": InvoicesRequested{}, "Invoices": Invoices{}, "CustomerFindRequested": CustomerFindRequested{}, "CustomersFound": CustomersFound{},
 	"PaymentsRequested": PaymentsRequested{}, "Payments": Payments{}, "BillingPeriodRequested": BillingPeriodRequested{}, "Refunds": Refunds{}, "OpenDisputes": OpenDisputes{},
+	"ContactLookupRequested": ContactLookupRequested{}, "ContactLookup": ContactLookup{}, "CompanyLookupRequested": CompanyLookupRequested{},
+	"CompanyLookup": CompanyLookup{}, "OpenDealsRequested": OpenDealsRequested{}, "OpenDeals": OpenDeals{},
+	"ContactSaveApproved": ContactSaveApproved{}, "ContactSaved": ContactSaved{}, "NoteApproved": NoteApproved{}, "NoteAdded": NoteAdded{},
+	"SheetRowsRequested": SheetRowsRequested{}, "SheetRows": SheetRows{}, "SheetRowRequested": SheetRowRequested{}, "SheetRowAdded": SheetRowAdded{},
 }
 
 func TestPacketsMatchSchemas(t *testing.T) {

@@ -1,0 +1,59 @@
+# Source for nodes/crm-open-deals.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json. x-key-scopes must equal hubspot.Scopes (a test checks).
+id: flowdsl/crm-open-deals
+name: 'CRM: a contact''s open deals'
+version: 0.1.0
+summary: 'Lists a contact''s deals that are not closed (won or lost): name, stage, amount and close date, soonest first.'
+description: Reads the deals associated with the contact and keeps those whose stage is not closed, as the deal pipelines
+  say (a stage the pipelines don't list falls back to the deal's own closed flag). Returns name, stage and pipeline with their
+  labels, amount, currency, close date and a link, soonest close date first, at most maxDeals. Never a deal's description,
+  notes, owner or custom properties. Changes nothing.
+kind: integration
+language: go
+icon: handshake
+color: '#FF7A59'
+tags:
+- crm
+- deals
+- read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CrmOpenDeals
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: OpenDealsRequested
+  description: The contact's id, from crm-contact-find.
+outputs:
+- name: OpenDeals
+  description: The contact's open deals.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: CRM
+      x-profile-kind: crm-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected CRM this node reads. The host lists the owner's crm-account profiles whose access allows
+        it.
+    maxDeals:
+      type: integer
+      title: Most deals
+      minimum: 1
+      maximum: 50
+      default: 10
+      description: At most this many deals in the answer.
+      x-ui:
+        order: 1
+published: false
+x-providers:
+  hubspot: planned
+x-key-scopes:
+  hubspot:
+  - crm.objects.contacts.read
+  - crm.objects.deals.read

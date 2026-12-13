@@ -2,6 +2,11 @@
   "$comment": "Generated from oauth/providers.go by `go run ./cmd/release scopes`. Do not edit.",
   "providers": {
     "google": {
+      "kinds": [
+        "calendar-account",
+        "mail-account",
+        "spreadsheet-account"
+      ],
       "base": [
         "openid",
         "email"
@@ -13,8 +18,14 @@
         "flowdsl/calendar-freebusy": [
           "https://www.googleapis.com/auth/calendar.freebusy"
         ],
+        "flowdsl/calendar-list-events": [
+          "https://www.googleapis.com/auth/calendar.events.readonly"
+        ],
         "flowdsl/calendar-respond": [
           "https://www.googleapis.com/auth/calendar.events"
+        ],
+        "flowdsl/mail-batch": [
+          "https://www.googleapis.com/auth/gmail.modify"
         ],
         "flowdsl/mail-draft": [
           "https://www.googleapis.com/auth/gmail.compose",
@@ -30,6 +41,9 @@
         "flowdsl/mail-label": [
           "https://www.googleapis.com/auth/gmail.modify"
         ],
+        "flowdsl/mail-list": [
+          "https://www.googleapis.com/auth/gmail.readonly"
+        ],
         "flowdsl/mail-list-recent": [
           "https://www.googleapis.com/auth/gmail.readonly"
         ],
@@ -42,19 +56,33 @@
         "flowdsl/mail-send": [
           "https://www.googleapis.com/auth/gmail.compose",
           "https://www.googleapis.com/auth/gmail.readonly"
+        ],
+        "flowdsl/sheets-append-row": [
+          "https://www.googleapis.com/auth/drive.file"
+        ],
+        "flowdsl/sheets-read-rows": [
+          "https://www.googleapis.com/auth/drive.file"
         ]
       },
       "implies": {
         "https://www.googleapis.com/auth/calendar.events": [
-          "https://www.googleapis.com/auth/calendar.freebusy"
+          "https://www.googleapis.com/auth/calendar.freebusy",
+          "https://www.googleapis.com/auth/calendar.events.readonly"
         ],
         "https://www.googleapis.com/auth/gmail.modify": [
           "https://www.googleapis.com/auth/gmail.readonly",
           "https://www.googleapis.com/auth/gmail.compose"
         ]
+      },
+      "notOffered": {
+        "https://www.googleapis.com/auth/drive.file": "Google Sheets (spreadsheet-account) is pending: a host asks for drive.file only after adding it to its consent screen, setting up the Google Picker and turning the capability on."
       }
     },
     "microsoft-365": {
+      "kinds": [
+        "calendar-account",
+        "mail-account"
+      ],
       "base": [
         "openid",
         "profile",
@@ -69,8 +97,14 @@
         "flowdsl/calendar-freebusy": [
           "Calendars.ReadBasic"
         ],
+        "flowdsl/calendar-list-events": [
+          "Calendars.Read"
+        ],
         "flowdsl/calendar-respond": [
           "Calendars.ReadWrite"
+        ],
+        "flowdsl/mail-batch": [
+          "Mail.ReadWrite"
         ],
         "flowdsl/mail-draft": [
           "Mail.ReadWrite"
@@ -85,6 +119,9 @@
         "flowdsl/mail-label": [
           "Mail.ReadWrite"
         ],
+        "flowdsl/mail-list": [
+          "Mail.Read"
+        ],
         "flowdsl/mail-list-recent": [
           "Mail.Read"
         ],
@@ -97,6 +134,10 @@
         "flowdsl/mail-send": [
           "Mail.Read",
           "Mail.Send"
+        ],
+        "flowdsl/teams-send": [
+          "ChannelMessage.Send",
+          "ChatMessage.Send"
         ]
       },
       "implies": {

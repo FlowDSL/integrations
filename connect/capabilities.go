@@ -11,6 +11,12 @@ const (
 	// KindBilling is a billing account read with a key the owner makes:
 	// invoices, customers, payments, refunds and disputes (Stripe).
 	KindBilling = "billing-account"
+	KindCRM     = "crm-account"
+	// KindSpreadsheet is a spreadsheet account: a sign-in that reaches only
+	// the spreadsheets the owner picked (Google: drive.file and the Google
+	// Picker). A connection of its own, not a grant on the owner's mail or
+	// calendar account, so its token never carries mail or calendar access.
+	KindSpreadsheet = "spreadsheet-account"
 )
 
 // Capability words. A flow lists the ones it needs on each account
@@ -19,13 +25,14 @@ const (
 // and whose provider offers every word the flow needs, so one account serves
 // every flow that asks for its kind.
 const (
-	CapRead     = "read"     // mail-new, mail-get-thread, mail-list-recent
+	CapRead     = "read"     // mail-new, mail-get-thread, mail-list-recent, mail-list
 	CapLabel    = "label"    // mail-label
-	CapMove     = "move"     // mail-move
+	CapMove     = "move"     // mail-move, mail-batch (a flow whose batch labels or drafts declares label and draft too)
 	CapDraft    = "draft"    // mail-draft
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
 	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
+	CapEvents   = "events"   // calendar-list-events: the owner's own events with titles and guests, never changes them; private events as times only
 	CapOrders   = "orders"   // shop-order-lookup, shop-invoice-lookup: a buyer's own orders, tracking and invoices, never change them
 	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts and the wave-2 reads (shop-shipping-digest, shop-refunds-list, shop-slow-movers, shop-catalog-gaps, shop-coupon-check, shop-carts-left, shop-order-pace) and the wave-3 reads (shop-risky-orders, shop-product-texts, shop-product-images): the owner's own reads, never change anything
 	// Store writes and the price read (docs/15 §3 of UseCoded/coded). Each
@@ -37,7 +44,19 @@ const (
 	CapPricesWrite   = "prices-write"   // shop-prices-update: always with the owner's approval
 	// CapNotify messages the chat the owner linked: themselves, or a group
 	// they added the bot to. It speaks as the bot, never as the person.
-	CapNotify = "notify" // telegram-send
+	CapNotify = "notify" // telegram-send, slack-send, teams-send
+	// Spreadsheet accounts: reading rows and adding rows are separate
+	// words, so an installation that only reads never holds the write.
+	CapRows       = "rows"        // sheets-read-rows: rows of a sheet the owner picked, never changes them
+	CapRowsAppend = "rows-append" // sheets-append-row: adds one row to a sheet the owner picked; never changes or deletes a row
+	// CRM (crm-account): the owner's contacts, companies and deals. Reads
+	// never change anything; each write waits for the owner's OK, and read
+	// and write access are separate words, as for shops.
+	CapContacts      = "contacts"       // crm-contact-find: one contact by email
+	CapCompanies     = "companies"      // crm-company-find: companies by web domain
+	CapDeals         = "deals"          // crm-open-deals: a contact's open deals
+	CapContactsWrite = "contacts-write" // crm-contact-save: always with the owner's approval; never deletes or merges
+	CapNotesWrite    = "notes-write"    // crm-note-add: always with the owner's approval
 	// CapBilling reads a billing account: billing-invoices,
 	// billing-customer-find, billing-payments-recent, billing-refunds-list,
 	// billing-disputes-open. There is no billing write: nothing creates,
@@ -46,9 +65,32 @@ const (
 )
 
 // OAuthKind reports whether accounts of kind are connected by signing in with
-// a provider, so their nodes need permission scopes (oauth.ScopeTable). A
-// chat-account is linked by the owner pressing Start on a bot: no scopes.
-func OAuthKind(kind string) bool { return kind == KindMail || kind == KindCalendar }
+// a provider, so their nodes need permission scopes (oauth.ScopeTable) on
+// every OAuth provider that signs in for the kind (SignsInFor). A
+// chat-account is linked (Telegram: the owner presses Start on a bot; Slack:
+// the owner installs an app): no scopes, except where a node sends through an
+// OAuth provider's own account (teams-send on microsoft-365), whose scope
+// table lists it (see NodeProviders).
+func OAuthKind(kind string) bool {
+	return kind == KindMail || kind == KindCalendar || kind == KindSpreadsheet
+}
+
+// NodeProviders lists, for a node that only some providers implement, which
+// ones. A node not listed works on every provider that offers its kind and
+// capability (the mail and calendar nodes).
+var NodeProviders = map[string][]string{
+	"flowdsl/telegram-send": {Telegram},
+	"flowdsl/slack-send":    {Slack},
+	"flowdsl/teams-send":    {Microsoft365},
+}
+
+// Implements reports whether provider can run the node id: true for a node
+// that every provider of its kind runs, else only for the providers
+// NodeProviders names.
+func Implements(provider, id string) bool {
+	ps, ok := NodeProviders[id]
+	return !ok || contains(ps, provider)
+}
 
 // Need is the profile kind and capability a node needs on its account.
 type Need struct {
@@ -61,6 +103,8 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/mail-new":                  {KindMail, CapRead},
 	"flowdsl/mail-get-thread":           {KindMail, CapRead},
 	"flowdsl/mail-list-recent":          {KindMail, CapRead},
+	"flowdsl/mail-list":                 {KindMail, CapRead},
+	"flowdsl/mail-batch":                {KindMail, CapMove},
 	"flowdsl/mail-label":                {KindMail, CapLabel},
 	"flowdsl/mail-move":                 {KindMail, CapMove},
 	"flowdsl/mail-draft":                {KindMail, CapDraft},
@@ -69,6 +113,7 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/calendar-freebusy":         {KindCalendar, CapFreeBusy},
 	"flowdsl/calendar-create-event":     {KindCalendar, CapWrite},
 	"flowdsl/calendar-respond":          {KindCalendar, CapSend},
+	"flowdsl/calendar-list-events":      {KindCalendar, CapEvents},
 	"flowdsl/shop-order-lookup":         {KindShop, CapOrders},
 	"flowdsl/shop-orders-review":        {KindShop, CapReports},
 	"flowdsl/shop-stock-low":            {KindShop, CapReports},
@@ -76,6 +121,8 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/shop-returns-list":         {KindShop, CapReports},
 	"flowdsl/shop-company-accounts":     {KindShop, CapReports},
 	"flowdsl/telegram-send":             {KindChat, CapNotify},
+	"flowdsl/slack-send":                {KindChat, CapNotify},
+	"flowdsl/teams-send":                {KindChat, CapNotify},
 	"flowdsl/shop-shipping-digest":      {KindShop, CapReports},
 	"flowdsl/shop-refunds-list":         {KindShop, CapReports},
 	"flowdsl/shop-invoice-lookup":       {KindShop, CapOrders},
@@ -98,6 +145,13 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/billing-payments-recent":   {KindBilling, CapBilling},
 	"flowdsl/billing-refunds-list":      {KindBilling, CapBilling},
 	"flowdsl/billing-disputes-open":     {KindBilling, CapBilling},
+	"flowdsl/crm-contact-find":          {KindCRM, CapContacts},
+	"flowdsl/crm-company-find":          {KindCRM, CapCompanies},
+	"flowdsl/crm-open-deals":            {KindCRM, CapDeals},
+	"flowdsl/crm-contact-save":          {KindCRM, CapContactsWrite},
+	"flowdsl/crm-note-add":              {KindCRM, CapNotesWrite},
+	"flowdsl/sheets-read-rows":          {KindSpreadsheet, CapRows},
+	"flowdsl/sheets-append-row":         {KindSpreadsheet, CapRowsAppend},
 }
 
 // ProviderInfo is what one provider offers. It is data, so a host can list
@@ -120,6 +174,40 @@ type ProviderInfo struct {
 	// Limits says, in plain sentences, what this provider does differently
 	// or can't do, so a host can tell the owner before they connect.
 	Limits []string
+}
+
+// WithPendingFor returns the provider with only the named Pending
+// capabilities of kind offered too, so a host can turn on one pending
+// capability without the others (e.g. Google Sheets without adding events
+// to Google Calendar). Names that are not Pending for kind are ignored.
+func (p ProviderInfo) WithPendingFor(kind string, caps ...string) ProviderInfo {
+	var on []string
+	for _, c := range caps {
+		if contains(p.Pending[kind], c) {
+			on = append(on, c)
+		}
+	}
+	if len(on) == 0 {
+		return p
+	}
+	offers := make(map[string][]string, len(p.Offers)+1)
+	for k, cs := range p.Offers {
+		offers[k] = append([]string(nil), cs...)
+	}
+	pending := make(map[string][]string, len(p.Pending))
+	for k, cs := range p.Pending {
+		for _, c := range cs {
+			if k == kind && contains(on, c) {
+				if !contains(offers[k], c) {
+					offers[k] = append(offers[k], c)
+				}
+				continue
+			}
+			pending[k] = append(pending[k], c)
+		}
+	}
+	p.Offers, p.Pending = offers, pending
+	return p
 }
 
 // WithPending returns the provider with its Pending capabilities offered
@@ -172,6 +260,14 @@ func (p ProviderInfo) Covers(kind string, needs []string) (missing []string) {
 	return missing
 }
 
+// SignsInFor reports whether the provider has kind at all, offered or
+// pending: a node of that kind needs scopes on it when it is an OAuth kind.
+func (p ProviderInfo) SignsInFor(kind string) bool {
+	_, offered := p.Offers[kind]
+	_, pending := p.Pending[kind]
+	return offered || pending
+}
+
 // Kinds returns the profile kinds the provider offers, sorted.
 func (p ProviderInfo) Kinds() []string {
 	out := make([]string, 0, len(p.Offers))
@@ -193,11 +289,19 @@ var Providers = map[string]ProviderInfo{
 		OAuth: true,
 		Offers: map[string][]string{
 			KindMail:     {CapRead, CapLabel, CapMove, CapDraft, CapSend},
-			KindCalendar: {CapFreeBusy, CapWrite, CapSend},
+			KindCalendar: {CapFreeBusy, CapWrite, CapSend, CapEvents},
 		},
+		// Posting to Microsoft Teams (teams-send) asks for ChannelMessage.Send
+		// or ChatMessage.Send on top of the mail scopes. Built and tested, but
+		// Microsoft lets people in other organisations consent to it only for
+		// an app from a verified publisher, so a host offers it with
+		// WithPending once its app registration is verified.
+		Pending: map[string][]string{KindChat: {CapNotify}},
 		Limits: []string{
+			"Reading events covers the calendars the person owns; calendars shared with them are not read.",
 			"Labels are Outlook categories; a new category is set on the message but not added to the mailbox's category list.",
 			"Work and school accounts may need an administrator to approve the app first.",
+			"Microsoft Teams: work and school accounts only (Graph doesn't post to Teams for personal accounts). A message is posted as the person who connected the account, never as a bot, to a channel of a team they are in or a group chat they are in. Graph can't post to the person's own chat with themselves.",
 		},
 	},
 	Google: {
@@ -210,14 +314,24 @@ var Providers = map[string]ProviderInfo{
 		},
 		// Adding events needs calendar.events, a sensitive scope Google
 		// reviews on its own: built and tested, offered once Google approves.
-		Pending: map[string][]string{KindCalendar: {CapWrite}},
+		// Reading events needs calendar.events.readonly, also sensitive:
+		// built and tested, offered once Google approves it.
+		// Google Sheets (a spreadsheet-account on drive.file and the Google
+		// Picker) is built and tested against a fake Sheets API; drive.file
+		// is not on a host's consent screen until the host adds it and sets
+		// up the Picker, so it stays pending until the host turns it on
+		// (WithPendingFor).
+		Pending: map[string][]string{KindCalendar: {CapWrite, CapEvents}, KindSpreadsheet: {CapRows, CapRowsAppend}},
 		Limits: []string{
-			"Google Calendar gives free/busy; adding events waits for Google's review of the calendar.events permission, and answering invitations is not built. Busy times come without tentative or out-of-office status.",
+			"Google Calendar gives free/busy; adding events and reading events wait for Google's review of the calendar.events and calendar.events.readonly permissions, and answering invitations is not built. Reading events covers the calendars the person owns, named one by one (\"all my calendars\" needs the calendar-list permission, not asked for). Busy times come without tentative or out-of-office status.",
 			"Gmail has labels, not folders: a move adds the label and takes the message out of the inbox; other labels stay. Archive only leaves the inbox.",
 			"Reply drafts don't quote the original message (Gmail shows the thread above it).",
 			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",
 			"Gmail's read, modify and compose scopes are restricted: until Google's verification and security assessment are done, only test users added to the Google Cloud project can connect.",
 			"New mail is checked by polling the history API; Pub/Sub push (mail.Pusher) can only wake that poll sooner, it never carries mail.",
+			"Google Sheets is a connection of its own (drive.file): it reaches only the spreadsheets the person picks in the Google Picker, never their other files, mail or calendar. Picking another spreadsheet later adds it; nothing is searched or listed.",
+			"Sheets reads at most 1,000 rows and 100 columns at a time, as the sheet shows them (never formulas). A new row is added after the sheet's table; text is written as text, never as a formula. Rows are never changed or deleted.",
+			"Google allows about 60 Sheets reads and 60 writes a minute per person for one app; above that it answers 429 and the node waits and retries.",
 		},
 	},
 	IMAPSMTP: {
@@ -299,6 +413,22 @@ var Providers = map[string]ProviderInfo{
 			"If the owner blocks the bot, sending fails and the host is told the chat needs linking again.",
 		},
 	},
+	Slack: {
+		Name:  Slack,
+		Title: "Slack",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindChat: {CapNotify},
+		},
+		Limits: []string{
+			"The owner installs the host's Slack app in their workspace. A direct message needs the chat:write scope and comes from the app; a channel is picked on Slack's own install screen (the incoming-webhook scope) and gets the messages through that channel's webhook.",
+			"Messages go through Slack's servers and stay in the workspace under its own retention settings.",
+			"Sends only: replies in Slack are not read.",
+			"Text only, with a title and one link button. A long text becomes up to 4 blocks of 3000 characters; the rest is cut.",
+			"Slack allows about one message a second to a channel; above that it answers 429 and the node retries later.",
+			"If the app is removed, the channel is archived or the webhook is turned off, sending fails and the host is told the chat needs linking again.",
+		},
+	},
 	Magento: {
 		Name:  Magento,
 		Title: "Magento Open Source / Adobe Commerce",
@@ -331,6 +461,23 @@ var Providers = map[string]ProviderInfo{
 			"Card and bank details, addresses, phone numbers, metadata, descriptions, receipt links and dispute evidence are never read into a flow. An invoice's payment page link is, for messages to that invoice's own customer.",
 			"Stripe Connect is not used: one key reads one Stripe account, never its connected accounts.",
 			"Customers are found by exact email. Stripe's email filter is case-sensitive; when it finds no one, Stripe's search (which ignores letter case, is not offered to businesses in India and can lag about a minute) is asked.",
+		},
+	},
+	HubSpot: {
+		Name:  HubSpot,
+		Title: "HubSpot",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindCRM: {CapContacts, CapCompanies, CapDeals, CapContactsWrite, CapNotesWrite},
+		},
+		Limits: []string{
+			"Needs a key the owner makes in their own HubSpot account: a service key (Development > Keys > Service keys), or the access token of a private app made before HubSpot stopped new ones in 2026. Making either needs a super admin or Developer tools access. Tick only the scopes the automations need; each node lists them (hubspot.Scopes). A key with any other scope, such as sensitive data, is refused.",
+			"Reads a contact by email (names, company, job title, lifecycle stage, lead status), companies by web domain (name, domain, industry) and a contact's open deals (name, stage, amount, close date). Never phone numbers, addresses, notes, emails, files, custom properties or sensitive data.",
+			"Writes only after the owner's OK: create a contact, or fill in or change the fields the owner saw; add a note to a contact or a deal. Never deletes, merges, assigns owners or changes a deal.",
+			"A contact's field is only changed when it still holds what the owner saw; a field the owner did not see is only filled in when empty. Otherwise nothing is saved and the answer says so.",
+			"HubSpot has no idempotency key: a note carries a short reference at its end, and the node looks for it on the contact or deal before adding the note again.",
+			"HubSpot allows 100 requests per 10 seconds per key on Free and Starter (190 on Professional and Enterprise) and 5 searches per second per account; above that it answers 429 and the node retries later.",
+			"The CRM account's data stays where HubSpot hosts it (US, EU and other regions); the host reads it from its own region and keeps only what a run needs.",
 		},
 	},
 }

@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/CompanyLookup.schema.json",
+  "title": "CompanyLookup",
+  "description": "flowdsl/crm-company-find's answer. match: one, several (more than one company has the domain), none, or personal_domain (not looked up).",
+  "type": "object",
+  "required": [
+    "domain",
+    "match",
+    "companies"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "domain": {
+      "type": "string",
+      "maxLength": 253
+    },
+    "match": {
+      "type": "string",
+      "enum": [
+        "one",
+        "several",
+        "none",
+        "personal_domain"
+      ]
+    },
+    "companies": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "domain": {
+            "type": "string",
+            "maxLength": 253
+          },
+          "industry": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 300,
+            "description": "The record in the CRM, for the owner. Empty when the host does not know the CRM account's id."
+          }
+        }
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

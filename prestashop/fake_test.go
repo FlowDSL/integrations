@@ -30,12 +30,15 @@ type fakeWS struct {
 	data     map[string][]map[string]any
 	requests []*http.Request
 
-	allowed   map[string]bool // resources the key may GET; nil = all in data
-	writable  map[string]bool // resources the key may also change
-	shops     map[string]bool // shops the key covers; nil = all
-	noRewrite bool            // friendly URLs off: /api/ is the shop's 404 page
-	noReturns bool            // the version has no order_returns resource
-	disabled  bool            // Webservice switched off
+	allowed   map[string]bool            // resources the key may GET; nil = all in data
+	writable  map[string]bool            // resources the key may also change
+	shops     map[string]bool            // shops the key covers; nil = all
+	noRewrite bool                       // friendly URLs off: /api/ is the shop's 404 page
+	noReturns bool                       // the version has no order_returns resource
+	disabled  bool                       // Webservice switched off
+	methods   map[string]map[string]bool // per resource, the write methods the key may use; nil: writable
+	writes    []sentWrite
+	refuse    map[string]bool // product ids whose price the shop refuses (400, code 85)
 	status    int             // when set, every answer has this status
 	version   string
 }
@@ -93,10 +96,6 @@ func (f *fakeWS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		wsError(w, 503, 22, "The PrestaShop webservice is disabled. Please activate it in the PrestaShop Back Office")
 		return
 	}
-	if r.Method != http.MethodGet {
-		wsError(w, 405, 25, "Method not allowed")
-		return
-	}
 	if user, pass, ok := r.BasicAuth(); !ok || user != testKey || pass != "" {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Welcome to PrestaShop Webservice"`)
 		wsError(w, 401, 17, "Invalid authentication key")
@@ -108,6 +107,10 @@ func (f *fakeWS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if f.shops != nil && !f.shops[shopID] {
 		wsError(w, 403, 132, "No permission for this shop")
+		return
+	}
+	if r.Method != http.MethodGet {
+		f.write(w, r, path, shopID)
 		return
 	}
 	if path == "" {
@@ -127,13 +130,13 @@ func (f *fakeWS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		wsError(w, 401, 26, fmt.Sprintf("Resource of type %q is not allowed with this authentication key", res))
 		return
 	}
-	if q.Get("output_format") != "JSON" {
-		http.Error(w, "the test fake only speaks JSON for lists", 400)
-		return
-	}
 	rows, err := f.query(res, shopID, q)
 	if err != nil {
 		wsError(w, 400, 33, err.Error())
+		return
+	}
+	if q.Get("output_format") != "JSON" {
+		f.xmlList(w, res, rows)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

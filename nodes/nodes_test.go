@@ -180,6 +180,7 @@ type manifest struct {
 			Minimum *float64 `json:"minimum"`
 			Maximum *float64 `json:"maximum"`
 		} `json:"properties"`
+		Required []string `json:"required"`
 	} `json:"settingsSchema"`
 }
 
@@ -231,12 +232,23 @@ func TestInitNeedsAccountAndKeepsManifestBounds(t *testing.T) {
 			if p.Type != "integer" || p.Minimum == nil || p.Maximum == nil {
 				continue
 			}
+			// Other required settings get a value that fits their pattern
+			// (the Sheets nodes' spreadsheet and sheet).
+			with := func(k string, v any) node.Settings {
+				s := node.Settings{"account": "p", k: v}
+				for _, r := range m.SettingsSchema.Required {
+					if _, set := s[r]; !set {
+						s[r] = "x1234567890"
+					}
+				}
+				return s
+			}
 			for _, v := range []float64{*p.Minimum - 1, *p.Maximum + 1} {
-				if err := h.Init(node.Settings{"account": "p", name: v}); err == nil {
+				if err := h.Init(with(name, v)); err == nil {
 					t.Errorf("%s: %s=%v accepted, manifest allows %v–%v", m.ID, name, v, *p.Minimum, *p.Maximum)
 				}
 			}
-			if err := h.Init(node.Settings{"account": "p", name: p.Default}); err != nil {
+			if err := h.Init(with(name, p.Default)); err != nil {
 				t.Errorf("%s: %s=default %v rejected: %v", m.ID, name, p.Default, err)
 			}
 		}
@@ -453,6 +465,7 @@ func TestClassify(t *testing.T) {
 		{context.DeadlineExceeded, node.ErrCodeTimeout},
 		{connect.ErrNotApproved, node.ErrCodePermanent},
 		{&calendar.InvalidError{Reason: "x"}, node.ErrCodeValidation},
+		{&calendar.NotOwnedError{CalendarID: "team", Role: "reader"}, node.ErrCodeValidation},
 		{errors.New("bug"), node.ErrCodePermanent},
 	}
 	for _, c := range cases {
