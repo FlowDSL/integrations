@@ -129,6 +129,20 @@ func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
 	}
 }
 
+func TestHubSpotOffersTheCRMWords(t *testing.T) {
+	p := Providers[HubSpot]
+	if p.OAuth || len(p.Kinds()) != 1 || p.Kinds()[0] != KindCRM {
+		t.Fatalf("hubspot = %+v", p)
+	}
+	needs, unknown := NeedsFor("flowdsl/crm-contact-find", "flowdsl/crm-note-add")
+	if len(unknown) != 0 || len(p.Covers(KindCRM, needs[KindCRM])) != 0 {
+		t.Errorf("needs %v unknown %v", needs, unknown)
+	}
+	if OAuthKind(KindCRM) {
+		t.Error("a crm-account takes a key, not a sign-in")
+	}
+}
+
 // Teams waits for the host's publisher verification: Microsoft 365 offers
 // chat only with WithPending, and its kinds stay mail and calendar.
 func TestTeamsIsPending(t *testing.T) {

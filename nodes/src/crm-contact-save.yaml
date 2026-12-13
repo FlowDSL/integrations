@@ -1,0 +1,53 @@
+# Source for nodes/crm-contact-save.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json. x-key-scopes must equal hubspot.Scopes (a test checks).
+id: flowdsl/crm-contact-save
+name: 'CRM: create or update a contact'
+version: 0.1.0
+summary: After the owner's OK, creates a contact or fills in or changes the fields the owner saw. Never clears, deletes or
+  merges.
+description: 'Refuses any packet without the owner''s approval and an idempotency key. Reads the contact by email. None: creates
+  it with the approved fields (unless the owner saw one, then nothing is created: contact_gone). Found: a field is changed
+  only when the CRM still holds the value the owner saw (was); a field the owner did not see is only filled in when empty.
+  Anything else is a conflict and nothing is saved. Only first name, last name, company, job title, lifecycle stage and lead
+  status can be written; a value is never cleared. Saving the same change again is unchanged.'
+kind: action
+language: go
+icon: user-pen
+color: '#FF7A59'
+tags:
+- crm
+- contacts
+- write
+- approval
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CrmContactSave
+  supports:
+  - proc
+  - grpc
+inputs:
+- name: ContactSaveApproved
+  description: The contact's email, the approved fields, what the owner saw, and the owner's approval.
+outputs:
+- name: ContactSaved
+  description: created, updated, unchanged or conflict.
+settingsSchema:
+  type: object
+  required:
+  - account
+  properties:
+    account:
+      type: string
+      title: CRM
+      x-profile-kind: crm-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+      description: The connected CRM this node changes, after the owner's OK. The host lists the owner's crm-account profiles
+        whose access allows it.
+published: false
+x-providers:
+  hubspot: planned
+x-key-scopes:
+  hubspot:
+  - crm.objects.contacts.read
+  - crm.objects.contacts.write

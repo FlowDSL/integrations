@@ -8,6 +8,7 @@ const (
 	KindCalendar = "calendar-account"
 	KindShop     = "shop-account"
 	KindChat     = "chat-account"
+	KindCRM      = "crm-account"
 	// KindSpreadsheet is a spreadsheet account: a sign-in that reaches only
 	// the spreadsheets the owner picked (Google: drive.file and the Google
 	// Picker). A connection of its own, not a grant on the owner's mail or
@@ -45,6 +46,14 @@ const (
 	// words, so an installation that only reads never holds the write.
 	CapRows       = "rows"        // sheets-read-rows: rows of a sheet the owner picked, never changes them
 	CapRowsAppend = "rows-append" // sheets-append-row: adds one row to a sheet the owner picked; never changes or deletes a row
+	// CRM (crm-account): the owner's contacts, companies and deals. Reads
+	// never change anything; each write waits for the owner's OK, and read
+	// and write access are separate words, as for shops.
+	CapContacts      = "contacts"       // crm-contact-find: one contact by email
+	CapCompanies     = "companies"      // crm-company-find: companies by web domain
+	CapDeals         = "deals"          // crm-open-deals: a contact's open deals
+	CapContactsWrite = "contacts-write" // crm-contact-save: always with the owner's approval; never deletes or merges
+	CapNotesWrite    = "notes-write"    // crm-note-add: always with the owner's approval
 )
 
 // OAuthKind reports whether accounts of kind are connected by signing in with
@@ -123,6 +132,11 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/shop-product-texts-update": {KindShop, CapProductsWrite},
 	"flowdsl/shop-image-alt-update":     {KindShop, CapProductsWrite},
 	"flowdsl/shop-prices-update":        {KindShop, CapPricesWrite},
+	"flowdsl/crm-contact-find":          {KindCRM, CapContacts},
+	"flowdsl/crm-company-find":          {KindCRM, CapCompanies},
+	"flowdsl/crm-open-deals":            {KindCRM, CapDeals},
+	"flowdsl/crm-contact-save":          {KindCRM, CapContactsWrite},
+	"flowdsl/crm-note-add":              {KindCRM, CapNotesWrite},
 	"flowdsl/sheets-read-rows":          {KindSpreadsheet, CapRows},
 	"flowdsl/sheets-append-row":         {KindSpreadsheet, CapRowsAppend},
 }
@@ -417,6 +431,23 @@ var Providers = map[string]ProviderInfo{
 			"Magento records no delivery: an order is shipped once the store has shipped it; the carrier's page says whether it arrived.",
 			"Adobe Commerce as a Cloud Service (SaaS) signs in through Adobe IMS instead of an Integration and is not supported. Adobe I/O Events and Commerce webhooks are not used.",
 			"The store must be on HTTPS at a public address, on the standard port. Redirects are not followed: give the address the store answers on (with /index.php if its addresses have it).",
+		},
+	},
+	HubSpot: {
+		Name:  HubSpot,
+		Title: "HubSpot",
+		OAuth: false,
+		Offers: map[string][]string{
+			KindCRM: {CapContacts, CapCompanies, CapDeals, CapContactsWrite, CapNotesWrite},
+		},
+		Limits: []string{
+			"Needs a key the owner makes in their own HubSpot account: a service key (Development > Keys > Service keys), or the access token of a private app made before HubSpot stopped new ones in 2026. Making either needs a super admin or Developer tools access. Tick only the scopes the automations need; each node lists them (hubspot.Scopes). A key with any other scope, such as sensitive data, is refused.",
+			"Reads a contact by email (names, company, job title, lifecycle stage, lead status), companies by web domain (name, domain, industry) and a contact's open deals (name, stage, amount, close date). Never phone numbers, addresses, notes, emails, files, custom properties or sensitive data.",
+			"Writes only after the owner's OK: create a contact, or fill in or change the fields the owner saw; add a note to a contact or a deal. Never deletes, merges, assigns owners or changes a deal.",
+			"A contact's field is only changed when it still holds what the owner saw; a field the owner did not see is only filled in when empty. Otherwise nothing is saved and the answer says so.",
+			"HubSpot has no idempotency key: a note carries a short reference at its end, and the node looks for it on the contact or deal before adding the note again.",
+			"HubSpot allows 100 requests per 10 seconds per key on Free and Starter (190 on Professional and Enterprise) and 5 searches per second per account; above that it answers 429 and the node retries later.",
+			"The CRM account's data stays where HubSpot hosts it (US, EU and other regions); the host reads it from its own region and keeps only what a run needs.",
 		},
 	},
 }

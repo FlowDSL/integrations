@@ -1,6 +1,6 @@
 # FlowDSL integrations
 
-Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify, Magento / Adobe Commerce, PrestaShop) and, for the owner, its open orders, sales, stock, returns and B2B accounts (PrestaShop). Also a Telegram node, to message a chat the owner linked, and Google Sheets nodes that read rows of, and add a row to, a spreadsheet the owner picked.
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify, Magento / Adobe Commerce, PrestaShop) and, for the owner, its open orders, sales, stock, returns and B2B accounts (PrestaShop). Also a Telegram node, to message a chat the owner linked, and Google Sheets nodes that read rows of, and add a row to, a spreadsheet the owner picked, and CRM nodes for a HubSpot account's contacts, companies and open deals, with contact saves and notes after the owner's OK.
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
@@ -52,6 +52,11 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-prices-update` | action | `PriceChangesApproved` → `PricesUpdated` | Saves base and special prices after the owner's OK; if any price changed since, nothing is saved. Requires approval |
 | `flowdsl/sheets-read-rows` | integration | `SheetRowsRequested` → `SheetRows` | Up to 1,000 rows of one sheet of a spreadsheet the owner picked, as shown (never formulas), header row apart. Read-only |
 | `flowdsl/sheets-append-row` | action | `SheetRowRequested` → `SheetRowAdded` | Adds one row after the sheet's table; text stays text (never a formula); with a key column, never the same key twice. Never changes or deletes a row |
+| `flowdsl/crm-contact-find` | integration | `ContactLookupRequested` → `ContactLookup` | One CRM contact by exact email: names, company, job title, stages. Never phone, address, notes or custom fields. Read-only |
+| `flowdsl/crm-company-find` | integration | `CompanyLookupRequested` → `CompanyLookup` | CRM companies by web domain (or an email's domain); never a personal mail domain. Read-only |
+| `flowdsl/crm-open-deals` | integration | `OpenDealsRequested` → `OpenDeals` | A contact's deals that are not closed: name, stage, amount, close date. Read-only |
+| `flowdsl/crm-contact-save` | action | `ContactSaveApproved` → `ContactSaved` | Creates a contact, or fills in or changes the fields the owner saw; never clears, deletes or merges. Requires approval |
+| `flowdsl/crm-note-add` | action | `NoteApproved` → `NoteAdded` | Adds a plain-text note to a contact or deal, once (a reference in the note). Requires approval |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -132,6 +137,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Magento Open Source / Adobe Commerce | [`magento`](magento) | — | — | shop (orders); stock and customers read by the package for owner flows: tested against a fake store built from Magento's documented service contracts; no live store test yet |
 | PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders), the owner's reports, and store writes after the owner's OK (cancel, product texts, prices and customer-group prices; no hold or alt text): tested against a fake Webservice serving made-up data with PrestaShop's list and write rules; no live shop test yet |
 | Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
+| HubSpot | [`hubspot`](hubspot) | — | — | CRM (`crm-account`): contacts, companies, open deals, contact saves and notes after the owner's OK; tested against a fake CRM API built from HubSpot's docs; no live account test yet |
 | Slack | [`slack`](slack) | chat (`chat-account`) | — | install (OAuth v2), chat.postMessage, incoming webhooks, auth.revoke, event signatures, and `slack-send`: tested against a fake Slack server; no live workspace test yet |
 | Microsoft Teams | [`msgraph`](msgraph) | chat (`chat-account` on a Microsoft 365 account) | — | joined teams, channels, group chats, posting as the person, and `teams-send`: tested against a fake Graph server; offered with `WithPending` (the host's publisher verification); no live tenant test yet |
 | Google Sheets | [`sheets`](sheets) | — | — | spreadsheet (`spreadsheet-account`, `drive.file`): read rows and add a row, tested against a fake Sheets API; pending (`ProviderInfo.Pending`) until a host turns it on; no live spreadsheet test yet |
@@ -162,6 +168,11 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `notify` | chat-account | telegram-send (speaks as the bot), slack-send (speaks as the app), teams-send (speaks **as the owner**), each to the chat the owner linked |
 | `rows` | spreadsheet-account | sheets-read-rows (read-only; pending on Google) |
 | `rows-append` | spreadsheet-account | sheets-append-row (adds rows, never changes one; pending on Google) |
+| `contacts` | crm-account | crm-contact-find (read-only) |
+| `companies` | crm-account | crm-company-find (read-only) |
+| `deals` | crm-account | crm-open-deals (read-only) |
+| `contacts-write` | crm-account | crm-contact-save (with approval; never deletes or merges) |
+| `notes-write` | crm-account | crm-note-add (with approval) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability; `connect.NodeProviders` names the providers of a node only some run (the chat nodes), and `connect.Implements(provider, node)` checks it.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
@@ -295,6 +306,17 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
 - **Money never moves.** `CancelOrder` refuses an invoiced (paid), shipped, finished, held or payment-review order with that reason; a refund is made by hand.
 - **The buyer check.** A customer's cancellation is kept only when the order's email is the asker's; two orders sharing a number are refused.
 - **Compare before saving.** Texts, alt text and prices carry what the owner saw (`was`). The write reads again first; if anything changed since, it saves nothing and answers `conflict` (prices: `conflicts`). Values already at the new one are `unchanged`, so a retried run changes nothing twice.
+
+### CRM (crm, HubSpot)
+
+[`crm`](crm) is the provider-neutral side of the CRM nodes (`crm.CRM`, registered per provider like shops), and its rules hold whichever CRM it is:
+- **Few named fields.** A contact's names, company, job title and stages; a company's name, domain and industry; a deal's name, stage, amount and close date. Never phone numbers, addresses, notes, emails, files, custom or sensitive properties. Every text a CRM returns was typed by someone else: flows treat it as untrusted.
+- **Exact matches.** A contact by its exact email (a contact whose own email differs is dropped); companies by their exact web domain. A personal mail domain (gmail.com, …) is never looked up.
+- **Approval first.** The write nodes refuse a packet without the owner's `approval` or an `idempotencyKey` before they resolve the account; the component set marks them `EffectActsAsPerson`.
+- **Compare before saving.** `SaveContact` changes a field only when the CRM still holds what the owner saw (`was`); a field the owner did not see is only filled in when empty. Otherwise `conflict`, and nothing is saved. A value is never cleared.
+- **Once.** A contact already holding the values is `unchanged`; a create that meets an existing contact (409) reads it and goes on as an update. A note carries a reference made from the idempotency key (`crm.NoteRef`) on its last line, and `AddNote` looks for it on the contact (or deal) first: `already`.
+
+**`hubspot`**: HubSpot's CRM API with a key the owner makes in their own account and pastes: a service key (Development > Keys > Service keys) or a private app token made before HubSpot stopped new private apps (2026-10-26), sent as a Bearer token through `egress.Client`. `hubspot.Scopes` lists the scopes per node (each manifest's `x-key-scopes`); `Check` reads the account id and hosting region (`/account-info/v3/details`) and, for a private app token, its scopes, and refuses a key with any scope the nodes never use (`ErrTooMuchAccess`). Contacts are read directly by the email property (consistent right after a create); companies by search on `domain`; deals through the contact's v4 associations, a batch read and the deal pipelines (which stages are closed). Notes are HTML-escaped plain text with `hs_timestamp`, attached in the create request (types 202 and 214). A 401 or a 403 `MISSING_SCOPES` wraps `connect.ErrNeedsReconnect` and names the missing scopes; a 429 for the ten-second or per-second limit is waited out once (up to 2 s), the daily one is not; errors never carry the key or HubSpot's message. Unconfirmed until a live test: the token-info endpoint for service keys, the API address for EU-hosted accounts (HubSpot's examples use api.hubapi.com everywhere; `Account.APIURL` can replace it), and whether a note on a deal needs `crm.objects.deals.write`. Sources (read 2026-12-13): developers.hubspot.com changelog (legacy private app creation sunset), account-service-keys, scopes, crm-contacts-v3, crm-notes-v3, crm-associations-v4, crm-pipelines-v3, search, error-handling, api/usage-details.
 
 ### PrestaShop
 
@@ -464,7 +486,7 @@ go run ./cmd/release index -tag v0.2.0
 nodes/src/*.yaml       manifest sources (edit these)
 nodes/*.flowdsl-node.json   built manifests (npm run build)
 packets/*.schema.json  packet schemas; _defs.json holds shared parts
-profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, spreadsheet)
+profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, spreadsheet, crm)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
@@ -479,6 +501,8 @@ woocommerce/, shopify/ shop providers (orders, read-only)
 magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
 prestashop/            shop provider (orders, the owner's reports and approved store writes; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
+crm/                   CRM nodes' provider-neutral interface and rules (reads, compare-before-save, notes once)
+hubspot/               HubSpot CRM provider (contacts, companies, open deals; contact saves and notes after the owner's OK)
 slack/                 Slack client: install (OAuth v2), send, webhooks, revoke, event signatures
 sheets/                Google Sheets: read rows, add a row, on picked spreadsheets only (drive.file)
 mail/mailtest/         the conformance suite every mail provider runs
