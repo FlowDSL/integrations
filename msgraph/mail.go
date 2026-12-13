@@ -189,6 +189,84 @@ func (c *Client) Recent(ctx context.Context, opt mail.RecentOptions) ([]packet.E
 	return out, nil
 }
 
+// List returns the folder's emails received in [After, Before), oldest
+// first unless NewestFirst, leaving out those with any of ExcludeLabels as a
+// category. It reads only. Categories are checked here rather than in the
+// filter (a lambda on categories with not is not accepted on every
+// mailbox), over at most maxPages pages of the window.
+func (c *Client) List(ctx context.Context, opt mail.ListOptions) ([]packet.EmailReceived, bool, error) {
+	folder := opt.Folder
+	if folder == "" {
+		folder = "Inbox"
+	}
+	limit := opt.Limit
+	if limit <= 0 || limit > mail.MaxList {
+		limit = mail.MaxList
+	}
+	fid, err := c.folderID(ctx, folder, false)
+	if err != nil {
+		return nil, false, err
+	}
+	sel := messageSelect
+	var prefer []string
+	if opt.IncludeBody {
+		sel += ",body"
+		prefer = append(prefer, preferText)
+	}
+	// receivedDateTime is always in the filter: Graph orders by a property
+	// only when the filter names it first.
+	after := opt.After
+	if after.IsZero() {
+		after = time.Unix(0, 0)
+	}
+	filter := "receivedDateTime ge " + after.UTC().Format(time.RFC3339)
+	if !opt.Before.IsZero() {
+		filter += " and receivedDateTime lt " + opt.Before.UTC().Format(time.RFC3339)
+	}
+	order := "receivedDateTime asc"
+	if opt.NewestFirst {
+		order = "receivedDateTime desc"
+	}
+	q := url.Values{"$filter": {filter}, "$orderby": {order}, "$select": {sel}, "$top": {strconv.Itoa(limit + 1)}}
+	excluded := map[string]bool{}
+	for _, l := range opt.ExcludeLabels {
+		if l = strings.TrimSpace(l); l != "" {
+			excluded[strings.ToLower(l)] = true
+		}
+	}
+	out := make([]packet.EmailReceived, 0, limit)
+	more := false
+	path := "/me/mailFolders/" + url.PathEscape(fid) + "/messages"
+pages:
+	for page := 0; page < c.maxPages && path != ""; page++ {
+		var p messagePage
+		if err := c.call(ctx, http.MethodGet, path, q, nil, &p, prefer...); err != nil {
+			return nil, false, err
+		}
+	msgs:
+		for i := range p.Value {
+			m := &p.Value[i]
+			for _, cat := range m.Categories {
+				if excluded[strings.ToLower(cat)] {
+					continue msgs
+				}
+			}
+			if len(out) == limit {
+				more = true
+				break pages
+			}
+			out = append(out, m.emailReceived(folder, opt.IncludeBody, opt.MaxBodyChars))
+		}
+		path, q = p.NextLink, nil
+		if path != "" && page == c.maxPages-1 {
+			more = true
+		}
+	}
+	return out, more, nil
+}
+
+var _ mail.Lister = (*Client)(nil)
+
 // Thread returns the message's conversation, oldest first, at most
 // opt.MaxMessages (the newest ones).
 func (c *Client) Thread(ctx context.Context, messageID string, opt mail.ThreadOptions) (packet.MailThread, error) {

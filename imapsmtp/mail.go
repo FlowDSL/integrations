@@ -223,6 +223,79 @@ func (c *Client) Recent(ctx context.Context, opt mail.RecentOptions) ([]packet.E
 	return out, err
 }
 
+// List returns the folder's emails received in [After, Before), oldest
+// first unless NewestFirst, leaving out those that carry any of
+// ExcludeLabels as a keyword (a server without keywords keeps labels as
+// folder copies, which this can't see). The folder is opened read-only and
+// bodies are fetched with BODY.PEEK. IMAP searches by day, so the exact
+// bounds are checked on each message.
+func (c *Client) List(ctx context.Context, opt mail.ListOptions) ([]packet.EmailReceived, bool, error) {
+	folder := folderOr(opt.Folder)
+	limit := opt.Limit
+	if limit <= 0 || limit > mail.MaxList {
+		limit = mail.MaxList
+	}
+	crit := &imap.SearchCriteria{NotFlag: []imap.Flag{imap.FlagDeleted}}
+	if !opt.After.IsZero() {
+		crit.Since = opt.After.UTC().Add(-24 * time.Hour)
+	}
+	if !opt.Before.IsZero() {
+		crit.Before = opt.Before.UTC().Add(24 * time.Hour)
+	}
+	for _, l := range opt.ExcludeLabels {
+		if strings.TrimSpace(l) != "" {
+			crit.NotFlag = append(crit.NotFlag, keyword(l))
+		}
+	}
+	var out []packet.EmailReceived
+	more := false
+	err := c.session(ctx, func(s *session) error {
+		box, err := s.resolve(folder, false)
+		if err != nil {
+			return err
+		}
+		d, err := s.selectBox(box, false)
+		if err != nil {
+			return err
+		}
+		if d.NumMessages == 0 {
+			return nil
+		}
+		uids, err := s.search(crit)
+		if err != nil {
+			return err
+		}
+		sort.Slice(uids, func(i, j int) bool { return (uids[i] < uids[j]) != opt.NewestFirst })
+		for start := 0; start < len(uids); start += mail.MaxList {
+			chunk := uids[start:min(start+mail.MaxList, len(uids))]
+			msgs, err := s.fetchMessages(box, d.UIDValidity, chunk, opt.IncludeBody, opt.MaxBodyChars)
+			if err != nil {
+				return err
+			}
+			sort.SliceStable(msgs, func(i, j int) bool {
+				if msgs[i].at.Equal(msgs[j].at) {
+					return (msgs[i].uid < msgs[j].uid) != opt.NewestFirst
+				}
+				return msgs[i].at.Before(msgs[j].at) != opt.NewestFirst
+			})
+			for _, m := range msgs {
+				if (!opt.After.IsZero() && m.at.Before(opt.After)) || (!opt.Before.IsZero() && !m.at.Before(opt.Before)) {
+					continue
+				}
+				if len(out) == limit {
+					more = true
+					return nil
+				}
+				out = append(out, m.toPacket(folder))
+			}
+		}
+		return nil
+	})
+	return out, more, err
+}
+
+var _ mail.Lister = (*Client)(nil)
+
 // fetched is one message read from the server.
 type fetched struct {
 	ref     ref

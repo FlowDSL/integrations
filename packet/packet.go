@@ -3,7 +3,10 @@
 // schema property has no matching json tag here, or the other way round.
 package packet
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Address is an email address with an optional display name.
 type Address struct {
@@ -49,6 +52,71 @@ type RecentMailRequested struct {
 type RecentMail struct {
 	Folder   string          `json:"folder"`
 	Messages []EmailReceived `json:"messages"`
+}
+
+// MailListRequested asks mail-list for the emails of a time window. Zero
+// values use the node's settings; after and before are RFC 3339 times.
+type MailListRequested struct {
+	After         string   `json:"after,omitempty"`
+	Before        string   `json:"before,omitempty"`
+	Limit         int      `json:"limit,omitempty"`
+	Folder        string   `json:"folder,omitempty"`
+	ExcludeLabels []string `json:"excludeLabels,omitempty"`
+}
+
+// MailList is the emails of a window, in the order asked. More says the
+// window may hold others the limit left out.
+type MailList struct {
+	Folder   string          `json:"folder"`
+	Messages []EmailReceived `json:"messages"`
+	More     bool            `json:"more"`
+}
+
+// MailBatchRequested is a list of changes to the owner's mailbox, applied
+// in order by mail-batch. Each change's key is IdempotencyKey, its position
+// and its op, so a retried batch repeats none of them.
+type MailBatchRequested struct {
+	Changes        []MailBatchChange `json:"changes"`
+	IdempotencyKey string            `json:"idempotencyKey"`
+}
+
+// MailBatchChange is one change: move the email to a folder ("Archive"
+// archives it), label it, or save a reply draft in its thread. A change may
+// carry fields of its own for the flow (a line the person read); mail-batch
+// ignores them.
+type MailBatchChange struct {
+	MessageID string `json:"messageId"`
+	Op        string `json:"op"` // move · label · draft
+	Folder    string `json:"folder,omitempty"`
+	Label     string `json:"label,omitempty"`
+	BodyText  string `json:"bodyText,omitempty"`
+}
+
+// UnmarshalJSON reads a change and ignores fields it doesn't know (a change
+// comes from a list the flow built for the person), so the strict decode of
+// the request stops at the list.
+func (c *MailBatchChange) UnmarshalJSON(b []byte) error {
+	type plain MailBatchChange
+	var p plain
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	*c = MailBatchChange(p)
+	return nil
+}
+
+// MailBatchDone says what mail-batch did: how many changes went through,
+// and the ones that failed with a code (never the email's content).
+type MailBatchDone struct {
+	Changed int               `json:"changed"`
+	Drafts  int               `json:"drafts"`
+	Failed  []MailBatchFailed `json:"failed"`
+}
+
+type MailBatchFailed struct {
+	MessageID string `json:"messageId"`
+	Op        string `json:"op"`
+	Code      string `json:"code"`
 }
 
 type ThreadMessage struct {

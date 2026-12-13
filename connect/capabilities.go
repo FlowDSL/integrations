@@ -16,9 +16,9 @@ const (
 // and whose provider offers every word the flow needs, so one account serves
 // every flow that asks for its kind.
 const (
-	CapRead     = "read"     // mail-new, mail-get-thread, mail-list-recent
+	CapRead     = "read"     // mail-new, mail-get-thread, mail-list-recent, mail-list
 	CapLabel    = "label"    // mail-label
-	CapMove     = "move"     // mail-move
+	CapMove     = "move"     // mail-move, mail-batch (a flow whose batch labels or drafts declares label and draft too)
 	CapDraft    = "draft"    // mail-draft
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
@@ -53,6 +53,8 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/mail-new":                  {KindMail, CapRead},
 	"flowdsl/mail-get-thread":           {KindMail, CapRead},
 	"flowdsl/mail-list-recent":          {KindMail, CapRead},
+	"flowdsl/mail-list":                 {KindMail, CapRead},
+	"flowdsl/mail-batch":                {KindMail, CapMove},
 	"flowdsl/mail-label":                {KindMail, CapLabel},
 	"flowdsl/mail-move":                 {KindMail, CapMove},
 	"flowdsl/mail-draft":                {KindMail, CapDraft},

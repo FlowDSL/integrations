@@ -112,6 +112,8 @@ var MicrosoftGraph = ScopeTable{
 		"flowdsl/mail-new":              {"Mail.Read"},
 		"flowdsl/mail-get-thread":       {"Mail.Read"},
 		"flowdsl/mail-list-recent":      {"Mail.Read"},
+		"flowdsl/mail-list":             {"Mail.Read"},
+		"flowdsl/mail-batch":            {"Mail.ReadWrite"},
 		"flowdsl/mail-label":            {"Mail.ReadWrite"},
 		"flowdsl/mail-move":             {"Mail.ReadWrite"},
 		"flowdsl/mail-draft":            {"Mail.ReadWrite"},
@@ -143,6 +145,8 @@ var GoogleWorkspace = ScopeTable{
 		"flowdsl/mail-new":         {"https://www.googleapis.com/auth/gmail.readonly"},
 		"flowdsl/mail-get-thread":  {"https://www.googleapis.com/auth/gmail.readonly"},
 		"flowdsl/mail-list-recent": {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-list":        {"https://www.googleapis.com/auth/gmail.readonly"},
+		"flowdsl/mail-batch":       {"https://www.googleapis.com/auth/gmail.modify"},
 		"flowdsl/mail-label":       {"https://www.googleapis.com/auth/gmail.modify"},
 		"flowdsl/mail-move":        {"https://www.googleapis.com/auth/gmail.modify"},
 		// compose manages drafts and sends; reading the original (a reply's
