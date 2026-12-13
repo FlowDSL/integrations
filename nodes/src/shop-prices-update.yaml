@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-prices-update
 name: 'Shop: save prices'
-version: 0.1.0
+version: 0.2.0
 summary: Saves approved base and special prices, only if every price is still what the owner saw; if any changed, nothing
   is saved.
 description: 'Refuses any packet without the owner''s approval. Reads the prices again first: any price that is no longer

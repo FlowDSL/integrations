@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-risky-orders
 name: 'Shop: risky orders'
-version: 0.1.0
+version: 0.2.0
 summary: 'Open orders in the period that the shop flagged (payment review, suspected fraud) or that your rules find unusual:
   first order, high value, billing and shipping countries differ. Changes nothing.'
 description: 'Reads open orders placed in the period (default: the last 24 hours). The shop''s own flags are always listed;

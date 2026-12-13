@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-product-texts
 name: 'Shop: product texts'
-version: 0.1.0
+version: 0.2.0
 summary: Reads products' name, descriptions and SEO fields in one store view, with short text attributes to write from. Changes
   nothing.
 description: 'For each SKU (at most 50): the name, description and short description as stored (HTML kept), meta title, keywords

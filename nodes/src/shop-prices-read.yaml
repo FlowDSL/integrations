@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-prices-read
 name: 'Shop: prices'
-version: 0.1.0
+version: 0.2.0
 summary: Reads products' prices and special prices by SKU. Changes nothing.
 description: 'For each SKU (at most 200): the price every website shares, its special prices with their dates, the shop''s
   base currency, and whether the shop keeps prices per website (then the price writes refuse it). Products without a price

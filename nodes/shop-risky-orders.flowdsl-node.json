@@ -1,7 +1,7 @@
 {
   "id": "flowdsl/shop-risky-orders",
   "name": "Shop: risky orders",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Open orders in the period that the shop flagged (payment review, suspected fraud) or that your rules find unusual: first order, high value, billing and shipping countries differ. Changes nothing.",
   "description": "Reads open orders placed in the period (default: the last 24 hours). The shop's own flags are always listed; the owner's rules add first orders (no earlier order with that email; at most 50 checks per read, the rest counted as not checked), orders at or above an amount in the shop's base currency, and orders whose billing and shipping countries differ. No name, address or email leaves the node: the countries only. Orders already on hold, cancelled or finished are left out. Read-only.",
   "kind": "integration",

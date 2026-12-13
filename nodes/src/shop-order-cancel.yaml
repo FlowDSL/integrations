@@ -2,7 +2,7 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/shop-order-cancel
 name: 'Shop: cancel an order'
-version: 0.1.0
+version: 0.2.0
 summary: 'Cancels a customer''s order after the owner''s OK: only the asker''s own order, and never one that is paid or shipped.
   Never refunds.'
 description: 'Refuses any packet without the owner''s approval. Finds the order by number and keeps it only when its email
