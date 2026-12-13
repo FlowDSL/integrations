@@ -122,6 +122,10 @@ var MicrosoftGraph = ScopeTable{
 		"flowdsl/calendar-freebusy":     {"Calendars.ReadBasic"},
 		"flowdsl/calendar-create-event": {"Calendars.ReadWrite"},
 		"flowdsl/calendar-respond":      {"Calendars.ReadWrite"},
+		// Read is the narrowest scope with titles, guests and bodies
+		// (ReadBasic has none of them). Not Calendars.Read.Shared: only the
+		// owner's own calendars are read.
+		"flowdsl/calendar-list-events": {"Calendars.Read"},
 	},
 	Implies: map[string][]string{
 		"Mail.ReadWrite":      {"Mail.Read"},
@@ -132,8 +136,10 @@ var MicrosoftGraph = ScopeTable{
 
 // GoogleWorkspace is the scope table for the same nodes on Gmail and Google
 // Calendar. The gmail package implements the mail nodes; the gcal package
-// implements calendar-freebusy and calendar-create-event (calendar-respond is
-// not built for Google yet). calendar.events is asked for only by an
+// implements calendar-freebusy, calendar-list-events and calendar-create-event
+// (calendar-respond is not built for Google yet). calendar.events.readonly is
+// asked for only by an installation that lists events, and connect.Providers
+// keeps Google's "events" Pending like "write". calendar.events is asked for only by an
 // installation that uses calendar-create-event, and connect.Providers keeps
 // Google's "write" Pending until Google has reviewed the scope. gmail.readonly, gmail.modify and
 // gmail.compose are restricted scopes: public use needs Google's app
@@ -158,6 +164,13 @@ var GoogleWorkspace = ScopeTable{
 		"flowdsl/calendar-freebusy":     {"https://www.googleapis.com/auth/calendar.freebusy"},
 		"flowdsl/calendar-create-event": {"https://www.googleapis.com/auth/calendar.events"},
 		"flowdsl/calendar-respond":      {"https://www.googleapis.com/auth/calendar.events"},
+		// events.readonly, not events.owned.readonly (narrower, accepted by
+		// REST events.list): Google's Calendar MCP list_events accepts only
+		// calendar, calendar.readonly, calendar.events and
+		// calendar.events.readonly, and the provider moves to MCP (ADR-027
+		// in UseCoded/coded). Own calendars only is enforced in gcal by the
+		// accessRole events.list returns.
+		"flowdsl/calendar-list-events": {"https://www.googleapis.com/auth/calendar.events.readonly"},
 	},
 	Implies: map[string][]string{
 		// Google accepts gmail.modify on every method gmail.compose and
@@ -165,7 +178,7 @@ var GoogleWorkspace = ScopeTable{
 		// installation that labels or moves and also drafts asks for one Gmail
 		// scope, not two.
 		"https://www.googleapis.com/auth/gmail.modify":    {"https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"},
-		"https://www.googleapis.com/auth/calendar.events": {"https://www.googleapis.com/auth/calendar.freebusy"},
+		"https://www.googleapis.com/auth/calendar.events": {"https://www.googleapis.com/auth/calendar.freebusy", "https://www.googleapis.com/auth/calendar.events.readonly"},
 	},
 }
 

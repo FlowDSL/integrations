@@ -23,6 +23,7 @@ const (
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
 	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
+	CapEvents   = "events"   // calendar-list-events: the owner's own events with titles and guests, never changes them; private events as times only
 	CapOrders   = "orders"   // shop-order-lookup, shop-invoice-lookup: a buyer's own orders, tracking and invoices, never change them
 	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts and the wave-2 reads (shop-shipping-digest, shop-refunds-list, shop-slow-movers, shop-catalog-gaps, shop-coupon-check, shop-carts-left, shop-order-pace) and the wave-3 reads (shop-risky-orders, shop-product-texts, shop-product-images): the owner's own reads, never change anything
 	// Store writes and the price read (docs/15 §3 of UseCoded/coded). Each
@@ -63,6 +64,7 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/calendar-freebusy":         {KindCalendar, CapFreeBusy},
 	"flowdsl/calendar-create-event":     {KindCalendar, CapWrite},
 	"flowdsl/calendar-respond":          {KindCalendar, CapSend},
+	"flowdsl/calendar-list-events":      {KindCalendar, CapEvents},
 	"flowdsl/shop-order-lookup":         {KindShop, CapOrders},
 	"flowdsl/shop-orders-review":        {KindShop, CapReports},
 	"flowdsl/shop-stock-low":            {KindShop, CapReports},
@@ -182,9 +184,10 @@ var Providers = map[string]ProviderInfo{
 		OAuth: true,
 		Offers: map[string][]string{
 			KindMail:     {CapRead, CapLabel, CapMove, CapDraft, CapSend},
-			KindCalendar: {CapFreeBusy, CapWrite, CapSend},
+			KindCalendar: {CapFreeBusy, CapWrite, CapSend, CapEvents},
 		},
 		Limits: []string{
+			"Reading events covers the calendars the person owns; calendars shared with them are not read.",
 			"Labels are Outlook categories; a new category is set on the message but not added to the mailbox's category list.",
 			"Work and school accounts may need an administrator to approve the app first.",
 		},
@@ -199,9 +202,11 @@ var Providers = map[string]ProviderInfo{
 		},
 		// Adding events needs calendar.events, a sensitive scope Google
 		// reviews on its own: built and tested, offered once Google approves.
-		Pending: map[string][]string{KindCalendar: {CapWrite}},
+		// Reading events needs calendar.events.readonly, also sensitive:
+		// built and tested, offered once Google approves it.
+		Pending: map[string][]string{KindCalendar: {CapWrite, CapEvents}},
 		Limits: []string{
-			"Google Calendar gives free/busy; adding events waits for Google's review of the calendar.events permission, and answering invitations is not built. Busy times come without tentative or out-of-office status.",
+			"Google Calendar gives free/busy; adding events and reading events wait for Google's review of the calendar.events and calendar.events.readonly permissions, and answering invitations is not built. Reading events covers the calendars the person owns, named one by one (\"all my calendars\" needs the calendar-list permission, not asked for). Busy times come without tentative or out-of-office status.",
 			"Gmail has labels, not folders: a move adds the label and takes the message out of the inbox; other labels stay. Archive only leaves the inbox.",
 			"Reply drafts don't quote the original message (Gmail shows the thread above it).",
 			"Forwards attach the original message whole (as a .eml attachment) rather than quoting it inline.",

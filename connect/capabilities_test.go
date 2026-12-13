@@ -128,3 +128,22 @@ func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
 		t.Error("a provider without pending capabilities changed")
 	}
 }
+
+func TestReadingEventsIsPendingOnGoogleAndOfferedOnOutlook(t *testing.T) {
+	if NodeNeeds["flowdsl/calendar-list-events"] != (Need{KindCalendar, CapEvents}) {
+		t.Fatalf("need %+v", NodeNeeds["flowdsl/calendar-list-events"])
+	}
+	g := Providers[Google]
+	if m := g.Covers(KindCalendar, []string{CapEvents}); len(m) != 1 {
+		t.Errorf("Google offers reading events before its review of calendar.events.readonly: missing = %v", m)
+	}
+	if m := g.WithPending().Covers(KindCalendar, []string{CapFreeBusy, CapEvents}); len(m) != 0 {
+		t.Errorf("Google with pending: missing %v", m)
+	}
+	if m := Providers[Microsoft365].Covers(KindCalendar, []string{CapEvents}); len(m) != 0 {
+		t.Errorf("Outlook: missing %v", m)
+	}
+	if m := Providers[IMAPSMTP].Covers(KindCalendar, []string{CapEvents}); len(m) != 1 {
+		t.Errorf("IMAP has no calendar: %v", m)
+	}
+}

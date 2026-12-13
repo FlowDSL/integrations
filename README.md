@@ -21,6 +21,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/mail-send` | action | `DraftApproved` → `MailSent` | Send a saved draft, **only with the owner's approval** |
 | `flowdsl/mail-forward` | action | `ForwardApproved` → `MailSent` | Forward, **only with the owner's approval** |
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
+| `flowdsl/calendar-list-events` | integration | `TimeRange` → `CalendarEvents` | The events of a day or a range (at most 35 days) from the owner's own calendars; private events as times only; descriptions only when asked for |
 | `flowdsl/calendar-create-event` | action | `EventApproved` → `EventCreated` | Add to the owner's own calendar and invite the attendees, **only with the owner's approval** |
 | `flowdsl/calendar-respond` | action | `EventResponseApproved` → `EventResponded` | Answer an invitation, **only with the owner's approval** |
 | `flowdsl/shop-order-lookup` | integration | `OrderLookupRequested` → `OrderLookup` | A customer's order and its tracking, **only when the order's email is the asker's**. Read-only |
@@ -143,6 +144,7 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `send` | mail-account | mail-send, mail-forward (always with the owner's approval) |
 | `freebusy` | calendar-account | calendar-freebusy |
 | `write` | calendar-account | calendar-create-event |
+| `events` | calendar-account | calendar-list-events (own calendars, read only) |
 | `send` | calendar-account | calendar-respond (with approval) |
 | `orders` | shop-account | shop-order-lookup, shop-invoice-lookup (read-only) |
 | `reports` | shop-account | the owner's reads (shop-orders-review … shop-order-pace, shop-risky-orders, shop-product-texts, shop-product-images) |
@@ -206,10 +208,11 @@ Gmail scopes (`oauth.GoogleWorkspace`): `gmail.readonly` for reading, `gmail.mod
 - **The token stays on the Calendar API host**, and errors never contain it. Rate limits (429, 403 `rateLimitExceeded` / `userRateLimitExceeded`) are retried after `Retry-After`. A 401, or a 403 for a scope the token no longer carries (the owner unticked calendar access on Google's consent screen), is `connect.ErrNeedsReconnect`.
 - **Adding events** (`CreateEvent`, `events.insert`, `calendar.events` scope) refuses a packet without the owner's approval before calling Google. The event id is derived from the idempotency key (`gcal.EventID`), so a retry after a lost answer gets 409 from Google and returns the first event: nobody is invited twice. The key is also stored as a private extended property, and a 409 for an event without it is an error, never reported as ours. Attendees get Google's invitation (`sendUpdates=all`; `none` without attendees); the owner and duplicates are dropped, and an event invites at most 50 people.
 - **Pending Google's review.** `calendar.events` is a sensitive scope Google reviews separately. `connect.Providers["google"]` lists `write` on a calendar-account under `Pending`, not `Offers`, so a host binds a flow that adds events to a Google calendar only after it opts in with `ProviderInfo.WithPending()`. The scope is asked for only by an installation that uses `calendar-create-event` (`oauth.GoogleWorkspace`, per node), never at sign-in.
+- **Reading events** (`ListEvents`, `events.list` with `singleEvents`, `calendar.events.readonly` scope) reads only calendars the owner owns: `events.list` says the caller's `accessRole`, and anything but `owner` is refused (`calendar.NotOwnedError`) before an event is returned. "All my calendars" (`allOwnedCalendars`) needs `calendar.calendarlist.readonly` and is not built for Google (`gcal.ErrNoCalendarList`): name the calendars. `calendar.events.readonly` rather than the narrower `calendar.events.owned.readonly` because Google's Calendar MCP `list_events` tool accepts the first and not the second. Like `write`, `events` is `Pending` on Google until Google reviews the scope.
 - **REST, not Google's Calendar MCP server.** Its `create_event` tool takes no event id and no private properties, so a retry could not find the first try's event and would invite everyone twice. An MCP transport behind `calendar.Calendar` needs its own way to stay idempotent before `CreateEvent` moves there.
 - **Not built yet:** `Respond` returns `gcal.ErrNotBuilt` (it still refuses a packet without approval first). Google offers no `send` on a calendar-account.
 
-Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events` for adding events (and answers once built). Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
+Google Calendar scopes (`oauth.GoogleWorkspace`): `calendar.freebusy` for free/busy; `calendar.events.readonly` for reading events; `calendar.events` for adding events (and answers once built; it covers reading too). Both are **sensitive** scopes (not restricted): public use needs Google's app verification, no security assessment.
 
 **Time zones, both calendar providers** (`calendar.TimesOf`): `start` and `end` are instants, so a timed event never moves when a time zone or a daylight-saving change is involved; `timeZone` (an IANA name) only says how the event is shown. An all-day event (`allDay`) is whole days in `timeZone`, which it requires: `start` and `end` must be the first instant of a day there (`end` exclusive), and the provider gets dates, so a 23- or 25-hour day is still one day. Recurring events are not supported.
 
@@ -363,7 +366,7 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 - **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
-- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes: its node only messages the one chat the owner linked.
+- **Least access.** Free / busy returns availability only. Listing events reads the owner's own calendars only (never one shared with them), returns a private event as its times, never returns a video-call join link, and leaves descriptions out unless the node's `includeDescription` is on. Event titles, places, guests and descriptions are text other people wrote: a host screens them before a model sees them. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes: its node only messages the one chat the owner linked.
 
 ## Versions and releases
 
