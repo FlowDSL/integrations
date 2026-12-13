@@ -165,3 +165,56 @@ func TestReadingEventsIsPendingOnGoogleAndOfferedOnOutlook(t *testing.T) {
 		t.Errorf("IMAP has no calendar: %v", m)
 	}
 }
+
+func TestGoogleSheetsIsPendingAndOnItsOwnAccount(t *testing.T) {
+	g := Providers[Google]
+	if m := g.Covers(KindSpreadsheet, []string{CapRows}); len(m) != 1 {
+		t.Fatalf("Sheets offered before a host turns it on: missing = %v", m)
+	}
+	if !g.SignsInFor(KindSpreadsheet) || Providers[Microsoft365].SignsInFor(KindSpreadsheet) || Providers[IMAPSMTP].SignsInFor(KindSpreadsheet) {
+		t.Error("only Google signs in for a spreadsheet-account")
+	}
+	if !OAuthKind(KindSpreadsheet) {
+		t.Error("a spreadsheet-account is signed in to: it needs scopes")
+	}
+	// Mail and calendar accounts never carry the Sheets capabilities.
+	for _, k := range []string{KindMail, KindCalendar} {
+		if m := g.WithPending().Covers(k, []string{CapRows}); len(m) != 1 {
+			t.Errorf("%s offers rows", k)
+		}
+	}
+	needs, _ := NeedsFor("flowdsl/sheets-read-rows", "flowdsl/sheets-append-row", "flowdsl/mail-new")
+	if !reflect.DeepEqual(needs[KindSpreadsheet], []string{CapRows, CapRowsAppend}) || !reflect.DeepEqual(needs[KindMail], []string{CapRead}) {
+		t.Errorf("needs %v", needs)
+	}
+}
+
+func TestWithPendingForTurnsOnOnlyWhatItNames(t *testing.T) {
+	g := Providers[Google]
+	read := g.WithPendingFor(KindSpreadsheet, CapRows)
+	if m := read.Covers(KindSpreadsheet, []string{CapRows}); len(m) != 0 {
+		t.Errorf("rows not offered: %v", m)
+	}
+	if m := read.Covers(KindSpreadsheet, []string{CapRowsAppend}); len(m) != 1 {
+		t.Errorf("rows-append offered without being named")
+	}
+	if m := read.Covers(KindCalendar, []string{CapWrite}); len(m) != 1 {
+		t.Errorf("turning on Sheets turned on adding calendar events")
+	}
+	if !reflect.DeepEqual(read.Pending[KindCalendar], []string{CapWrite, CapEvents}) || !reflect.DeepEqual(read.Pending[KindSpreadsheet], []string{CapRowsAppend}) {
+		t.Errorf("pending left %v", read.Pending)
+	}
+	both := g.WithPendingFor(KindSpreadsheet, CapRows, CapRowsAppend, CapSend)
+	if m := both.Covers(KindSpreadsheet, []string{CapRows, CapRowsAppend}); len(m) != 0 {
+		t.Errorf("missing %v", m)
+	}
+	if _, left := both.Pending[KindSpreadsheet]; left {
+		t.Errorf("nothing of Sheets should stay pending: %v", both.Pending)
+	}
+	if !reflect.DeepEqual(g.WithPendingFor(KindSpreadsheet, CapSend), g) {
+		t.Error("a capability that is not pending changed the provider")
+	}
+	if _, offered := Providers[Google].Offers[KindSpreadsheet]; offered {
+		t.Error("WithPendingFor changed the shared table")
+	}
+}

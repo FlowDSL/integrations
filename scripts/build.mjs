@@ -22,10 +22,12 @@ const defs = readJson('packets/_defs.json')
 const scopeTables = readJson('scopes.json').providers
 
 // Profile kinds connected by signing in with a provider: their nodes carry
-// x-scopes for every OAuth provider. A chat-account is linked, not signed in
-// to: its nodes carry x-scopes only on a provider whose own account sends
+// x-scopes. Each provider's table in scopes.json lists the kinds it signs in
+// for (offered or pending in connect.Providers), e.g. spreadsheet-account on
+// Google only. A chat-account or shop-account is linked or keyed, not signed
+// in to: its nodes carry x-scopes only on a provider whose own account sends
 // (teams-send on microsoft-365), as that provider's table lists them.
-const OAUTH_KINDS = new Set(['mail-account', 'calendar-account'])
+const OAUTH_KINDS = new Set(Object.values(scopeTables).flatMap(t => t.kinds))
 
 // x-scopes: provider -> scopes this node needs there (sign-in scopes excluded).
 // undefined for a node without any.
@@ -39,6 +41,10 @@ function scopesFor(id, kind) {
   }
   for (const provider of Object.keys(scopeTables).sort()) {
     const s = scopeTables[provider].nodes[id]
+    if (!scopeTables[provider].kinds.includes(kind)) {
+      if (s) throw new Error(`scopes.json: ${provider} has scopes for ${id}, but doesn't sign in for ${kind}`)
+      continue
+    }
     if (!s) throw new Error(`scopes.json: ${provider} has no scopes for ${id} (add it to oauth/providers.go)`)
     out[provider] = s
   }

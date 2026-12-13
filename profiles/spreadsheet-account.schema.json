@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/spreadsheet-account.schema.json",
+  "title": "spreadsheet-account",
+  "description": "Profile kind for a Google Sheets connection: a sign-in whose token carries drive.file only, so it reaches only the spreadsheets the owner picked in the Google Picker (or the app created). A connection of its own, never a grant on the owner's mail or calendar account. The host records the picked spreadsheets' ids in files from the Picker's answer; nobody types them.",
+  "type": "object",
+  "required": [
+    "provider",
+    "address",
+    "files"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "address": {
+      "type": "string",
+      "format": "email",
+      "title": "Account",
+      "x-ui": {
+        "order": 1
+      }
+    },
+    "files": {
+      "type": "array",
+      "title": "Picked spreadsheets",
+      "description": "Ids of the spreadsheets the owner picked for this account. A node refuses any other.",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{10,200}$"
+      },
+      "maxItems": 100,
+      "uniqueItems": true,
+      "x-ui": {
+        "order": 2,
+        "readOnly": true
+      }
+    },
+    "accessToken": {
+      "type": "string",
+      "title": "Access token",
+      "description": "Short-lived; the host refreshes it.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 3,
+        "group": "OAuth"
+      }
+    },
+    "refreshToken": {
+      "type": "string",
+      "title": "Refresh token",
+      "description": "Used by the host only.",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 4,
+        "group": "OAuth"
+      }
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "x-ui": {
+        "order": 5,
+        "group": "OAuth"
+      }
+    }
+  }
+}

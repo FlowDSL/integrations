@@ -1,6 +1,6 @@
 # FlowDSL integrations
 
-Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify, Magento / Adobe Commerce, PrestaShop) and, for the owner, its open orders, sales, stock, returns and B2B accounts (PrestaShop). Also a Telegram node, to message a chat the owner linked.
+Shareable [FlowDSL](https://flowdsl.com) nodes for people's own mail and calendar accounts (Microsoft 365 / Outlook, Gmail and Google Calendar, and any mailbox over IMAP + SMTP) and for reading a shop's orders (WooCommerce, Shopify, Magento / Adobe Commerce, PrestaShop) and, for the owner, its open orders, sales, stock, returns and B2B accounts (PrestaShop). Also a Telegram node, to message a chat the owner linked, and Google Sheets nodes that read rows of, and add a row to, a spreadsheet the owner picked.
 
 Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio's palette and runs in any FlowDSL runtime: in-process in Go (Redelay), or over the FlowDSL `node.proto` gRPC contract.
 
@@ -50,6 +50,8 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-product-texts-update` | action | `ProductTextsApproved` → `ProductTextsSaved` | Saves a product's texts in one store view after the owner's OK, only if they are still what the owner saw. Requires approval |
 | `flowdsl/shop-image-alt-update` | action | `ImageAltApproved` → `ImageAltSaved` | Saves images' alt text after the owner's OK, only if it is still what the owner saw. Requires approval |
 | `flowdsl/shop-prices-update` | action | `PriceChangesApproved` → `PricesUpdated` | Saves base and special prices after the owner's OK; if any price changed since, nothing is saved. Requires approval |
+| `flowdsl/sheets-read-rows` | integration | `SheetRowsRequested` → `SheetRows` | Up to 1,000 rows of one sheet of a spreadsheet the owner picked, as shown (never formulas), header row apart. Read-only |
+| `flowdsl/sheets-append-row` | action | `SheetRowRequested` → `SheetRowAdded` | Adds one row after the sheet's table; text stays text (never a formula); with a key column, never the same key twice. Never changes or deletes a row |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -132,6 +134,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
 | Slack | [`slack`](slack) | chat (`chat-account`) | — | install (OAuth v2), chat.postMessage, incoming webhooks, auth.revoke, event signatures, and `slack-send`: tested against a fake Slack server; no live workspace test yet |
 | Microsoft Teams | [`msgraph`](msgraph) | chat (`chat-account` on a Microsoft 365 account) | — | joined teams, channels, group chats, posting as the person, and `teams-send`: tested against a fake Graph server; offered with `WithPending` (the host's publisher verification); no live tenant test yet |
+| Google Sheets | [`sheets`](sheets) | — | — | spreadsheet (`spreadsheet-account`, `drive.file`): read rows and add a row, tested against a fake Sheets API; pending (`ProviderInfo.Pending`) until a host turns it on; no live spreadsheet test yet |
 
 ### Capabilities: one account, many flows
 
@@ -157,10 +160,13 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `products-write` | shop-account | shop-product-texts-update, shop-image-alt-update (with approval) |
 | `prices-write` | shop-account | shop-prices-update (with approval) |
 | `notify` | chat-account | telegram-send (speaks as the bot), slack-send (speaks as the app), teams-send (speaks **as the owner**), each to the chat the owner linked |
+| `rows` | spreadsheet-account | sheets-read-rows (read-only; pending on Google) |
+| `rows-append` | spreadsheet-account | sheets-append-row (adds rows, never changes one; pending on Google) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability; `connect.NodeProviders` names the providers of a node only some run (the chat nodes), and `connect.Implements(provider, node)` checks it.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
 - `connect.Providers[name].Offers` lists what each provider offers per kind, and `Limits` says in plain words what it does differently or can't do. `Covers(kind, needs)` returns what's missing.
+- `Pending` lists what is built but not offered until a host turns it on: `WithPending()` turns on all of it, `WithPendingFor(kind, caps...)` only the named ones (e.g. Google Sheets without adding Google Calendar events).
 
 For OAuth providers, what an account can do also depends on the scopes it granted: the scope tables in [`oauth`](oauth) say which scopes each node needs.
 
@@ -360,6 +366,20 @@ sent, err := c.Send(ctx, chatID, telegram.Text{Title: "Sort my email", Body: "Ne
 - **What leaves the host:** the message text, to Telegram's servers. Telegram does not say where it keeps bot chats.
 - Limits used here, from the [Bot API](https://core.telegram.org/bots/api) (10.5, 2026-11-22) and the [bots FAQ](https://core.telegram.org/bots/faq), read 2026-12-11: 4096 characters per message; about 1 message a second per chat, 20 a minute in a group, 30 a second overall; a deep-link parameter of up to 64 characters; a webhook secret token of 1-256 characters, sent back in `X-Telegram-Bot-Api-Secret-Token`; `getUpdates` doesn't work while a webhook is set.
 
+## Google Sheets: only the spreadsheets the owner picked
+
+[`sheets`](sheets) reads and adds rows on a **`spreadsheet-account`**: a Google sign-in of its own whose token carries `drive.file` and nothing else of Drive, Sheets, Gmail or Calendar (`openid`, `email`, `drive.file`). With `drive.file`, Google lets the app open only the files the person picked for it in the [Google Picker](https://developers.google.com/workspace/drive/picker/guides/overview) or that the app created. It never asks for `spreadsheets`, `drive` or `drive.readonly`, which reach every file the person has.
+
+- **Picked, twice over.** The host records the ids the Picker returns in the profile's `files` (`connect.Account.Files`). The spreadsheet and the tab are node **settings**, set when the owner picks; the input packets have no field for them (unknown fields are refused). Any spreadsheet not in `files` is refused before a request, and Google answers 404 for one the app may not open.
+- **A connection of its own.** Its token can be handed to the Picker in the browser because it reaches nothing but picked files. A grant added to the owner's mail account would put a Gmail-scoped token there instead.
+- **Read as shown.** `values:batchGet` with `FORMATTED_VALUE`: formulas never leave the sheet, only what they show. One request per read; up to 1,000 rows and 100 columns; each cell cut to `maxCellChars` (`cellsCut` counts them); `more` and `nextRow` page on. Cell texts are written by whoever can edit the spreadsheet: a host screens them before a model reads them.
+- **Add as text.** `values.append` with `valueInputOption=RAW` and `INSERT_ROWS`: a value that starts with `=` stays text and never becomes a formula, so a value from outside can't make the sheet fetch a link (`IMPORTXML`, `HYPERLINK`) or read other cells. Numbers and true/false keep their type; null leaves a cell empty. Up to 100 values of 5,000 characters. Rows are never changed or deleted.
+- **Never twice, with a key column.** With `keyColumn` set (a column after the last value), the row's `idempotencyKey` is written there, and the column is read first: a key already there adds nothing (`alreadyAdded`). Without it, a retry after an unclear failure can add the row twice.
+- **Errors.** 401 or a missing scope: `connect.ErrNeedsReconnect`. 404 or an unknown tab: `NotFound()` (deleted, renamed, or no longer shared: pick it again). 403 on the file: `Forbidden()` (view only). 429: waited out up to `maxWait`, then `RateLimited()` for the runtime to retry.
+- **Limits used here**, from Google's [Sheets API limits](https://developers.google.com/workspace/sheets/api/limits) and [scopes](https://developers.google.com/workspace/sheets/api/scopes), read 2026-12-13: 300 read and 300 write requests a minute per project, 60 of each per user; a 2 MB request is recommended at most; `drive.file` is non-sensitive, `spreadsheets` sensitive, `drive` and `drive.readonly` restricted. Google states no per-cell limit for the API; the limits above are this package's.
+- **Pending.** Google's `spreadsheet-account` capabilities are in `ProviderInfo.Pending` and `drive.file` is in `GoogleWorkspace.NotOffered` (`scopes.json` `notOffered`): a host asks for it only after adding it to its consent screen, setting up the Picker (an API key and the Cloud project number as app id) and turning the capability on.
+- **REST, MCP later.** Google's Sheets MCP server's `get_values` and `append_values` tools accept `drive.file`, so the client can gain an MCP transport behind the same methods.
+
 ## Linking Slack
 
 The owner installs the host's Slack app (OAuth v2, bot scopes only). [`slack`](slack) is the client for that, and for sending.
@@ -408,10 +428,10 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 ## Safety rules every provider follows
 
 - **Sends and store writes need approval.** `mail-send`, `mail-forward`, `calendar-create-event` (its attendees get invitations), `calendar-respond` and the shop writes (`shop-order-cancel`, `shop-order-hold`, `shop-product-texts-update`, `shop-image-alt-update`, `shop-prices-update`) refuse any packet without an `approval`; the input schemas require it. CI checks this for every node tagged `approval`.
-- **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
+- **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice. A Sheets row is never added twice when the node has a key column; without one, it can be (the node says so).
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
-- **Least access.** Free / busy returns availability only. Listing events reads the owner's own calendars only (never one shared with them), returns a private event as its times, never returns a video-call join link, and leaves descriptions out unless the node's `includeDescription` is on. Event titles, places, guests and descriptions are text other people wrote: a host screens them before a model sees them. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes of its own: its node only messages the one chat the owner linked. Teams, which posts with the owner's Microsoft 365 token, asks only for the send scope of the side it posts to.
+- **Least access.** Free / busy returns availability only. Listing events reads the owner's own calendars only (never one shared with them), returns a private event as its times, never returns a video-call join link, and leaves descriptions out unless the node's `includeDescription` is on. Event titles, places, guests and descriptions are text other people wrote: a host screens them before a model sees them. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes of its own: its node only messages the one chat the owner linked. Teams, which posts with the owner's Microsoft 365 token, asks only for the send scope of the side it posts to. A `spreadsheet-account` has `drive.file` only, and its nodes reach only the spreadsheets the owner picked. Teams, which posts with the owner's Microsoft 365 token, asks only for the send scope of the side it posts to.
 
 ## Versions and releases
 
@@ -444,7 +464,7 @@ go run ./cmd/release index -tag v0.2.0
 nodes/src/*.yaml       manifest sources (edit these)
 nodes/*.flowdsl-node.json   built manifests (npm run build)
 packets/*.schema.json  packet schemas; _defs.json holds shared parts
-profiles/*.schema.json account profile kinds (mail, calendar, shop, chat)
+profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, spreadsheet)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
@@ -460,6 +480,7 @@ magento/               Magento Open Source / Adobe Commerce shop provider (order
 prestashop/            shop provider (orders, the owner's reports and approved store writes; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
 slack/                 Slack client: install (OAuth v2), send, webhooks, revoke, event signatures
+sheets/                Google Sheets: read rows, add a row, on picked spreadsheets only (drive.file)
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
