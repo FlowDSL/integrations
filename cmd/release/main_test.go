@@ -31,7 +31,7 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 	for prov, table := range scopesDoc().Providers {
 		for id := range ms {
 			if !connect.OAuthKind(connect.NodeNeeds[id].Kind) {
-				if len(table.Nodes[id]) > 0 {
+				if len(table.Nodes[id]) > 0 && !onlyOn(id, prov) {
 					t.Errorf("%s: scopes for %s, whose account takes none", prov, id)
 				}
 				continue
@@ -61,8 +61,8 @@ func TestManifestScopesMatchTables(t *testing.T) {
 		b, _ := json.Marshal(m["x-scopes"])
 		json.Unmarshal(b, &got)
 		want := map[string][]string{}
-		if connect.OAuthKind(connect.NodeNeeds[id].Kind) {
-			for prov, table := range doc.Providers {
+		for prov, table := range doc.Providers {
+			if connect.OAuthKind(connect.NodeNeeds[id].Kind) || (onlyOn(id, prov) && len(table.Nodes[id]) > 0) {
 				want[prov] = table.Nodes[id]
 			}
 		}
@@ -70,6 +70,13 @@ func TestManifestScopesMatchTables(t *testing.T) {
 			t.Errorf("%s: x-scopes %v, want %v (run go run ./cmd/release scopes && npm run build)", id, got, want)
 		}
 	}
+}
+
+// onlyOn reports a node that only prov implements (connect.NodeProviders),
+// such as teams-send on microsoft-365: its scopes are on that table alone.
+func onlyOn(id, prov string) bool {
+	ps, ok := connect.NodeProviders[id]
+	return ok && len(ps) == 1 && ps[0] == prov
 }
 
 func TestScopesFileIsFresh(t *testing.T) {
@@ -155,12 +162,12 @@ func TestIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 35 {
+	if idx.Source != "github.com/flowdsl/integrations@v0.1.0" || len(idx.Nodes) != 37 {
 		t.Fatalf("index %+v", idx)
 	}
 	for _, n := range idx.Nodes {
-		oauthKind := connect.OAuthKind(connect.NodeNeeds[n.ID].Kind)
-		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || (len(n.Scopes) == 0) == oauthKind {
+		scoped := connect.OAuthKind(connect.NodeNeeds[n.ID].Kind) || n.ID == "flowdsl/teams-send"
+		if !strings.HasPrefix(string(n.ManifestDigest), "sha256:") || n.Version == "" || (len(n.Scopes) == 0) == scoped {
 			t.Errorf("entry %+v", n)
 		}
 	}

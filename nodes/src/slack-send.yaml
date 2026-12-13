@@ -1,0 +1,43 @@
+# Source for nodes/slack-send.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/slack-send
+name: "Slack: send message"
+version: 0.1.0
+summary: Posts to the Slack chat the owner linked.
+description: >-
+  Posts the text as the host's Slack app, either to the owner's direct message with the app (a bot token with
+  chat:write and the owner's member id) or to the channel an incoming webhook was made for (picked on Slack's own
+  install screen). The title is a header, the text plain-text sections and the link one button; markup and
+  mentions in the text show as typed and notify nobody, link previews are off, and a text longer than 12000
+  characters is cut. The text leaves the host for Slack's servers. Slack has no idempotency key: the runtime's
+  idempotency store keeps a sent message from being sent again, but a timeout after Slack accepted it can repeat
+  it. A removed app, a revoked token, an archived channel or a turned-off webhook fails as PERMANENT and the host
+  is told to link the chat again; a 429 is waited out up to 10 seconds, then fails as RATE_LIMITED.
+kind: action
+language: go
+icon: send
+color: "#4A154B"
+tags: [chat, slack, notify]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.SlackSend
+  supports: [proc, grpc]
+inputs:
+  - name: ChatMessageRequested
+    description: The message to send. silent has no effect on Slack.
+outputs:
+  - name: ChatMessageSent
+    description: What was delivered. A webhook returns no message id; the id is then "webhook".
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Chat
+      description: The Slack chat this node posts to. The host lists the owner's linked chat-account profiles here.
+      x-profile-kind: chat-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+published: false
+x-providers:
+  slack: planned

@@ -124,7 +124,25 @@ func TestGoogleCalendarWriteIsPendingReview(t *testing.T) {
 	if len(Providers[Google].Offers[KindCalendar]) != 1 {
 		t.Error("WithPending changed the shared table")
 	}
-	if ms := Providers[Microsoft365]; !reflect.DeepEqual(ms.WithPending(), ms) {
+	if ms := Providers[Telegram]; !reflect.DeepEqual(ms.WithPending(), ms) {
 		t.Error("a provider without pending capabilities changed")
+	}
+}
+
+// Teams waits for the host's publisher verification: Microsoft 365 offers
+// chat only with WithPending, and its kinds stay mail and calendar.
+func TestTeamsIsPending(t *testing.T) {
+	ms := Providers[Microsoft365]
+	if m := ms.Covers(KindChat, []string{CapNotify}); len(m) != 1 {
+		t.Fatalf("Teams offered before the host turns it on: missing %v", m)
+	}
+	if !reflect.DeepEqual(ms.Kinds(), []string{KindCalendar, KindMail}) {
+		t.Fatalf("kinds %v", ms.Kinds())
+	}
+	if m := ms.WithPending().Covers(KindChat, []string{CapNotify}); len(m) != 0 {
+		t.Fatalf("with pending: missing %v", m)
+	}
+	if Implements(Microsoft365, "flowdsl/telegram-send") || !Implements(Microsoft365, "flowdsl/teams-send") || !Implements(Slack, "flowdsl/slack-send") || !Implements(Google, "flowdsl/mail-new") {
+		t.Fatal("Implements")
 	}
 }

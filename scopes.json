@@ -97,6 +97,10 @@
         "flowdsl/mail-send": [
           "Mail.Read",
           "Mail.Send"
+        ],
+        "flowdsl/teams-send": [
+          "ChannelMessage.Send",
+          "ChatMessage.Send"
         ]
       },
       "implies": {

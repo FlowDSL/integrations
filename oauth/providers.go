@@ -120,6 +120,10 @@ var MicrosoftGraph = ScopeTable{
 		"flowdsl/calendar-freebusy":     {"Calendars.ReadBasic"},
 		"flowdsl/calendar-create-event": {"Calendars.ReadWrite"},
 		"flowdsl/calendar-respond":      {"Calendars.ReadWrite"},
+		// teams-send posts to a channel or to a chat, as the person. Graph has
+		// one scope for each; a host that knows which can ask for that one
+		// only (TeamsChannelScopes, TeamsChatScopes).
+		"flowdsl/teams-send": {"ChannelMessage.Send", "ChatMessage.Send"},
 	},
 	Implies: map[string][]string{
 		"Mail.ReadWrite":      {"Mail.Read"},
@@ -127,6 +131,15 @@ var MicrosoftGraph = ScopeTable{
 		"Calendars.Read":      {"Calendars.ReadBasic"},
 	},
 }
+
+// TeamsChannelScopes are what a host asks for, on top of a Microsoft 365
+// connection's own, to let the person pick one of their teams' channels and
+// post there (delegated; none needs an administrator's consent).
+var TeamsChannelScopes = []string{"Team.ReadBasic.All", "Channel.ReadBasic.All", "ChannelMessage.Send"}
+
+// TeamsChatScopes are what a host asks for to let the person pick one of
+// their group chats and post there.
+var TeamsChatScopes = []string{"Chat.ReadBasic", "ChatMessage.Send"}
 
 // GoogleWorkspace is the scope table for the same nodes on Gmail and Google
 // Calendar. The gmail package implements the mail nodes; the gcal package

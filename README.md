@@ -28,6 +28,8 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/shop-returns-list` | integration | `ShopReportRequested` → `ReturnsToReview` | For the owner: merchandise returns opened or changed; the customer's text is data for the host to screen. Read-only |
 | `flowdsl/shop-company-accounts` | integration | `ShopReportRequested` → `CompanyAccounts` | For the owner: new B2B company accounts, and those over their credit limit, overdue or high risk. Read-only |
 | `flowdsl/telegram-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Message the Telegram chat the owner linked, as a bot. Plain text, escaped; a long text becomes up to 4 messages |
+| `flowdsl/slack-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Post to the Slack chat the owner linked, as the host's app: their direct message with it, or one channel's incoming webhook. Plain text; mentions don't notify |
+| `flowdsl/teams-send` | action | `ChatMessageRequested` → `ChatMessageSent` | Post to the Teams channel or group chat the owner linked, **as the owner** (Graph, delegated). Work and school accounts only |
 | `flowdsl/shop-invoice-lookup` | integration | `OrderLookupRequested` → `InvoiceLookup` | A customer's invoice details (no PDF, no address), **only for orders whose email is the asker's**. Read-only |
 | `flowdsl/shop-shipping-digest` | integration | `ShopReportRequested` → `ShippingDigest` | For the owner: units to pick per product for the orders waiting to ship, and the parcels sent in the period. Read-only |
 | `flowdsl/shop-refunds-list` | integration | `ShopReportRequested` → `RefundsToMake` | For the owner: returns received with no refund yet, refund documents still open, and those made in the period. Never refunds |
@@ -125,6 +127,8 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Magento Open Source / Adobe Commerce | [`magento`](magento) | — | — | shop (orders); stock and customers read by the package for owner flows: tested against a fake store built from Magento's documented service contracts; no live store test yet |
 | PrestaShop | [`prestashop`](prestashop) | — | — | shop (orders) and the owner's reports: tested against a fake Webservice serving made-up data with PrestaShop's list rules; no live shop test yet |
 | Telegram | [`telegram`](telegram) | chat (`chat-account`) | — | Bot API client and `telegram-send`, tested against a fake Bot API server; no live bot test yet |
+| Slack | [`slack`](slack) | chat (`chat-account`) | — | install (OAuth v2), chat.postMessage, incoming webhooks, auth.revoke, event signatures, and `slack-send`: tested against a fake Slack server; no live workspace test yet |
+| Microsoft Teams | [`msgraph`](msgraph) | chat (`chat-account` on a Microsoft 365 account) | — | joined teams, channels, group chats, posting as the person, and `teams-send`: tested against a fake Graph server; offered with `WithPending` (the host's publisher verification); no live tenant test yet |
 
 ### Capabilities: one account, many flows
 
@@ -148,9 +152,9 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `orders-write` | shop-account | shop-order-cancel, shop-order-hold (with approval; never refunds) |
 | `products-write` | shop-account | shop-product-texts-update, shop-image-alt-update (with approval) |
 | `prices-write` | shop-account | shop-prices-update (with approval) |
-| `notify` | chat-account | telegram-send (speaks as the bot, to the chat the owner linked) |
+| `notify` | chat-account | telegram-send (speaks as the bot), slack-send (speaks as the app), teams-send (speaks **as the owner**), each to the chat the owner linked |
 
-- `connect.NodeNeeds` maps each node to its kind and capability.
+- `connect.NodeNeeds` maps each node to its kind and capability; `connect.NodeProviders` names the providers of a node only some run (the chat nodes), and `connect.Implements(provider, node)` checks it.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
 - `connect.Providers[name].Offers` lists what each provider offers per kind, and `Limits` says in plain words what it does differently or can't do. `Covers(kind, needs)` returns what's missing.
 
@@ -340,6 +344,47 @@ sent, err := c.Send(ctx, chatID, telegram.Text{Title: "Sort my email", Body: "Ne
 - **What leaves the host:** the message text, to Telegram's servers. Telegram does not say where it keeps bot chats.
 - Limits used here, from the [Bot API](https://core.telegram.org/bots/api) (10.5, 2026-11-22) and the [bots FAQ](https://core.telegram.org/bots/faq), read 2026-12-11: 4096 characters per message; about 1 message a second per chat, 20 a minute in a group, 30 a second overall; a deep-link parameter of up to 64 characters; a webhook secret token of 1-256 characters, sent back in `X-Telegram-Bot-Api-Secret-Token`; `getUpdates` doesn't work while a webhook is set.
 
+## Linking Slack
+
+The owner installs the host's Slack app (OAuth v2, bot scopes only). [`slack`](slack) is the client for that, and for sending.
+
+```go
+app := slack.App{ClientID: id, ClientSecret: secret, RedirectURL: "https://example.com/slack"} // secret from the host's store
+url := app.InstallURL(state, []string{slack.ScopeChatWrite})       // a direct message from the app
+url  = app.InstallURL(state, []string{slack.ScopeIncomingWebhook}) // Slack's install screen picks a channel
+in, err := (&slack.Client{}).Exchange(ctx, app, code)               // bot token, workspace, the person's member id, the webhook
+c := &slack.Client{Token: in.BotToken}
+sent, err := c.PostMessage(ctx, in.UserID, slack.Text{Title: "Sort my email", Body: "New email in My boss", LinkURL: "https://example.com"})
+sent, err  = c.PostWebhook(ctx, in.Webhook.URL, slack.Text{Body: "New email in My boss"})
+```
+
+- **Two scopes, one at a time.** `chat:write` lets the app post to the person's direct message with it, by their member id. `incoming-webhook` adds Slack's channel picker to the install screen and returns a webhook for that channel; the app needs no `chat:write` and no channel-reading scope for it.
+- **Plain text, never markup.** The title is a header, the body plain-text sections of up to 3000 characters (up to 4; the rest is cut with "…"), the link one button. Mentions such as `<!channel>` show as typed and notify nobody. The top-level fallback text is escaped (`&`, `<`, `>`).
+- **One token per workspace.** Slack returns the same bot token to everyone who installs the app in a workspace. `Revoke` (`auth.revoke`) turns off the bot user and its webhooks for all of them: a host revokes it when the last person there unlinks, or when Slack sends `app_uninstalled` / `tokens_revoked` (`Verify` checks the request's signature, `ParseEvent` reads it).
+- **Errors say what to do.** `ChatGone()` (the app removed, a revoked token, an archived channel, a turned-off webhook) unwraps to `connect.ErrNeedsReconnect`. `RateLimited()` carries `RetryAfter`; `MaxRetryWait` waits short ones out. `Temporary()`: no answer, 429 or 5xx.
+- **Secrets never leak.** Tokens go in the Authorization header; a webhook URL is never in an error. `ValidWebhookURL` accepts `https://hooks.slack.com/services/…` only, so a stored value can't point a request elsewhere.
+- **What leaves the host:** the message text, to Slack's servers; it stays in the workspace under its retention settings.
+- Limits used here, from [docs.slack.dev](https://docs.slack.dev) read 2026-12-13: about one message a second per channel (chat.postMessage); a text of at most 4000 characters recommended; Block Kit sections of 3000 characters, headers of 150, button labels of 75 and URLs of 3000; signed requests older than five minutes are refused.
+
+## Posting to Microsoft Teams
+
+Teams is a chat on a Microsoft 365 account, through Graph with the person's delegated token. A message is posted **as the person**, never as a bot; work and school accounts only.
+
+```go
+c, _ := msgraph.New(account)                     // the Microsoft 365 account, with the Teams scopes granted
+teams, _ := c.JoinedTeams(ctx)                   // Team.ReadBasic.All
+chans, _ := c.Channels(ctx, teams[0].ID)         // Channel.ReadBasic.All
+chats, _ := c.GroupChats(ctx)                    // Chat.ReadBasic; one-on-one and meeting chats are left out
+p, err := c.PostChannelMessage(ctx, team, channel, msgraph.ChatText{Title: "Sort my email", Body: "New email in My boss"}) // ChannelMessage.Send
+p, err  = c.PostChatMessage(ctx, chat, msgraph.ChatText{Body: "New email in My boss"})                                       // ChatMessage.Send
+```
+
+- **Ask for one side only.** `oauth.TeamsChannelScopes` (list teams and channels, post in a channel) or `oauth.TeamsChatScopes` (list chats, post in a chat), on top of the account's own scopes; none needs an administrator's consent. `teams-send` lists both send scopes in its `x-scopes`.
+- **Offered once the host turns it on.** Microsoft 365's `chat-account` is in `Pending`: people in other organisations can consent to these scopes only for an app from a verified publisher, so a host offers Teams with `WithPending` once its app registration is verified.
+- **Plain text in, escaped HTML out.** `TeamsHTML` puts the title in bold, keeps line breaks and adds the link last; a body over 12000 characters is cut.
+- **Errors say what to do.** `TargetGone(err)` (404, or 403 after the person left): link the destination again, the account still works. A 401 unwraps to `connect.ErrNeedsReconnect`. A 429 the client didn't wait out carries `RetryAfter`.
+- Graph can't create a chat and doesn't post to the person's own chat with themselves; a message in a channel or a group chat is seen by its members.
+
 ## Credentials stay with the host
 
 Nodes never store tokens or passwords. The host (for example the app that runs your flows) keeps each account profile, encrypted as it sees fit. It gives the node a resolved account at run time through [`connect.Credentials`](connect/connect.go), and refreshes OAuth tokens before handing them over. When a provider rejects an account, the node reports it through `Credentials.Invalid` and the host asks the owner to reconnect.
@@ -350,7 +395,7 @@ Nodes never store tokens or passwords. The host (for example the app that runs y
 - **Writes are idempotent.** Every write carries an `idempotencyKey`. A retry with the same key never labels, drafts, sends or adds an event twice.
 - **The cursor moves after the work.** `mail-new` returns its next cursor, and the host commits it only once the run has handled the messages, so a crash never loses or repeats an email.
 - **A reply goes back, not wider.** A `mail-draft` reply (`inReplyTo` set) may leave out `to` and `subject`. Every provider then applies the same rule (`mail.ReplyRecipients`): the original's Reply-To when it has one, else its sender, never its other recipients. The subject becomes "Re: " and the original's. A new message still needs both.
-- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes: its node only messages the one chat the owner linked.
+- **Least access.** Free / busy returns availability only. Hosts request the narrowest scopes the flow needs. A `chat-account` has no OAuth scopes of its own: its node only messages the one chat the owner linked. Teams, which posts with the owner's Microsoft 365 token, asks only for the send scope of the side it posts to.
 
 ## Versions and releases
 
@@ -383,14 +428,14 @@ go run ./cmd/release index -tag v0.2.0
 nodes/src/*.yaml       manifest sources (edit these)
 nodes/*.flowdsl-node.json   built manifests (npm run build)
 packets/*.schema.json  packet schemas; _defs.json holds shared parts
-profiles/*.schema.json account profile kinds (mail, calendar, shop)
+profiles/*.schema.json account profile kinds (mail, calendar, shop, chat)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
 shopops/               the owner's reports and store writes: provider-neutral rules over shop providers
 egress/                HTTP client for owner-typed addresses (public HTTPS only)
 nodes/*.go             the node handlers (package nodes, next to the manifests)
-msgraph/               Microsoft 365 provider (Graph)
+msgraph/               Microsoft 365 provider (Graph): mail, calendar, Teams
 gmail/                 Gmail provider (Gmail API)
 gcal/                  Google Calendar provider (Calendar API; free/busy only)
 imapsmtp/              any mailbox over IMAP + SMTP
@@ -398,6 +443,7 @@ woocommerce/, shopify/ shop providers (orders, read-only)
 magento/               Magento Open Source / Adobe Commerce shop provider (orders; stock and customers for owner flows), read-only
 prestashop/            shop provider (orders and the owner's reports, read-only; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
+slack/                 Slack client: install (OAuth v2), send, webhooks, revoke, event signatures
 mail/mailtest/         the conformance suite every mail provider runs
 oauth/                 OAuth 2.0 + PKCE connect flow, client auth, scope tables
 scripts/               build and validate
