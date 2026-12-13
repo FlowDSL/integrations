@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/MailBatchDone.schema.json",
+  "title": "MailBatchDone",
+  "description": "What mail-batch did: changes that went through, drafts saved, and the changes that failed with a code (never content).",
+  "type": "object",
+  "required": [
+    "changed",
+    "drafts",
+    "failed"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "changed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "drafts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "failed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "messageId",
+          "op",
+          "code"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

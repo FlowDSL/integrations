@@ -16,6 +16,9 @@
         "flowdsl/calendar-respond": [
           "https://www.googleapis.com/auth/calendar.events"
         ],
+        "flowdsl/mail-batch": [
+          "https://www.googleapis.com/auth/gmail.modify"
+        ],
         "flowdsl/mail-draft": [
           "https://www.googleapis.com/auth/gmail.compose",
           "https://www.googleapis.com/auth/gmail.readonly"
@@ -29,6 +32,9 @@
         ],
         "flowdsl/mail-label": [
           "https://www.googleapis.com/auth/gmail.modify"
+        ],
+        "flowdsl/mail-list": [
+          "https://www.googleapis.com/auth/gmail.readonly"
         ],
         "flowdsl/mail-list-recent": [
           "https://www.googleapis.com/auth/gmail.readonly"
@@ -72,6 +78,9 @@
         "flowdsl/calendar-respond": [
           "Calendars.ReadWrite"
         ],
+        "flowdsl/mail-batch": [
+          "Mail.ReadWrite"
+        ],
         "flowdsl/mail-draft": [
           "Mail.ReadWrite"
         ],
@@ -84,6 +93,9 @@
         ],
         "flowdsl/mail-label": [
           "Mail.ReadWrite"
+        ],
+        "flowdsl/mail-list": [
+          "Mail.Read"
         ],
         "flowdsl/mail-list-recent": [
           "Mail.Read"

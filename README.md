@@ -12,10 +12,12 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 |---|---|---|---|
 | `flowdsl/mail-new` | source | — → `EmailReceived` | New email in a mailbox, polled with a provider cursor |
 | `flowdsl/mail-list-recent` | integration | `RecentMailRequested` → `RecentMail` | The newest emails (up to 50), newest first. Moves no cursor and changes nothing: for dry runs |
+| `flowdsl/mail-list` | integration | `MailListRequested` → `MailList` | The emails of a time window (up to 50), oldest or newest first, leaving out given labels, with `more`. Moves no cursor and changes nothing: for batches the person starts |
 | `flowdsl/mail-get-thread` | integration | `EmailReceived` → `MailThread` | The conversation, with the owner's own messages marked |
 | `flowdsl/mail-label` | action | `MailChangeRequested` → `MailChanged` | Label, Outlook category or IMAP keyword |
 | `flowdsl/mail-move` | action | `MailChangeRequested` → `MailChanged` | Move to a folder |
 | `flowdsl/mail-draft` | action | `DraftRequested` → `DraftSaved` | Save a draft. Never sends |
+| `flowdsl/mail-batch` | action | `MailBatchRequested` → `MailBatchDone` | Move (Archive archives), label or save a reply draft for each email of a list, each idempotent under the request's key. Never deletes, never sends |
 | `flowdsl/mail-send` | action | `DraftApproved` → `MailSent` | Send a saved draft, **only with the owner's approval** |
 | `flowdsl/mail-forward` | action | `ForwardApproved` → `MailSent` | Forward, **only with the owner's approval** |
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
@@ -134,9 +136,9 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 
 | Capability | Kind | Nodes |
 |---|---|---|
-| `read` | mail-account | mail-new, mail-list-recent, mail-get-thread |
+| `read` | mail-account | mail-new, mail-list-recent, mail-list, mail-get-thread |
 | `label` | mail-account | mail-label |
-| `move` | mail-account | mail-move |
+| `move` | mail-account | mail-move, mail-batch (a flow whose batch labels or drafts also declares `label` and `draft`) |
 | `draft` | mail-account | mail-draft |
 | `send` | mail-account | mail-send, mail-forward (always with the owner's approval) |
 | `freebusy` | calendar-account | calendar-freebusy |
@@ -162,6 +164,7 @@ For OAuth providers, what an account can do also depends on the scopes it grante
 
 - mail-new starts from now, returns oldest first, never repeats after a committed cursor, and re-delivers after an uncommitted one;
 - mail-list-recent is newest first and moves nothing;
+- mail-list keeps its window (after inclusive, before exclusive), its order and its label exclusions, and moves nothing;
 - threads come oldest first;
 - labels, moves and drafts are idempotent per key, including a move retried with the id from before the move;
 - a reply draft with no `to` goes to the original's Reply-To, else its sender, and to no one else;

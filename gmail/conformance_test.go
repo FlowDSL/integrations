@@ -246,6 +246,18 @@ func (f *fakeGmail) matches(m *fakeMessage, q string) bool {
 			if !m.at.After(time.Unix(n, 0)) {
 				return false
 			}
+		case strings.HasPrefix(term, "before:"):
+			n, _ := strconv.ParseInt(strings.TrimPrefix(term, "before:"), 10, 64)
+			if !m.at.Before(time.Unix(n, 0)) {
+				return false
+			}
+		case strings.HasPrefix(term, "-label:"):
+			want := strings.Trim(strings.TrimPrefix(term, "-label:"), `"`)
+			for id := range m.labels {
+				if l, ok := f.labels[id]; ok && strings.NewReplacer(" ", "-", "/", "-").Replace(strings.ToLower(l.Name)) == want {
+					return false
+				}
+			}
 		}
 	}
 	return true
