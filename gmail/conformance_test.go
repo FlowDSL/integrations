@@ -424,6 +424,10 @@ func (f *fakeGmail) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			notFound()
 			return
 		}
+		if format := q.Get("format"); format != "" && format != "minimal" {
+			reply(200, map[string]any{"id": did, "message": f.view(f.msgs[mid], format)})
+			return
+		}
 		reply(200, map[string]any{"id": did, "message": map[string]any{"id": mid}})
 	case r.Method == "POST" && path == "/drafts/send":
 		did, _ := in["id"].(string)
