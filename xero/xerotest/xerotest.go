@@ -147,7 +147,7 @@ type tokenSet struct {
 
 type conn struct {
 	id, tenant, authEvent string
-	created               time.Time
+	created, updated      time.Time
 }
 
 // AccessTTL and Grace are Xero's: 30 minutes each.
@@ -344,10 +344,16 @@ func (f *Fake) token(w http.ResponseWriter, r *http.Request) {
 		}
 		set = &tokenSet{authEvent: g.authEvent, scopes: g.scopes}
 		for _, t := range g.tenants {
-			if _, ok := f.Orgs[t]; !ok || f.connected(t) {
+			if _, ok := f.Orgs[t]; !ok {
 				continue
 			}
-			f.conns = append(f.conns, &conn{id: uuid(), tenant: t, authEvent: g.authEvent, created: now})
+			// Consenting again to an organisation already connected moves its
+			// connection to this consent.
+			if c := f.conn(t); c != nil {
+				c.authEvent, c.updated = g.authEvent, now
+				continue
+			}
+			f.conns = append(f.conns, &conn{id: uuid(), tenant: t, authEvent: g.authEvent, created: now, updated: now})
 		}
 	case "refresh_token":
 		rt := r.PostForm.Get("refresh_token")
@@ -389,13 +395,15 @@ func (f *Fake) token(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (f *Fake) connected(tenant string) bool {
+func (f *Fake) connected(tenant string) bool { return f.conn(tenant) != nil }
+
+func (f *Fake) conn(tenant string) *conn {
 	for _, c := range f.conns {
 		if c.tenant == tenant {
-			return true
+			return c
 		}
 	}
-	return false
+	return nil
 }
 
 func (f *Fake) revoke(w http.ResponseWriter, r *http.Request) {
@@ -451,7 +459,7 @@ func (f *Fake) listConnections(w http.ResponseWriter, r *http.Request) {
 	for _, c := range f.conns {
 		o := f.Orgs[c.tenant]
 		out = append(out, map[string]any{"id": c.id, "authEventId": c.authEvent, "tenantId": c.tenant, "tenantType": o.Type,
-			"tenantName": o.Name, "createdDateUtc": c.created.Format("2006-01-02T15:04:05.0000000"), "updatedDateUtc": c.created.Format("2006-01-02T15:04:05.0000000")})
+			"tenantName": o.Name, "createdDateUtc": c.created.Format("2006-01-02T15:04:05.0000000"), "updatedDateUtc": c.updated.Format("2006-01-02T15:04:05.0000000")})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out)
@@ -815,7 +823,7 @@ func (f *Fake) Issue(tenants, scopes []string) (access, refresh string) {
 	s := &tokenSet{authEvent: uuid(), scopes: scopes, refresh: token(24)}
 	for _, t := range tenants {
 		if _, ok := f.Orgs[t]; ok && !f.connected(t) {
-			f.conns = append(f.conns, &conn{id: uuid(), tenant: t, authEvent: s.authEvent, created: now})
+			f.conns = append(f.conns, &conn{id: uuid(), tenant: t, authEvent: s.authEvent, created: now, updated: now})
 		}
 	}
 	s.access, s.accessExpires = accessToken(s.authEvent, now.Add(AccessTTL)), now.Add(AccessTTL)

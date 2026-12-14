@@ -34,9 +34,11 @@ type Connection struct {
 	TenantID    string    `json:"tenantId"`   // the organisation: xero-tenant-id
 	TenantType  string    `json:"tenantType"` // ORGANISATION or PRACTICEMANAGER
 	TenantName  string    `json:"tenantName"`
-	AuthEventID string    `json:"authEventId"` // the consent that connected it
+	AuthEventID string    `json:"authEventId"` // the consent that connected it last
 	CreatedAt   time.Time `json:"-"`
+	UpdatedAt   time.Time `json:"-"`
 	Created     string    `json:"createdDateUtc"`
+	Updated     string    `json:"updatedDateUtc"`
 }
 
 // Connections lists the organisations the access token reaches.
@@ -61,7 +63,7 @@ func Connections(ctx context.Context, h *http.Client, connectionsURL, accessToke
 		return nil, fmt.Errorf("xero connections: the answer is not what Xero sends: %w", err)
 	}
 	for i := range list {
-		list[i].CreatedAt = createdAt(list[i].Created)
+		list[i].CreatedAt, list[i].UpdatedAt = createdAt(list[i].Created), createdAt(list[i].Updated)
 	}
 	return list, nil
 }
@@ -146,8 +148,8 @@ func AuthEventID(accessToken string) string {
 // ThisConsent returns the accounting organisations among list that the
 // consent authEvent connected: those whose authEventId is authEvent. When
 // authEvent is empty, or no organisation names it, it falls back to the
-// organisations connected at or after since (the start of the sign-in),
-// and fellBack is true. Practice Manager tenants are never returned.
+// organisations connected or connected again at or after since (the start
+// of the sign-in), and fellBack is true. Practice Manager tenants are never returned.
 func ThisConsent(list []Connection, authEvent string, since time.Time) (orgs []Connection, fellBack bool) {
 	for _, c := range list {
 		if c.TenantType == TenantOrganisation && authEvent != "" && strings.EqualFold(c.AuthEventID, authEvent) && IsID(c.TenantID) && IsID(c.ID) {
@@ -158,7 +160,11 @@ func ThisConsent(list []Connection, authEvent string, since time.Time) (orgs []C
 		return orgs, false
 	}
 	for _, c := range list {
-		if c.TenantType == TenantOrganisation && !c.CreatedAt.IsZero() && !c.CreatedAt.Before(since) && IsID(c.TenantID) && IsID(c.ID) {
+		last := c.CreatedAt
+		if c.UpdatedAt.After(last) {
+			last = c.UpdatedAt
+		}
+		if c.TenantType == TenantOrganisation && !last.IsZero() && !last.Before(since) && IsID(c.TenantID) && IsID(c.ID) {
 			orgs = append(orgs, c)
 		}
 	}
