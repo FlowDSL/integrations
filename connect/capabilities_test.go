@@ -247,3 +247,19 @@ func TestWithPendingForTurnsOnOnlyWhatItNames(t *testing.T) {
 		t.Error("WithPendingFor changed the shared table")
 	}
 }
+
+func TestFindingAndChangingAFlowsEventsNeedsWrite(t *testing.T) {
+	for _, id := range []string{"flowdsl/calendar-find-events", "flowdsl/calendar-update-event"} {
+		if NodeNeeds[id] != (Need{KindCalendar, CapWrite}) {
+			t.Fatalf("%s needs %+v", id, NodeNeeds[id])
+		}
+	}
+	// Like adding events: offered on Outlook, Pending on Google until it
+	// reviews calendar.events.
+	if m := Providers[Microsoft365].Covers(KindCalendar, []string{CapWrite}); len(m) != 0 {
+		t.Errorf("Outlook: missing %v", m)
+	}
+	if m := Providers[Google].Covers(KindCalendar, []string{CapWrite}); len(m) != 1 {
+		t.Errorf("Google offers write before its review: missing = %v", m)
+	}
+}

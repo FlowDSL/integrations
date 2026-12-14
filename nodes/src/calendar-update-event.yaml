@@ -1,0 +1,42 @@
+# Source for nodes/calendar-update-event.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/calendar-update-event
+name: "Calendar: change a flow's event"
+version: 0.1.0
+summary: Changes an event a flow added, after the owner's OK. Never deletes, never touches guests.
+description: >-
+  Finds the event by its eventKey (the idempotencyKey it was added with) and makes it what the packet says: title, times,
+  location, notes and busy or free. Refuses any packet without an approval. An event with guests is refused: they would get
+  an update in the owner's name. No event with that key (or, on Google Calendar, one the owner deleted) is not an error:
+  updated is false and nothing is written. Timed events keep their instants in any time zone; all-day events are whole days
+  in timeZone. The same change twice leaves the same event.
+kind: action
+language: go
+icon: calendar-cog
+color: "#14B8A6"
+tags: [calendar, event, write, approval]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CalendarUpdateEvent
+  supports: [proc, grpc]
+inputs:
+  - name: EventUpdateApproved
+    description: The approved change.
+outputs:
+  - name: EventUpdated
+    description: What was changed.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Calendar
+      description: The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.
+      x-profile-kind: calendar-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    calendarId: { type: string, title: Calendar, description: Leave empty for the default calendar. The one calendar-create-event adds to., x-ui: { order: 1 } }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned

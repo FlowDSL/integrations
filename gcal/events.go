@@ -20,6 +20,11 @@ import (
 // flow's idempotency key on every event CreateEvent adds.
 const IdempotencyProperty = "flowdslIdempotencyKey"
 
+// GroupProperty is the private extended property that carries the flow's
+// groupKey (one trip's flights and hotel) when it gave one, so FindEvents
+// finds the events a flow made together.
+const GroupProperty = "flowdslGroupKey"
+
 // EventID is the event id CreateEvent gives the event for an idempotency
 // key on a calendar: the same key always names the same event, so a retry
 // finds the first try's event (Google answers 409) instead of adding a
@@ -63,8 +68,9 @@ type event struct {
 // them an invitation from the owner (sendUpdates=all; none when there are
 // no attendees).
 //
-// It refuses a packet without an approval before calling Google. The event
-// id comes from the idempotency key (EventID), so a retry after a lost
+// It refuses a packet without an approval before calling Google. A groupKey
+// is stamped as a second private property (GroupProperty), for FindEvents.
+// The event id comes from the idempotency key (EventID), so a retry after a lost
 // answer gets 409 and returns the event the first try made, and nobody is
 // invited twice. An event the owner deleted meanwhile keeps its id at
 // Google: the retry returns it (status cancelled) rather than add it again.
@@ -102,6 +108,9 @@ func (c *Client) CreateEvent(ctx context.Context, calendarID string, req packet.
 	ev.ExtendedProperties = &struct {
 		Private map[string]string `json:"private,omitempty"`
 	}{Private: map[string]string{IdempotencyProperty: req.IdempotencyKey}}
+	if req.GroupKey != "" {
+		ev.ExtendedProperties.Private[GroupProperty] = req.GroupKey
+	}
 	if when.AllDay {
 		ev.Start, ev.End = eventTime{Date: when.StartDate}, eventTime{Date: when.EndDate}
 	} else {
