@@ -81,15 +81,23 @@ type MailBatchRequested struct {
 }
 
 // MailBatchChange is one change: move the email to a folder ("Archive"
-// archives it), label it, or save a reply draft in its thread. A change may
+// archives it), label it, save a reply draft in its thread, or save a new
+// draft to one address (compose). A change may
 // carry fields of its own for the flow (a line the person read); mail-batch
 // ignores them.
 type MailBatchChange struct {
-	MessageID string `json:"messageId"`
-	Op        string `json:"op"` // move · label · draft
+	MessageID string `json:"messageId,omitempty"`
+	Op        string `json:"op"` // move · label · draft · compose
 	Folder    string `json:"folder,omitempty"`
 	Label     string `json:"label,omitempty"`
 	BodyText  string `json:"bodyText,omitempty"`
+	// compose: a new draft (not a reply) to one address, with a subject.
+	// Ref is the flow's own id for it (a payment, an invoice), which makes
+	// its idempotency key: a retried batch finds the draft again.
+	To      string `json:"to,omitempty"`
+	ToName  string `json:"toName,omitempty"`
+	Subject string `json:"subject,omitempty"`
+	Ref     string `json:"ref,omitempty"`
 }
 
 // UnmarshalJSON reads a change and ignores fields it doesn't know (a change
@@ -115,6 +123,7 @@ type MailBatchDone struct {
 
 type MailBatchFailed struct {
 	MessageID string `json:"messageId"`
+	Ref       string `json:"ref,omitempty"`
 	Op        string `json:"op"`
 	Code      string `json:"code"`
 }
