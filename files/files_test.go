@@ -101,6 +101,15 @@ func TestNewSince(t *testing.T) {
 	if got, _, _ := NewSince(list, cur3, o, now.Add(time.Minute)); names(got) != "fresh.csv" {
 		t.Fatalf("after max: %v", names(got))
 	}
+	// Many files in one second keep the cursor small.
+	var many []Entry
+	for i := 0; i < 500; i++ {
+		many = append(many, Entry{Path: "in/" + strings.Repeat("x", 200) + string(rune('a'+i%26)) + strings.Repeat("y", i), ModifiedAt: at(30)})
+	}
+	_, big, _ := NewSince(many, cur2, NewOptions{Max: MaxNew}, now)
+	if len(big) > 8<<10 {
+		t.Fatalf("cursor is %d bytes", len(big))
+	}
 	if _, _, err := NewSince(list, "not-a-cursor", o, now); err == nil {
 		t.Fatal("bad cursor accepted")
 	}

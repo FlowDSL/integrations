@@ -20,7 +20,9 @@ package files
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -251,15 +253,23 @@ func CheckPattern(pattern string) error {
 // ---------------------------------------------------------------- cursor
 
 // Cursor is where file-new stopped in one folder: the newest modification
-// time it handed out, and the names it handed out with exactly that time
-// (two files can share a second, and some servers keep whole seconds only).
+// time it handed out, and the files it handed out with exactly that time
+// (two files can share a second, and some servers keep whole seconds only),
+// as short hashes of their paths so the cursor stays small (a host keeps it
+// in a bounded state value: at most maxTies hashes, about 5 KiB encoded).
 type Cursor struct {
 	Time  time.Time `json:"t"`
 	Names []string  `json:"n,omitempty"`
 }
 
-// maxTies bounds the names a cursor keeps with its time.
+// maxTies bounds the files a cursor keeps with its time.
 const maxTies = 200
+
+// tie is a path's short hash in a cursor.
+func tie(p string) string {
+	sum := sha256.Sum256([]byte(p))
+	return hex.EncodeToString(sum[:8])
+}
 
 // ParseCursor reads a stored cursor; "" is no cursor (the first poll).
 func ParseCursor(s string) (Cursor, bool, error) {
@@ -289,8 +299,9 @@ func (c Cursor) seen(e Entry) bool {
 		return true
 	}
 	if t.Equal(c.Time) {
+		h := tie(e.Path)
 		for _, n := range c.Names {
-			if n == e.Path {
+			if n == h {
 				return true
 			}
 		}
@@ -344,7 +355,7 @@ func NewSince(list []Entry, cursor string, o NewOptions, now time.Time) ([]Entry
 		if n := len(cand); n > 0 {
 			next = Cursor{Time: cand[n-1].ModifiedAt.UTC()}
 			for i := n - 1; i >= 0 && cand[i].ModifiedAt.Equal(cand[n-1].ModifiedAt); i-- {
-				next.Names = append(next.Names, cand[i].Path)
+				next.Names = append(next.Names, tie(cand[i].Path))
 			}
 		}
 		return nil, next.String(), nil
@@ -363,7 +374,7 @@ func NewSince(list []Entry, cursor string, o NewOptions, now time.Time) ([]Entry
 		if t.After(next.Time) {
 			next = Cursor{Time: t}
 		}
-		next.Names = append(next.Names, e.Path)
+		next.Names = append(next.Names, tie(e.Path))
 	}
 	return out, next.String(), nil
 }
