@@ -213,15 +213,50 @@ var GoogleWorkspace = ScopeTable{
 	},
 }
 
+// Xero is Xero's OAuth 2.0 endpoint (Xero Identity). A web app keeps PKCE
+// on and authenticates with its client secret; offline_access gets a
+// refresh token, which rotates on every refresh.
+func Xero() Endpoint {
+	return Endpoint{AuthURL: "https://login.xero.com/identity/connect/authorize", TokenURL: "https://identity.xero.com/connect/token"}
+}
+
+// XeroRevokeURL revokes a refresh token (and that token set's organisations).
+const XeroRevokeURL = "https://identity.xero.com/connect/revocation"
+
+// xeroPending is why the Xero scopes are not offered yet.
+const xeroPending = "Xero (accounting-account) is pending: a host asks for it only after registering a Xero app, running the live test and turning the capabilities on."
+
+// XeroAccounting is Xero's table: granular read-only scopes only (Xero's
+// apps made since 2 March 2026 take granular scopes only). No scope that
+// can write is ever listed: no accounting step writes. No openid, profile
+// or email: the host shows the organisation's name, not the person's.
+var XeroAccounting = ScopeTable{
+	Base: []string{"offline_access"},
+	Nodes: map[string][]string{
+		// Sales invoices, with the customer's email from the contact.
+		"flowdsl/accounting-invoices":     {"accounting.invoices.read", "accounting.contacts.read"},
+		"flowdsl/accounting-bills":        {"accounting.invoices.read"},
+		"flowdsl/accounting-contact-find": {"accounting.contacts.read"},
+		"flowdsl/accounting-payments":     {"accounting.payments.read"},
+	},
+	NotOffered: map[string]string{
+		"accounting.invoices.read": xeroPending,
+		"accounting.contacts.read": xeroPending,
+		"accounting.payments.read": xeroPending,
+	},
+}
+
 // Scopes returns the scope table for an account provider name
-// (connect.Microsoft365, connect.Google), or false for one without OAuth
-// (imap-smtp).
+// (connect.Microsoft365, connect.Google, connect.Xero), or false for one
+// without OAuth (imap-smtp).
 func Scopes(provider string) (ScopeTable, bool) {
 	switch provider {
 	case connect.Microsoft365:
 		return MicrosoftGraph, true
 	case connect.Google:
 		return GoogleWorkspace, true
+	case connect.Xero:
+		return XeroAccounting, true
 	}
 	return ScopeTable{}, false
 }

@@ -278,7 +278,7 @@ func TestScopeTablesCoverEveryManifest(t *testing.T) {
 			ids = append(ids, m.ID)
 		}
 	}
-	for _, p := range []string{connect.Microsoft365, connect.Google} {
+	for _, p := range []string{connect.Microsoft365, connect.Google, connect.Xero} {
 		tbl, ok := Scopes(p)
 		if !ok {
 			t.Fatalf("no table for %s", p)
@@ -396,7 +396,7 @@ func TestSheetsAskForDriveFileOnly(t *testing.T) {
 // keeps pending, so a host that offers only what is not pending never asks
 // for it.
 func TestNotOfferedScopesBelongToPendingCapabilities(t *testing.T) {
-	for _, p := range []string{connect.Microsoft365, connect.Google} {
+	for _, p := range []string{connect.Microsoft365, connect.Google, connect.Xero} {
 		tbl, _ := Scopes(p)
 		info := connect.Providers[p]
 		for scope, why := range tbl.NotOffered {
@@ -421,5 +421,34 @@ func TestNotOfferedScopesBelongToPendingCapabilities(t *testing.T) {
 	}
 	if _, ok := GoogleWorkspace.NotOffered["https://www.googleapis.com/auth/drive.file"]; !ok {
 		t.Error("drive.file must be marked not offered")
+	}
+}
+
+// Xero asks for granular read-only scopes and offline_access, never a scope
+// that can write, never the broad accounting.transactions, never a sign-in
+// scope.
+func TestXeroAsksForReadOnlyScopes(t *testing.T) {
+	all, missing := XeroAccounting.For("flowdsl/accounting-invoices", "flowdsl/accounting-bills", "flowdsl/accounting-contact-find", "flowdsl/accounting-payments")
+	if len(missing) != 0 || !slices.Equal(all, []string{"offline_access", "accounting.invoices.read", "accounting.contacts.read", "accounting.payments.read"}) {
+		t.Errorf("all four steps ask for %v (missing %v)", all, missing)
+	}
+	bills, _ := XeroAccounting.For("flowdsl/accounting-bills")
+	if !slices.Equal(bills, []string{"offline_access", "accounting.invoices.read"}) {
+		t.Errorf("bills ask for %v", bills)
+	}
+	for id, ss := range XeroAccounting.Nodes {
+		for _, s := range ss {
+			if !strings.HasPrefix(s, "accounting.") || !strings.HasSuffix(s, ".read") || strings.HasPrefix(s, "accounting.transactions") {
+				t.Errorf("%s asks for %s", id, s)
+			}
+		}
+	}
+	for _, s := range XeroAccounting.Base {
+		if s != "offline_access" {
+			t.Errorf("base scope %s", s)
+		}
+	}
+	if len(XeroAccounting.Implies) != 0 {
+		t.Error("no Xero scope implies another: there is no write scope")
 	}
 }

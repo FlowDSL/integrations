@@ -55,6 +55,10 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/billing-payments-recent` | integration | `PaymentsRequested` → `Payments` | One customer's payments since a time: amount, refunded, status, disputed. No card details. Read-only |
 | `flowdsl/billing-refunds-list` | integration | `BillingPeriodRequested` → `Refunds` | Refunds made in the period, those needing attention, succeeded ones per currency. Never refunds |
 | `flowdsl/billing-disputes-open` | integration | `BillingPeriodRequested` → `OpenDisputes` | Open disputes, soonest answer-by first. Never the evidence. Never answers |
+| `flowdsl/accounting-invoices` | integration | `AccountingInvoicesRequested` → `AccountingInvoices` | Sales invoices overdue (plus grace days), open or any, or one contact's, with the customer's email; what is still due per currency. Read-only |
+| `flowdsl/accounting-bills` | integration | `AccountingBillsRequested` → `AccountingBills` | Bills due soon, overdue, open or any, or one supplier's; what is still to pay per currency. Read-only |
+| `flowdsl/accounting-contact-find` | integration | `AccountingContactFindRequested` → `AccountingContactsFound` | The active contacts with exactly one email address (letter case aside): found, several or not_found. Read-only |
+| `flowdsl/accounting-payments` | integration | `AccountingPaymentsRequested` → `AccountingPayments` | Payments received or made in a period, newest first, total per currency. Read-only |
 | `flowdsl/sheets-read-rows` | integration | `SheetRowsRequested` → `SheetRows` | Up to 1,000 rows of one sheet of a spreadsheet the owner picked, as shown (never formulas), header row apart. Read-only |
 | `flowdsl/sheets-append-row` | action | `SheetRowRequested` → `SheetRowAdded` | Adds one row after the sheet's table; text stays text (never a formula); with a key column, never the same key twice. Never changes or deletes a row |
 | `flowdsl/crm-contact-find` | integration | `ContactLookupRequested` → `ContactLookup` | One CRM contact by exact email: names, company, job title, stages. Never phone, address, notes or custom fields. Read-only |
@@ -179,6 +183,10 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `contacts-write` | crm-account | crm-contact-save (with approval; never deletes or merges) |
 | `notes-write` | crm-account | crm-note-add (with approval) |
 | `billing` | billing-account | billing-invoices, billing-customer-find, billing-payments-recent, billing-refunds-list, billing-disputes-open (read-only; there is no billing write) |
+| `invoices` | accounting-account | accounting-invoices (read-only; pending on Xero) |
+| `bills` | accounting-account | accounting-bills (read-only; pending on Xero) |
+| `contacts` | accounting-account | accounting-contact-find (read-only; pending on Xero) |
+| `payments` | accounting-account | accounting-payments (read-only; pending on Xero; there is no accounting write) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability; `connect.NodeProviders` names the providers of a node only some run (the chat nodes), and `connect.Implements(provider, node)` checks it.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.
@@ -344,6 +352,10 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
 
 **`stripe`** registers in [`billing`](billing), the provider-neutral contract for a `billing-account`. Access is a restricted key (`rk_live_…` or `rk_test_…`) the owner makes in their own Stripe Dashboard with Read on Charges, Customers, Disputes and Invoices and None on everything else; it is sent as a Bearer token to api.stripe.com only, with a pinned `Stripe-Version`, never a `Stripe-Account` header. `New` refuses a secret key (`sk_`, it can do everything) and a publishable key (`pk_`) before any request. Stripe gives a key no way to read its own permissions, so `Check` (for the host, before it saves the key) reads one page of each resource and sends `WriteProbes`: empty POSTs that would update objects that can't exist, one per write permission it tests. 403 means no write; 404 means the key may write and it is refused; any other answer refuses the key too (fails closed). Reads are GETs, 100 per page with `starting_after`, capped per node; amounts become decimal text per currency (zero- and three-decimal currencies included) and are never added across currencies. Only the fields in the package's types are decoded: no card or bank details, billing details, addresses, phone numbers, metadata, descriptions, receipt links or dispute evidence. Every answer carries `livemode`. Sources (read 2026-12-13): docs.stripe.com/keys/restricted-api-keys, /keys/permissions-reference, /rate-limits, /api/pagination, /api/errors, /search.
 
+### Xero: accounting reads, read-only, one organisation
+
+**`xero`** registers in [`accounting`](accounting), the provider-neutral contract for an `accounting-account`. The owner signs in with Xero (`oauth.Xero()`: authorization code with PKCE and the client secret); `oauth.XeroAccounting` asks for Xero's granular read-only scopes only (`accounting.invoices.read`, `accounting.contacts.read`, `accounting.payments.read`) and `offline_access`: no write scope, no broad `accounting.transactions`, no sign-in scopes. The provider offers nothing until a host turns its capabilities on (`WithPendingFor(KindAccounting, …)`). One account reads one organisation: its `TenantID` is sent as `xero-tenant-id` on every request, and `xero.ThisConsent` (with `Connections` and `AuthEventID`) gives the host the organisations a consent connected, so it can keep one and `RemoveConnection` the others; `Revoke` revokes a refresh token. The `Client` sends GETs only, to api.xero.com/api.xro/2.0 through `egress.Client`; `where` filters are written from fixed words, dates and UUIDs only, and contacts are found with `searchTerm` and matched exactly afterwards. Pages of 100, capped per node, `summaryOnly=true` on invoices. Only the fields in the package's types are decoded: no line items, account codes, tax lines, attachments, notes, URLs, addresses, phone numbers, bank or tax details. Amounts are decimal text with two places, never added across currencies; dates are the organisation's calendar dates. A 401 for a missing scope is `MissingScopeError`, any other 401 and a 403 mean reconnect, a 429 carries Xero's `Retry-After`. `xero/xerotest` is a fake Xero (identity with rotating refresh tokens and a 30-minute grace, connections, the three lists with the `where` subset) for tests and local development. Sources (read 2026-12-14): developer.xero.com/faq/granular-scopes, /faq/oauth2, /faq/limits, /pricing; github.com/XeroAPI/xero-prompt-library. Decision record: ADR-038 in UseCoded/coded.
+
 ### Egress: addresses an owner typed
 
 [`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved (`magento.ParseStoreURL` first cuts a pasted `/rest/V1`). `imapsmtp` uses the same `egress.Public` ranges.
@@ -498,11 +510,12 @@ go run ./cmd/release index -tag v0.2.0
 nodes/src/*.yaml       manifest sources (edit these)
 nodes/*.flowdsl-node.json   built manifests (npm run build)
 packets/*.schema.json  packet schemas; _defs.json holds shared parts
-profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, spreadsheet, crm, billing)
+profiles/*.schema.json account profile kinds (mail, calendar, shop, chat, spreadsheet, crm, billing, accounting)
 packet/                Go types for the packets (a test keeps them in sync)
 connect/               host contract: Credentials, Cursors, errors
 mail/, calendar/, shop/ provider-neutral interfaces; providers register here
 billing/               provider-neutral billing reads (read-only); providers register here
+accounting/            provider-neutral accounting reads (read-only); providers register here
 shopops/               the owner's reports and store writes: provider-neutral rules over shop providers
 egress/                HTTP client for owner-typed addresses (public HTTPS only)
 nodes/*.go             the node handlers (package nodes, next to the manifests)
@@ -515,6 +528,7 @@ magento/               Magento Open Source / Adobe Commerce shop provider (order
 prestashop/            shop provider (orders, the owner's reports and approved store writes; Webservice)
 telegram/              Telegram Bot API client: send, link updates, webhook
 stripe/                Stripe billing provider: restricted key, read-only, write probes (Check)
+xero/                  Xero accounting provider: OAuth, one organisation, read-only; identity calls for the host; xerotest fake
 crm/                   CRM nodes' provider-neutral interface and rules (reads, compare-before-save, notes once)
 hubspot/               HubSpot CRM provider (contacts, companies, open deals; contact saves and notes after the owner's OK)
 slack/                 Slack client: install (OAuth v2), send, webhooks, revoke, event signatures

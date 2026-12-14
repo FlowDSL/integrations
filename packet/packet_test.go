@@ -32,6 +32,10 @@ var types = map[string]any{
 	"PricesRequested": PricesRequested{}, "Prices": Prices{}, "OrderCancelApproved": OrderCancelApproved{}, "OrderCancelResult": OrderCancelResult{},
 	"OrderHoldApproved": OrderHoldApproved{}, "OrderHoldResult": OrderHoldResult{}, "ProductTextsApproved": ProductTextsApproved{}, "ProductTextsSaved": ProductTextsSaved{},
 	"ImageAltApproved": ImageAltApproved{}, "ImageAltSaved": ImageAltSaved{}, "PriceChangesApproved": PriceChangesApproved{}, "PricesUpdated": PricesUpdated{},
+	// Accounting reads (accounting.go).
+	"AccountingInvoicesRequested": AccountingInvoicesRequested{}, "AccountingInvoices": AccountingInvoices{}, "AccountingBillsRequested": AccountingBillsRequested{},
+	"AccountingBills": AccountingBills{}, "AccountingContactFindRequested": AccountingContactFindRequested{}, "AccountingContactsFound": AccountingContactsFound{},
+	"AccountingPaymentsRequested": AccountingPaymentsRequested{}, "AccountingPayments": AccountingPayments{},
 	// Billing reads (billing.go).
 	"InvoicesRequested": InvoicesRequested{}, "Invoices": Invoices{}, "CustomerFindRequested": CustomerFindRequested{}, "CustomersFound": CustomersFound{},
 	"PaymentsRequested": PaymentsRequested{}, "Payments": Payments{}, "BillingPeriodRequested": BillingPeriodRequested{}, "Refunds": Refunds{}, "OpenDisputes": OpenDisputes{},

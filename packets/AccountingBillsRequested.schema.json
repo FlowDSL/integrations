@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/AccountingBillsRequested.schema.json",
+  "title": "AccountingBillsRequested",
+  "description": "Asks accounting-bills for bills. Empty fields use the node's settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contactId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "Only this contact's (a contact id from accounting-contact-find)."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "due_soon",
+        "overdue",
+        "open",
+        "any"
+      ],
+      "description": "due_soon: open and due within the node's days, overdue included. overdue, open, any: as for invoices."
+    }
+  }
+}

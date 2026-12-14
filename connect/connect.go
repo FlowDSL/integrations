@@ -22,6 +22,7 @@ const (
 	Magento      = "magento"
 	Stripe       = "stripe"
 	HubSpot      = "hubspot"
+	Xero         = "xero"
 )
 
 // Account is a resolved mail-account, calendar-account, shop-account,
@@ -30,7 +31,7 @@ const (
 // never be logged, put in a packet or returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account", "spreadsheet-account" or "crm-account"
+	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account", "spreadsheet-account", "crm-account", "billing-account" or "accounting-account"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -97,6 +98,12 @@ type Account struct {
 	// replaces the provider's API address (tests, a regional address).
 	AccountID string
 	Region    string
+
+	// accounting-account (Xero): AccessToken is the owner's OAuth access
+	// token, refreshed by the host. TenantID is the one organisation the
+	// connection reads (Xero's tenantId, sent as xero-tenant-id); Address is
+	// its name, for people. APIURL, when set, replaces the provider's API
+	// address (tests).
 }
 
 // Credentials is implemented by the host. A node calls Account with the

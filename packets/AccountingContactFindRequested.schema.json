@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/AccountingContactFindRequested.schema.json",
+  "title": "AccountingContactFindRequested",
+  "description": "Asks accounting-contact-find for the contacts with one email address.",
+  "type": "object",
+  "required": [
+    "email"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "email": {
+      "type": "string",
+      "maxLength": 320
+    }
+  }
+}

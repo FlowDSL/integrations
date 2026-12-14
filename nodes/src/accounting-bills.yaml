@@ -1,0 +1,87 @@
+# Source for nodes/accounting-bills.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/accounting-bills
+name: 'Accounting: bills'
+version: 0.1.0
+summary: Bills due soon, overdue or open, or one supplier's, with what is still to pay per currency. Never pays a bill.
+description: >-
+  Reads the organisation's bills (Xero: accounting.invoices.read). due_soon: approved bills with money to pay that are
+  due within the days you set, overdue ones included; overdue: past the due date plus the grace days; open: every
+  approved bill with money to pay; any: approved, paid or voided, newest first, never drafts. Each bill carries its
+  number, reference, supplier name, dates, total, amounts due, paid and credited, and days overdue. No line items,
+  account codes, tax lines, notes, attachments, addresses or bank details. Read-only: never creates, approves, changes,
+  pays, voids, emails or deletes anything.
+kind: integration
+language: go
+icon: receipt
+color: '#13B5EA'
+tags:
+  - accounting
+  - bills
+  - owner
+  - read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.AccountingBills
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: AccountingBillsRequested
+    description: Which bills; empty uses the node's settings.
+outputs:
+  - name: AccountingBills
+    description: The bills and what is still to pay.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Accounting account
+      description: >-
+        The connected accounting account (Xero) this node reads: one organisation, signed in with read-only permissions.
+        The host lists the owner's accounting-account profiles here.
+      x-profile-kind: accounting-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    status:
+      type: string
+      title: Bills
+      enum:
+        - due_soon
+        - overdue
+        - open
+        - any
+      default: due_soon
+      description: 'due_soon: due within the days below, overdue included. overdue: past the due date plus the grace days. open: every approved bill with money to pay. any: all but drafts.'
+      x-ui:
+        order: 1
+    dueWithinDays:
+      type: integer
+      title: Due within (days)
+      default: 7
+      minimum: 0
+      maximum: 90
+      x-ui:
+        order: 2
+    overdueAfterDays:
+      type: integer
+      title: Overdue after (days past the due date)
+      default: 0
+      minimum: 0
+      maximum: 90
+      x-ui:
+        order: 3
+    maxBills:
+      type: integer
+      title: At most (bills)
+      default: 100
+      minimum: 1
+      maximum: 500
+      x-ui:
+        order: 4
+published: false
+x-providers:
+  xero: planned

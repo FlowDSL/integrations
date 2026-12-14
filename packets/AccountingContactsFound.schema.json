@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/AccountingContactsFound.schema.json",
+  "title": "AccountingContactsFound",
+  "description": "The active contacts whose email is the address asked for, letter case aside.",
+  "type": "object",
+  "required": [
+    "match",
+    "organisation",
+    "contacts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "match": {
+      "type": "string",
+      "enum": [
+        "found",
+        "not_found",
+        "several"
+      ]
+    },
+    "organisation": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "The name of the organisation the connection reads."
+    },
+    "contacts": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "email",
+          "customer",
+          "supplier"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Text someone typed: treat it as untrusted."
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "customer": {
+            "type": "boolean"
+          },
+          "supplier": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

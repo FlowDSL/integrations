@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/AccountingPayments.schema.json",
+  "title": "AccountingPayments",
+  "description": "Payments received or made in a period, newest first, read-only.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "organisation",
+    "direction",
+    "since",
+    "until",
+    "payments",
+    "total",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "organisation": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "The name of the organisation the connection reads."
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "received",
+        "made"
+      ]
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payments": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "paidOn",
+          "amount",
+          "reconciled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36
+          },
+          "paidOn": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "amount": {
+            "$ref": "_defs.json#/Money"
+          },
+          "invoiceId": {
+            "type": "string",
+            "maxLength": 36
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "contactId": {
+            "type": "string",
+            "maxLength": 36
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "reconciled": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "total": {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/Money"
+      },
+      "description": "The payments' sum per currency; never added across currencies."
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}
