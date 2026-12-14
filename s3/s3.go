@@ -93,9 +93,19 @@ type Store struct {
 func Endpoint(raw string, allowPrivate, allowHTTP bool) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
 	if !allowPrivate && !allowHTTP {
+		// Local-only names and non-public IP addresses are refused as such,
+		// before the address rules below.
+		if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+			if _, err := egress.ServerHost(u.Hostname()); errors.Is(err, egress.ErrBlockedHost) {
+				return nil, err
+			}
+		}
 		s, err := egress.StoreURL(raw)
-		if err != nil {
+		if errors.Is(err, egress.ErrBlockedHost) || errors.Is(err, egress.ErrNotHTTPS) {
 			return nil, err
+		}
+		if err != nil {
+			return nil, &files.InvalidError{Reason: "the endpoint is the service's https address at its name, on the standard port, such as https://s3.eu-central-1.amazonaws.com"}
 		}
 		raw = s
 	}

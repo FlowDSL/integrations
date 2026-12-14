@@ -235,7 +235,14 @@ func TestMinIOWrongKey(t *testing.T) {
 func TestEndpointRefusals(t *testing.T) {
 	base := connect.Account{Kind: connect.KindFileStore, Provider: connect.S3, Bucket: bucket, APIKey: "k", APISecret: "s"}
 	for _, ep := range []string{"https://localhost:9000", "https://minio.local", "https://metadata.google.internal",
-		"https://169.254.169.254", "https://10.0.0.5", "https://[::1]", "http://s3.example.com", "https://s3.example.com:9000"} {
+		"https://169.254.169.254", "https://10.0.0.5", "https://[::1]", "https://[fd00:ec2::254]"} {
+		a := base
+		a.Endpoint = ep
+		if _, err := Open(context.Background(), a); !errors.Is(err, egress.ErrBlockedHost) {
+			t.Errorf("Open(%s) = %v, want ErrBlockedHost", ep, err)
+		}
+	}
+	for _, ep := range []string{"http://s3.example.com", "https://s3.example.com:9000", "https://93.184.216.34"} {
 		a := base
 		a.Endpoint = ep
 		if _, err := Open(context.Background(), a); err == nil {
