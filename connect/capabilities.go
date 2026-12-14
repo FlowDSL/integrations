@@ -509,7 +509,7 @@ var Providers = map[string]ProviderInfo{
 			"Signs in with Xero and asks only for read-only permissions (accounting.invoices.read, accounting.contacts.read, accounting.payments.read): never one that can change the books. Nothing is created, approved, changed, paid, voided, emailed or deleted in Xero.",
 			"One connection reads one organisation. If Xero's screen grants several, you pick one and the others are disconnected at once.",
 			"Reads sales invoices and bills (number, reference, contact, dates, amounts due and paid, status), contacts by email (name, email, customer or supplier) and payments (date, amount, invoice). Never line items, account codes, tax lines, attachments, notes, addresses, phone numbers, bank or tax details.",
-			"Xero allows 60 requests a minute, 5 at a time and 5,000 a day per organisation (1,000 a day on Xero's Starter plan for the app); above that it answers 429 and the step waits and retries.",
+			"Xero allows 60 requests a minute, 5 at a time and 5,000 a day per organisation (1,000 a day on Xero's Starter plan for the app). Over a minute's limit Xero answers 429 and the step is retried later; once the day's requests are used, the organisation's steps fail until Xero's day resets.",
 			"A connection no automation uses for 60 days expires at Xero (its refresh token lapses) and needs connecting again.",
 			"Xero keeps the books in the United States whatever region the host is in; the host reads them from its own region and keeps only what a run needs.",
 		},
