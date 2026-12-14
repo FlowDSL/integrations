@@ -233,7 +233,7 @@ const (
 )
 
 // PaymentFailuresRequested is BillingPeriodRequested (since, until): the
-// period in which a payment's latest failed attempt was made.
+// period in which a payment's first failed attempt was made.
 
 // PaymentFailure is one payment that failed and has not succeeded since,
 // as a flow may see it. Several failed attempts on one payment are one
@@ -269,8 +269,8 @@ type PaymentFailure struct {
 	Link string `json:"link,omitempty"`
 }
 
-// PaymentFailures is billing-payment-failures' answer: the payments whose
-// latest attempt failed in the period and that have not succeeded since,
+// PaymentFailures is billing-payment-failures' answer: the payments that
+// first failed in the period (each reported once) and have not succeeded since,
 // newest first. Recovered counts those that failed in the period and then
 // succeeded (a retry or the customer paying again): they are not listed.
 type PaymentFailures struct {

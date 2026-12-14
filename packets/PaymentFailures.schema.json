@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowdsl.com/schemas/integrations/v0/PaymentFailures.schema.json",
   "title": "PaymentFailures",
-  "description": "The payments whose latest attempt failed in the period and that have not succeeded since, newest first, read-only. recovered counts those that failed in the period and then succeeded (not listed). Nothing here retries, charges or sends anything.",
+  "description": "The payments that first failed in the period (each reported once) and have not succeeded since, newest first, read-only. recovered counts those that failed in the period and then succeeded (not listed). Nothing here retries, charges or sends anything.",
   "type": "object",
   "required": ["checkedAt", "livemode", "since", "until", "failures", "recovered", "truncated"],
   "additionalProperties": false,

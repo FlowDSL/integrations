@@ -220,14 +220,34 @@ func TestCheckFailsClosed(t *testing.T) {
 
 func TestCheckNamesAMissingRead(t *testing.T) {
 	f := newFake()
-	delete(f.perms, "dispute_read")
+	delete(f.perms, "invoice_read")
 	_, err := newClient(t, f).Check(ctx)
 	var me *MissingReadError
-	if !errors.As(err, &me) || me.Permission != PermDisputes || !errors.Is(err, connect.ErrNeedsReconnect) {
+	if !errors.As(err, &me) || me.Permission != PermInvoices || !errors.Is(err, connect.ErrNeedsReconnect) {
 		t.Fatalf("%v", err)
 	}
-	if !strings.Contains(err.Error(), "Disputes") {
+	if !strings.Contains(err.Error(), "Invoices") {
 		t.Errorf("%v does not name the resource", err)
+	}
+}
+
+// Least privilege: a key without Read on Disputes passes the check; only
+// billing-disputes-open refuses it, naming the permission.
+func TestCheckAcceptsAKeyWithoutDisputes(t *testing.T) {
+	f := newFake()
+	delete(f.perms, "dispute_read")
+	c := newClient(t, f)
+	a, err := c.Check(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Reads) != 3 || contains(a.Reads, PermDisputes) {
+		t.Errorf("reads %v", a.Reads)
+	}
+	_, _, err = c.OpenDisputes(ctx, billing.Period{Since: now.Add(-day), Limit: 10})
+	var me *MissingReadError
+	if !errors.As(err, &me) || me.Permission != PermDisputes {
+		t.Errorf("disputes without the permission: %v", err)
 	}
 }
 

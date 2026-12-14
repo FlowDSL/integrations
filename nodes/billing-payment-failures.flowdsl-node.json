@@ -2,8 +2,8 @@
   "id": "flowdsl/billing-payment-failures",
   "name": "Billing: failed payments",
   "version": "0.1.0",
-  "summary": "Payments whose latest attempt failed in the period and have not succeeded since: why, in plain words, who, and for a renewal its invoice. Never retries or charges.",
-  "description": "Reads the failed charges made in the period (Stripe: charge_read; default the last 7 days), one per payment, and leaves out a payment that later succeeded (counted as recovered) or has a new attempt still pending. Each carries the amount, when it failed, how many attempts failed, why in plain categories (insufficient funds, expired card, incorrect details, authentication required, card not supported, limit exceeded, try again, declined, review) with Stripe's fixed failure and decline codes, the customer's name, email and preferred languages (customer_read), and for an invoice charged automatically its number, next automatic attempt and payment page link (invoice_read). settleHours moves the period back, so a failure is looked at once a retry has had that long. No card, bank or wallet details, no billing address, no fraud score and no message from the bank or Stripe. Read-only: never creates, changes, refunds, pays, retries, cancels or sends anything.",
+  "summary": "Payments that first failed in the period and have not succeeded since: why, in plain words, who, and for a renewal its invoice. Never retries or charges.",
+  "description": "Reads the failed charges made in the period (Stripe: charge_read; default the last 7 days), one per payment, reported once, in the period of its first failure (a later failed retry is not a new failure), and leaves out a payment that later succeeded (counted as recovered) or has a new attempt still pending. Each carries the amount, when it failed, how many attempts failed, why in plain categories (insufficient funds, expired card, incorrect details, authentication required, card not supported, limit exceeded, try again, declined, review) with Stripe's fixed failure and decline codes, the customer's name, email and preferred languages (customer_read), and for an invoice charged automatically its number, next automatic attempt and payment page link (invoice_read). settleHours moves the period back, so a failure is looked at once a retry has had that long. No card, bank or wallet details, no billing address, no fraud score and no message from the bank or Stripe. Read-only: never creates, changes, refunds, pays, retries, cancels or sends anything.",
   "kind": "integration",
   "language": "go",
   "author": {
@@ -32,7 +32,7 @@
   "inputs": [
     {
       "name": "BillingPeriodRequested",
-      "description": "The period in which the latest attempt failed; empty uses the node's lookback.",
+      "description": "The period in which a payment first failed; empty uses the node's lookback.",
       "schema": {
         "title": "BillingPeriodRequested",
         "description": "Bounds a read of refunds or disputes by when they were made. Empty: the node's lookback, until now.",
@@ -58,7 +58,7 @@
       "description": "The failed payments of the period that have not succeeded since.",
       "schema": {
         "title": "PaymentFailures",
-        "description": "The payments whose latest attempt failed in the period and that have not succeeded since, newest first, read-only. recovered counts those that failed in the period and then succeeded (not listed). Nothing here retries, charges or sends anything.",
+        "description": "The payments that first failed in the period (each reported once) and have not succeeded since, newest first, read-only. recovered counts those that failed in the period and then succeeded (not listed). Nothing here retries, charges or sends anything.",
         "type": "object",
         "required": [
           "checkedAt",

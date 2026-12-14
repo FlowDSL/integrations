@@ -4,11 +4,12 @@ id: flowdsl/billing-payment-failures
 name: 'Billing: failed payments'
 version: 0.1.0
 summary: >-
-  Payments whose latest attempt failed in the period and have not succeeded since: why, in plain words, who, and for a
+  Payments that first failed in the period and have not succeeded since: why, in plain words, who, and for a
   renewal its invoice. Never retries or charges.
 description: >-
-  Reads the failed charges made in the period (Stripe: charge_read; default the last 7 days), one per payment, and
-  leaves out a payment that later succeeded (counted as recovered) or has a new attempt still pending. Each carries the
+  Reads the failed charges made in the period (Stripe: charge_read; default the last 7 days), one per payment, reported
+  once, in the period of its first failure (a later failed retry is not a new failure), and leaves out a payment that
+  later succeeded (counted as recovered) or has a new attempt still pending. Each carries the
   amount, when it failed, how many attempts failed, why in plain categories (insufficient funds, expired card, incorrect
   details, authentication required, card not supported, limit exceeded, try again, declined, review) with Stripe's fixed
   failure and decline codes, the customer's name, email and preferred languages (customer_read), and for an invoice
@@ -33,7 +34,7 @@ runtime:
     - grpc
 inputs:
   - name: BillingPeriodRequested
-    description: The period in which the latest attempt failed; empty uses the node's lookback.
+    description: The period in which a payment first failed; empty uses the node's lookback.
 outputs:
   - name: PaymentFailures
     description: The failed payments of the period that have not succeeded since.

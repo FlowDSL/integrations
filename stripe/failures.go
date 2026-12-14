@@ -140,8 +140,9 @@ func failReason(s sFailedCharge) (reason, code, decline string) {
 	return packet.FailDeclined, code, decline
 }
 
-// PaymentFailures lists the payments whose latest failed attempt was made in
-// the period (charges with status failed, created in [Since, Until)), one per
+// PaymentFailures lists the payments whose first failed attempt was made in
+// the period (each payment is reported once: a later failed retry is not a
+// new failure), with the latest attempt's reason, (charges with status failed, created in [Since, Until)), one per
 // payment intent, newest first. A payment intent that has a succeeded or
 // pending charge is left out (succeeded ones are counted as recovered). Each
 // failure is completed with its customer (name, email, preferred languages)
@@ -187,7 +188,7 @@ func (c *Client) PaymentFailures(ctx context.Context, p billing.Period) ([]packe
 		g := groups[k]
 		s := g.latest
 		if s.PaymentIntent != "" {
-			state, err := c.intentState(ctx, s.PaymentIntent)
+			state, first, err := c.intentState(ctx, s.PaymentIntent)
 			if err != nil {
 				return nil, 0, false, err
 			}
@@ -196,6 +197,12 @@ func (c *Client) PaymentFailures(ctx context.Context, p billing.Period) ([]packe
 				continue
 			}
 			if state == packet.PaymentPending {
+				continue
+			}
+			// One report per payment, in the period of its first failure:
+			// a later retry that fails again (Stripe's own, or the
+			// customer's) is not a new failure to follow up.
+			if first.Before(p.Since) {
 				continue
 			}
 		}
@@ -237,23 +244,29 @@ func (c *Client) PaymentFailures(ctx context.Context, p billing.Period) ([]packe
 	return out, recovered, truncated, nil
 }
 
-// intentState is what became of a payment intent's charges: succeeded if
-// any succeeded, pending if one is still pending, else failed.
-func (c *Client) intentState(ctx context.Context, pi string) (string, error) {
+// intentState is what became of a payment intent's charges (succeeded if
+// any succeeded, pending if one is still pending, else failed) and when its
+// first failed attempt was made.
+func (c *Client) intentState(ctx context.Context, pi string) (string, time.Time, error) {
 	got, _, err := list[sCharge](ctx, c, "/v1/charges", url.Values{"payment_intent": {pi}}, PermCharges, 20, nil)
 	if err != nil {
-		return "", err
+		return "", time.Time{}, err
 	}
 	state := packet.PaymentFailed
+	var first time.Time
 	for _, s := range got {
 		switch s.Status {
 		case packet.PaymentSucceeded:
-			return packet.PaymentSucceeded, nil
+			return packet.PaymentSucceeded, time.Time{}, nil
 		case packet.PaymentPending:
 			state = packet.PaymentPending
+		case "failed":
+			if t := ts(s.Created); first.IsZero() || t.Before(first) {
+				first = t
+			}
 		}
 	}
-	return state, nil
+	return state, first, nil
 }
 
 // customer reads one customer (customer_read). A deleted customer is nil.

@@ -43,12 +43,19 @@ func PermissionTitle(perm string) string {
 }
 
 // reads are Check's GETs: one per resource the nodes read.
-var reads = []struct{ path, perm string }{
-	{"/v1/customers", PermCustomers},
-	{"/v1/invoices", PermInvoices},
-	{"/v1/charges", PermCharges},
-	{"/v1/refunds", PermCharges},
-	{"/v1/disputes", PermDisputes},
+var reads = []struct {
+	path, perm string
+	// optional: a key without it is accepted; only the nodes that need it
+	// (billing-disputes-open) refuse it, at run time, naming the
+	// permission. Least privilege: a flow that reads no disputes asks for
+	// no Read on Disputes.
+	optional bool
+}{
+	{"/v1/customers", PermCustomers, false},
+	{"/v1/invoices", PermInvoices, false},
+	{"/v1/charges", PermCharges, false},
+	{"/v1/refunds", PermCharges, false},
+	{"/v1/disputes", PermDisputes, true},
 }
 
 // WriteProbe is one request Check sends to learn whether the key may write:
@@ -112,13 +119,15 @@ func (e *UncheckedError) Unwrap() error { return billing.ErrWriteAccess }
 // Access is what Check found.
 type Access struct {
 	Livemode bool
-	// Reads are the permissions proved by a GET.
+	// Reads are the permissions proved by a GET. Read on Disputes is
+	// optional: it is listed only when the key has it.
 	Reads []string
 	// NoWrite are the write permissions proved absent by a probe.
 	NoWrite []string
 }
 
-// Check proves the key can read what the nodes read and can't write what
+// Check proves the key can read what the nodes read (Charges, Customers,
+// Invoices; Disputes when the key has it) and can't write what
 // WriteProbes test, for a host to call before it saves the key. It sends
 // len(reads) GETs and len(WriteProbes) POSTs, one at a time (well under
 // Stripe's 25 requests a second in test mode). Errors:
@@ -137,6 +146,10 @@ func (c *Client) Check(ctx context.Context) (Access, error) {
 			} `json:"data"`
 		}
 		if err := c.get(ctx, r.path, url.Values{"limit": {"1"}}, r.perm, &page); err != nil {
+			var me *MissingReadError
+			if r.optional && errors.As(err, &me) {
+				continue
+			}
 			return a, err
 		}
 		if page.Object != "list" {

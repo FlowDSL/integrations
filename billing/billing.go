@@ -66,10 +66,12 @@ type Reader interface {
 // is a Reader; the node says so when the account's provider lacks it.
 type FailureReader interface {
 	Reader
-	// PaymentFailures returns the payments whose latest failed attempt was
+	// PaymentFailures returns the payments whose first failed attempt was
 	// made in the period and that have not succeeded or started again
-	// since, newest first, at most p.Limit; and how many failed in the
-	// period and then succeeded (not listed).
+	// since, newest first, at most p.Limit, each with its latest attempt's
+	// reason; and how many failed in the period and then succeeded (not
+	// listed). A payment is reported once: a later failed retry is not a
+	// new failure.
 	PaymentFailures(ctx context.Context, p Period) (list []packet.PaymentFailure, recovered int, truncated bool, err error)
 }
 

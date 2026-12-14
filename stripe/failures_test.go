@@ -106,6 +106,26 @@ func noSensitiveWord(t *testing.T, v any, s string) {
 	noSensitive(t, v)
 }
 
+// A payment is reported once, in the period of its first failure: Anna's
+// renewal first failed 40 hours ago, so a period that starts after that
+// leaves her retry out.
+func TestPaymentFailuresReportEachPaymentOnce(t *testing.T) {
+	f := newFake()
+	addFailures(f)
+	got, _, _, err := newClient(t, f).PaymentFailures(ctx, billing.Period{Since: now.Add(-30 * time.Hour), Until: now, Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range got {
+		if x.PaymentIntentID == "pi_anna" {
+			t.Errorf("anna reported again for a retry: %+v", x)
+		}
+	}
+	if len(got) != 2 {
+		t.Errorf("%d failures, want luc and the fraud block", len(got))
+	}
+}
+
 func TestPaymentFailuresLimit(t *testing.T) {
 	f := newFake()
 	addFailures(f)
