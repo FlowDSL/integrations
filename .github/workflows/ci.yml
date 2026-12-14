@@ -44,13 +44,21 @@ jobs:
       - run: go vet ./...
       - name: scopes.json matches oauth/providers.go
         run: go run ./cmd/release scopes -check
-      - name: Tests, with the IMAP/SMTP conformance suite against a throwaway GreenMail server
+      - name: Tests, with the IMAP/SMTP conformance suite against a throwaway GreenMail server, and the file stores against throwaway OpenSSH and S3 servers
         run: go test ./...
         env:
           # GitHub-hosted runners can't reach a private registry mirror, so the
-          # public image is pulled here, pinned by digest.
+          # public images are pulled here, pinned by digest.
           IMAPSMTP_TEST_IMAGE: greenmail/standalone:2.1.5@sha256:8a2024725c7b1ce8f720644bccb6f237781992a8cbf283023446eb7d29326ad0
           IMAPSMTP_TEST_REQUIRE: "1"
+          # OpenSSH is added to plain Alpine at start (sftp/sftp_test.go).
+          SFTP_TEST_IMAGE: alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          SFTP_TEST_REQUIRE: "1"
+          # MinIO no longer publishes public images, so hosted CI uses rclone's
+          # S3 server (the same image as the mirror's rclone 1.75.2).
+          S3_TEST_IMAGE: rclone/rclone:1.75.2@sha256:2687085f718d3c628f7fdfb77c52a1d344332aed543110bb88088f2c70d43eb5
+          S3_TEST_SERVER: rclone
+          S3_TEST_REQUIRE: "1"
 
   versions:
     name: Manifest versions (FlowDSL compatibility classes)

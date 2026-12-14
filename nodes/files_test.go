@@ -97,7 +97,7 @@ func TestFileNewPolls(t *testing.T) {
 	initH(t, src, map[string]any{"folder": "in", "pattern": "*.csv", "minAgeSec": 60})
 	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 	src.now = func() time.Time { return now }
-	if src.PollInterval() != 5*time.Minute || src.CursorKey() != "files:/in" {
+	if src.PollInterval() != 5*time.Minute || src.CursorKey() != "files:/in?*.csv" {
 		t.Fatalf("interval %v key %s", src.PollInterval(), src.CursorKey())
 	}
 	got, next, err := src.Poll(ctx)
@@ -125,6 +125,20 @@ func TestFileNewPolls(t *testing.T) {
 		if err := (&FileNew{}).Init(node.Settings(merge(map[string]any{"account": "p"}, s))); code(err) != node.ErrCodeValidation {
 			t.Errorf("settings %v: %v", s, err)
 		}
+	}
+}
+
+// Two flows on one account and folder, for different names, keep separate
+// cursors.
+func TestFileNewCursorKeyHasThePattern(t *testing.T) {
+	csv, pdf, all := &FileNew{}, &FileNew{}, &FileNew{}
+	for h, p := range map[*FileNew]string{csv: "*.csv", pdf: "*.pdf", all: ""} {
+		if err := h.Init(node.Settings{"account": "p", "folder": "in", "pattern": p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if csv.CursorKey() == pdf.CursorKey() || csv.CursorKey() == all.CursorKey() || pdf.CursorKey() == all.CursorKey() {
+		t.Fatalf("keys: %q %q %q", csv.CursorKey(), pdf.CursorKey(), all.CursorKey())
 	}
 }
 

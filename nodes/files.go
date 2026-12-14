@@ -158,8 +158,12 @@ func (h *FileNew) Init(s node.Settings) error {
 // PollInterval is how often the host should call Poll.
 func (h *FileNew) PollInterval() time.Duration { return h.every }
 
-// CursorKey is the key the host stores the cursor under for this folder.
-func (h *FileNew) CursorKey() string { return "files:/" + h.folder }
+// CursorKey is the key the host stores the cursor under: the folder and
+// the name pattern, so two flows on one account that watch the same
+// folder for different files keep separate cursors. A host keeps cursors
+// per installation (coded's run state is), so two installations never
+// share one either.
+func (h *FileNew) CursorKey() string { return "files:/" + h.folder + "?" + h.opt.Pattern }
 
 // Poll returns the files new since the stored cursor and the cursor to
 // store once they have been handled.

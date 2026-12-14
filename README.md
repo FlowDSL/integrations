@@ -151,7 +151,7 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Microsoft Teams | [`msgraph`](msgraph) | chat (`chat-account` on a Microsoft 365 account) | — | joined teams, channels, group chats, posting as the person, and `teams-send`: tested against a fake Graph server; offered with `WithPending` (the host's publisher verification); no live tenant test yet |
 | Google Sheets | [`sheets`](sheets) | — | — | spreadsheet (`spreadsheet-account`, `drive.file`): read rows and add a row, tested against a fake Sheets API; pending (`ProviderInfo.Pending`) until a host turns it on; no live spreadsheet test yet |
 | SFTP server | [`sftp`](sftp) | — | — | file store (`file-store`): list, read, save and write, tested against a real OpenSSH server in a throwaway container; pending until a host turns it on; no live server test yet |
-| S3-compatible storage | [`s3`](s3) | — | — | file store (`file-store`): list, read, save and write, signed with Signature Version 4 (checked against Amazon's published examples), tested against MinIO in a throwaway container; pending until a host turns it on; no test against Amazon S3 or another service yet |
+| S3-compatible storage | [`s3`](s3) | — | — | file store (`file-store`): list, read, save and write, signed with Signature Version 4 (checked against Amazon's published examples), tested against MinIO and rclone's S3 server in throwaway containers; pending until a host turns it on; no test against Amazon S3 or another hosted service yet |
 
 ### Capabilities: one account, many flows
 
@@ -362,7 +362,7 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
 
 **`s3`** signs each request with AWS Signature Version 4 (its own signer, tested against the examples in Amazon's documentation) and sends it through `egress.Client`. One connection is one bucket and one prefix; path-style or virtual-hosted addressing (path-style always for bucket names with dots). It lists one level (ListObjectsV2 with a delimiter), reads with GET, and writes with PUT, with `If-None-Match: *` for a new file, so an existing object is never replaced unless the write asks to. It never deletes, copies or changes a bucket. Error answers keep S3's code only, never its message.
 
-Both register in `files` from their `init`; a host that needs other options (`AllowPrivateHosts` for a local test stack) registers its own `Opener`. Their tests run against throwaway containers: OpenSSH on an Alpine image and MinIO, from a registry mirror (`SFTP_TEST_IMAGE`, `S3_TEST_IMAGE`; `*_TEST_REQUIRE=1` fails instead of skipping when Docker or the image is missing).
+Both register in `files` from their `init`; a host that needs other options (`AllowPrivateHosts` for a local test stack) registers its own `Opener`. Their tests run against throwaway containers: OpenSSH added to an Alpine image, and an S3 server, MinIO by default or rclone's (`SFTP_TEST_IMAGE`, `S3_TEST_IMAGE`, `S3_TEST_SERVER`; `*_TEST_REQUIRE=1` fails instead of skipping when Docker or the image is missing). Locally they default to a registry mirror; CI pulls public images pinned by digest (plain Alpine, and rclone, since MinIO no longer publishes public images). Every operation on an SFTP server has a time limit (idle reads and writes, the handshake, each operation), and a test with stalling servers checks each one.
 
 ### Egress: addresses an owner typed
 

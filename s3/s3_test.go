@@ -22,10 +22,14 @@ import (
 	"github.com/flowdsl/integrations/files"
 )
 
-// The MinIO tests run against a throwaway MinIO container from the registry
-// mirror, with root credentials made up here. Nothing real is reached.
+// The container tests run against a throwaway S3 server, with credentials
+// made up here. Nothing real is reached. By default MinIO from the registry
+// mirror; CI on GitHub-hosted runners (which can't reach the mirror, and
+// MinIO no longer publishes public images) uses rclone's S3 server from its
+// public image, pinned by digest.
 //
-//	S3_TEST_IMAGE    MinIO image to run (default: the mirror's)
+//	S3_TEST_IMAGE    image to run (default: the mirror's MinIO)
+//	S3_TEST_SERVER   minio (default) or rclone: which server the image is
 //	S3_TEST_REQUIRE  1: fail instead of skipping when Docker or the image is missing
 const defaultImage = "hel:5000/mirror/minio/minio:latest-69b2ec208575"
 
@@ -78,8 +82,16 @@ func runMinIO() (*minio, error) {
 	}
 	mm := &minio{key: "test" + randomHex(8), secret: randomHex(20)}
 	name := fmt.Sprintf("s3-test-%d", time.Now().UnixNano())
-	out, err := exec.Command("docker", "run", "-d", "--rm", "--name", name, "-p", "127.0.0.1::9000",
-		"-e", "MINIO_ROOT_USER="+mm.key, "-e", "MINIO_ROOT_PASSWORD="+mm.secret, image, "server", "/data").CombinedOutput()
+	rclone := os.Getenv("S3_TEST_SERVER") == "rclone"
+	args := []string{"run", "-d", "--rm", "--name", name, "-p", "127.0.0.1::9000"}
+	if rclone {
+		// rclone serves the folders under /data as buckets.
+		args = append(args, "--entrypoint", "sh", image, "-c",
+			"mkdir -p /data/"+bucket+" && exec rclone serve s3 /data --addr :9000 --auth-key "+mm.key+","+mm.secret)
+	} else {
+		args = append(args, "-e", "MINIO_ROOT_USER="+mm.key, "-e", "MINIO_ROOT_PASSWORD="+mm.secret, image, "server", "/data")
+	}
+	out, err := exec.Command("docker", args...).CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("docker run %s: %v: %s", image, err, bytes.TrimSpace(out))
 	}
@@ -89,17 +101,17 @@ func runMinIO() (*minio, error) {
 		return nil, err
 	}
 	mm.endpoint = "http://" + hp
+	// Ready when a signed request is answered: a listing of the bucket for
+	// rclone (it exists), any answer to one for MinIO (it doesn't yet).
 	deadline := time.Now().Add(2 * time.Minute)
 	for {
-		resp, err := http.Get(mm.endpoint + "/minio/health/ready")
-		if err == nil {
-			resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				break
-			}
+		err := Check(context.Background(), mm.account(""), local()...)
+		var se *Error
+		if err == nil || (!rclone && (errors.Is(err, files.ErrNotFound) || errors.As(err, &se))) {
+			break
 		}
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("MinIO did not start: %v", err)
+			return nil, fmt.Errorf("the S3 server did not start: %v", err)
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
@@ -108,14 +120,16 @@ func runMinIO() (*minio, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, _ := st.request(context.Background(), http.MethodPut, "", nil, []byte{}, nil)
-	resp, err := http.DefaultClient.Do(r)
-	if err != nil {
-		return nil, err
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("make bucket: %d", resp.StatusCode)
+	if !rclone {
+		r, _ := st.request(context.Background(), http.MethodPut, "", nil, []byte{}, nil)
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			return nil, err
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("make bucket: %d", resp.StatusCode)
+		}
 	}
 	for k, v := range map[string]string{
 		"drop/in/a.csv": "id,total\n1,9.50\n", "drop/in/b c.txt": "notes", "drop/in/sub/c.csv": "deeper",
@@ -263,6 +277,12 @@ func TestEndpointRefusals(t *testing.T) {
 	if _, err := st.List(context.Background(), ""); !errors.Is(err, egress.ErrBlockedHost) {
 		t.Errorf("dial to loopback = %v, want ErrBlockedHost", err)
 	}
+	// The rebinding case: a name that resolves to a private address is
+	// refused on the address dialled, whatever checked the name before.
+	st.host = "localhost:" + port
+	if _, err := st.List(context.Background(), ""); !errors.Is(err, egress.ErrBlockedHost) {
+		t.Errorf("dial to a name that resolves to loopback = %v, want ErrBlockedHost", err)
+	}
 	for _, b := range []string{"UPPER", "a", "has_underscore", "a..b", strings.Repeat("a", 64)} {
 		a := base
 		a.Endpoint, a.Bucket = "https://s3.example.com", b
@@ -337,6 +357,10 @@ func TestAnswers(t *testing.T) {
 	}
 	// Create sends If-None-Match: *; a 412 is ErrExists.
 	answer = func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		if r.Header.Get("If-None-Match") != "*" || !strings.Contains(r.Header.Get("Authorization"), "if-none-match") {
 			t.Errorf("If-None-Match not sent or not signed: %v", r.Header)
 		}
@@ -344,6 +368,18 @@ func TestAnswers(t *testing.T) {
 	}
 	if _, err := st.Write(context.Background(), "a.txt", []byte("x"), files.Create); !errors.Is(err, files.ErrExists) {
 		t.Errorf("412 = %v", err)
+	}
+	// A service that ignores If-None-Match: the HEAD before the write finds
+	// the object, and nothing is sent.
+	puts := 0
+	answer = func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			puts++
+		}
+		w.WriteHeader(http.StatusOK)
+	}
+	if _, err := st.Write(context.Background(), "a.txt", []byte("x"), files.Create); !errors.Is(err, files.ErrExists) || puts != 0 {
+		t.Errorf("existing object = %v, %d PUTs", err, puts)
 	}
 }
 

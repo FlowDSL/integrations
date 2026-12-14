@@ -526,10 +526,10 @@ var Providers = map[string]ProviderInfo{
 		Offers:  map[string][]string{},
 		Pending: map[string][]string{KindFileStore: {CapList, CapFileRead, CapSave, CapWrite}},
 		Limits: []string{
-			"Built for services that speak the S3 API with version 4 signatures over HTTPS (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO and others); tested against MinIO only so far. One connection reaches one bucket, and only the prefix (folder) picked when connecting.",
+			"Built for services that speak the S3 API with version 4 signatures over HTTPS (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO and others); tested against MinIO and rclone's S3 server only so far. One connection reaches one bucket, and only the prefix (folder) picked when connecting.",
 			"Needs an access key the owner makes for this purpose, limited to that bucket (and prefix, where the service allows it): list and read for reading flows, write (PutObject) for flows that save files. A key with more rights is not refused, but nothing ever deletes, copies or changes the bucket's settings.",
 			"New files are found by listing one folder (not its subfolders) and comparing upload times; a file uploaded again counts as new again.",
-			"A new file is written only if no file has that name yet (If-None-Match); a service that ignores that header can replace a file uploaded at the same moment.",
+			"A new file is written only if no file has that name yet: coded checks first, and sends If-None-Match too. A service that ignores that header (rclone's S3 server does) can replace a file uploaded at the very same moment.",
 			"Reads and writes at most 1 MiB per file, as text (UTF-8) or base64. A folder with more than 5,000 files is not listed.",
 			"The service must be at a public internet address, over HTTPS. Redirects are not followed.",
 		},

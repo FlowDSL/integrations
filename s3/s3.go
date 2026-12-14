@@ -382,8 +382,10 @@ func (s *Store) Read(ctx context.Context, rel string, max int64) ([]byte, files.
 	return b, e, nil
 }
 
-// Write puts the object. Create sends If-None-Match: *, so the service
-// refuses (412) when the key exists, and nothing is replaced.
+// Write puts the object. Create first asks whether the key exists (HEAD)
+// and refuses if it does, then sends If-None-Match: *, so a service that
+// honours it also refuses (412) a file uploaded in between. A service that
+// ignores the header can still replace a file uploaded at that very moment.
 func (s *Store) Write(ctx context.Context, rel string, data []byte, mode files.Mode) (files.Entry, error) {
 	if int64(len(data)) > files.MaxBytes {
 		return files.Entry{}, files.ErrTooLarge
@@ -394,6 +396,12 @@ func (s *Store) Write(ctx context.Context, rel string, data []byte, mode files.M
 	}
 	h := http.Header{"Content-Type": {"application/octet-stream"}}
 	if mode == files.Create {
+		switch exists, err := s.exists(ctx, rel); {
+		case err != nil:
+			return files.Entry{}, err
+		case exists:
+			return files.Entry{}, files.ErrExists
+		}
 		h.Set("If-None-Match", "*")
 	}
 	if data == nil {
@@ -412,6 +420,27 @@ func (s *Store) Write(ctx context.Context, rel string, data []byte, mode files.M
 	}
 	resp.Body.Close()
 	return files.Entry{Path: rel, Size: int64(len(data)), ModifiedAt: s.now().UTC()}, nil
+}
+
+// exists asks whether an object is at rel (HEAD).
+func (s *Store) exists(ctx context.Context, rel string) (bool, error) {
+	r, err := s.request(ctx, http.MethodHead, s.key(rel), nil, nil, nil)
+	if err != nil {
+		return false, err
+	}
+	resp, err := s.do(r)
+	if err != nil {
+		return false, err
+	}
+	resp.Body.Close()
+	switch {
+	case resp.StatusCode == http.StatusOK:
+		return true, nil
+	case resp.StatusCode == http.StatusNotFound:
+		return false, nil
+	}
+	// A HEAD answer has no body: map the status alone.
+	return false, failure(&http.Response{StatusCode: resp.StatusCode, Body: http.NoBody})
 }
 
 // Check is the test a host runs when the owner connects: it lists the

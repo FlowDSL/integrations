@@ -127,6 +127,13 @@ func TestDialerRefusesPrivateAddresses(t *testing.T) {
 	if _, err := Dialer(time.Second, false).Dial("tcp", ln.Addr().String()); !errors.Is(err, ErrBlockedHost) {
 		t.Fatalf("dial loopback = %v, want ErrBlockedHost", err)
 	}
+	// The rebinding case: a host name, not an address, that resolves to a
+	// private one. The check runs on the address dialled after DNS, so the
+	// name passing any earlier check doesn't help.
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	if _, err := Dialer(time.Second, false).Dial("tcp", net.JoinHostPort("localhost", port)); !errors.Is(err, ErrBlockedHost) {
+		t.Fatalf("dial a name that resolves to loopback = %v, want ErrBlockedHost", err)
+	}
 	c, err := Dialer(time.Second, true).Dial("tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatalf("allowPrivate: %v", err)

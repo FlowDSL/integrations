@@ -125,7 +125,7 @@ func Check(ctx context.Context, a connect.Account, fingerprint string, opts ...O
 		return seen, "", signInError(err)
 	}
 	defer sc.Close()
-	st, err := session(ctx, sc, a.Root)
+	st, err := session(ctx, o, sc, a.Root)
 	if err != nil {
 		return seen, "", err
 	}

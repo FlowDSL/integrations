@@ -32,6 +32,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	pkgsftp "github.com/pkg/sftp"
@@ -45,10 +46,23 @@ import (
 // DefaultPort is SFTP's port when an account sets none.
 const DefaultPort = 22
 
-// Time limits: the TCP connection, then the SSH handshake and sign-in.
+// Time limits. A server can't hold a run or a connect check longer than
+// these, however it answers (or doesn't):
+//
+//   - dialTimeout: the TCP connection;
+//   - handshakeTimeout: the whole SSH handshake and sign-in;
+//   - idleTimeout: each read and each write on the connection (a server
+//     that stops sending, or stops reading, ends the session);
+//   - opTimeout: the whole of one operation (opening the SFTP session and
+//     resolving the folder, a listing, a read, a write), so a server that
+//     sends a byte now and then can't keep one going either.
+//
+// An operation also ends when its context does; the session is then closed.
 const (
 	dialTimeout      = 10 * time.Second
 	handshakeTimeout = 15 * time.Second
+	idleTimeout      = 30 * time.Second
+	opTimeout        = 60 * time.Second
 )
 
 // tempPrefix starts the name of a file being written; List skips such
@@ -63,6 +77,14 @@ type Option func(*options)
 type options struct {
 	allowPrivate bool
 	dial         func(ctx context.Context, network, addr string) (net.Conn, error)
+	handshake    time.Duration
+	idle         time.Duration
+	op           time.Duration
+}
+
+// WithTimeouts replaces the handshake, idle and operation limits (tests).
+func WithTimeouts(handshake, idle, op time.Duration) Option {
+	return func(o *options) { o.handshake, o.idle, o.op = handshake, idle, op }
 }
 
 // AllowPrivateHosts lets the provider connect to loopback and private
@@ -86,7 +108,55 @@ func build(opts []Option) options {
 	if o.dial == nil {
 		o.dial = egress.Dialer(dialTimeout, o.allowPrivate).DialContext
 	}
+	if o.handshake <= 0 {
+		o.handshake = handshakeTimeout
+	}
+	if o.idle <= 0 {
+		o.idle = idleTimeout
+	}
+	if o.op <= 0 {
+		o.op = opTimeout
+	}
 	return o
+}
+
+// idleConn gives every read and write on the connection its own deadline,
+// so a server that goes quiet (or stops reading) ends the session instead
+// of holding it. The SSH client reads in the background all the time, so
+// an idle session also ends after the limit: sessions here are short, one
+// node call each.
+type idleConn struct {
+	net.Conn
+	idle time.Duration
+}
+
+func (c idleConn) Read(b []byte) (int, error) {
+	_ = c.Conn.SetReadDeadline(time.Now().Add(c.idle))
+	return c.Conn.Read(b)
+}
+
+func (c idleConn) Write(b []byte) (int, error) {
+	_ = c.Conn.SetWriteDeadline(time.Now().Add(c.idle))
+	return c.Conn.Write(b)
+}
+
+// closeWhen closes c when ctx ends, until stop is called. A blocked SFTP
+// call (pkg/sftp mostly takes no context) then returns at once.
+func closeWhen(ctx context.Context, c io.Closer) (stop func()) {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			select {
+			case <-done: // stopped first: a normal end
+			default:
+				_ = c.Close()
+			}
+		case <-done:
+		}
+	}()
+	var once sync.Once
+	return func() { once.Do(func() { close(done) }) }
 }
 
 // Address checks an account's host and port and returns host:port.
@@ -189,28 +259,35 @@ func algorithms(k ssh.PublicKey) []string {
 
 // connect dials, checks the host key with check and signs in.
 func connectSSH(ctx context.Context, o options, addr, user string, methods []ssh.AuthMethod, algos []string, check ssh.HostKeyCallback) (*ssh.Client, error) {
-	conn, err := o.dial(ctx, "tcp", addr)
+	raw, err := o.dial(ctx, "tcp", addr)
 	if err != nil {
 		return nil, err
 	}
-	deadline := time.Now().Add(handshakeTimeout)
-	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
-		deadline = d
-	}
-	_ = conn.SetDeadline(deadline)
+	conn := idleConn{Conn: raw, idle: o.idle}
+	// The whole handshake is bounded too, not only each read: a server
+	// that sends its banner a byte at a time is cut off.
+	hctx, cancel := context.WithTimeout(ctx, o.handshake)
+	defer cancel()
+	stop := closeWhen(hctx, raw)
 	cfg := &ssh.ClientConfig{
 		User:              user,
 		Auth:              methods,
 		HostKeyCallback:   check,
 		HostKeyAlgorithms: algos,
-		Timeout:           handshakeTimeout,
+		Timeout:           o.handshake,
 	}
 	c, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
+	stop()
 	if err != nil {
-		conn.Close()
+		raw.Close()
+		if hctx.Err() != nil && ctx.Err() == nil {
+			return nil, fmt.Errorf("sftp: the handshake took longer than %s: %w", o.handshake, context.DeadlineExceeded)
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, err
 	}
-	_ = conn.SetDeadline(time.Time{})
 	return ssh.NewClient(c, chans, reqs), nil
 }
 
@@ -227,9 +304,25 @@ func signInError(err error) error {
 
 // Store is an open SFTP session on one account's folder.
 type Store struct {
-	ssh  *ssh.Client
-	c    *pkgsftp.Client
-	root string // as the server resolved it
+	ssh       *ssh.Client
+	c         *pkgsftp.Client
+	root      string // as the server resolved it
+	op        time.Duration
+	stopWatch func() // the watch that closes the session when Open's ctx ends
+}
+
+// bound runs one operation under its own time limit: the session is
+// closed if ctx ends or the limit passes first, and the error says so.
+func (s *Store) bound(ctx context.Context, f func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, s.op)
+	defer cancel()
+	stop := closeWhen(ctx, s.ssh)
+	err := f(ctx)
+	stop()
+	if err != nil && ctx.Err() != nil {
+		return fmt.Errorf("sftp: the server did not finish in time: %w", ctx.Err())
+	}
+	return err
 }
 
 // Open connects to the account's server, checks its host key against the
@@ -258,18 +351,37 @@ func Open(ctx context.Context, a connect.Account, opts ...Option) (*Store, error
 	if err != nil {
 		return nil, signInError(err)
 	}
-	st, err := session(ctx, sc, a.Root)
+	st, err := session(ctx, o, sc, a.Root)
 	if err != nil {
 		sc.Close()
+		return nil, err
+	}
+	st.stopWatch = closeWhen(ctx, sc)
+	return st, nil
+}
+
+// session opens SFTP on the connection and resolves the folder, within one
+// operation's time limit.
+func session(ctx context.Context, o options, sc *ssh.Client, root string) (*Store, error) {
+	st := &Store{ssh: sc, op: o.op}
+	err := st.bound(ctx, func(context.Context) error {
+		var err error
+		st.c, st.root, err = openSFTP(sc, root)
+		return err
+	})
+	if err != nil {
+		if st.c != nil {
+			st.c.Close()
+		}
 		return nil, err
 	}
 	return st, nil
 }
 
-func session(ctx context.Context, sc *ssh.Client, root string) (*Store, error) {
+func openSFTP(sc *ssh.Client, root string) (*pkgsftp.Client, string, error) {
 	c, err := pkgsftp.NewClient(sc)
 	if err != nil {
-		return nil, ErrNoSFTP
+		return nil, "", ErrNoSFTP
 	}
 	root = strings.TrimSpace(root)
 	if root == "" {
@@ -277,28 +389,30 @@ func session(ctx context.Context, sc *ssh.Client, root string) (*Store, error) {
 	}
 	if strings.ContainsAny(root, "\x00\r\n") {
 		c.Close()
-		return nil, &files.InvalidError{Reason: "the folder is not a valid path"}
+		return nil, "", &files.InvalidError{Reason: "the folder is not a valid path"}
 	}
 	real, err := c.RealPath(root)
 	if err != nil {
 		c.Close()
-		return nil, mapErr(err)
+		return nil, "", mapErr(err)
 	}
 	fi, err := c.Stat(real)
 	if err != nil {
 		c.Close()
-		return nil, mapErr(err)
+		return nil, "", mapErr(err)
 	}
 	if !fi.IsDir() {
 		c.Close()
-		return nil, &files.InvalidError{Reason: "the connected folder is not a folder"}
+		return nil, "", &files.InvalidError{Reason: "the connected folder is not a folder"}
 	}
-	_ = ctx
-	return &Store{ssh: sc, c: c, root: real}, nil
+	return c, real, nil
 }
 
 // Close ends the SFTP session and the SSH connection.
 func (s *Store) Close() error {
+	if s.stopWatch != nil {
+		s.stopWatch()
+	}
 	err := s.c.Close()
 	if e := s.ssh.Close(); err == nil {
 		err = e
@@ -342,9 +456,9 @@ func (s *Store) file(rel string) (string, error) {
 	return path.Join(d, path.Base(rel)), nil
 }
 
-// List returns the regular files directly in dir. Folders, links, other
+// list returns the regular files directly in dir. Folders, links, other
 // entries and this provider's own temporary files are left out.
-func (s *Store) List(ctx context.Context, dir string) ([]files.Entry, error) {
+func (s *Store) list(ctx context.Context, dir string) ([]files.Entry, error) {
 	dir, err := files.CleanPath(dir, true)
 	if err != nil {
 		return nil, err
@@ -371,8 +485,8 @@ func (s *Store) List(ctx context.Context, dir string) ([]files.Entry, error) {
 	return out, nil
 }
 
-// Read returns the file's content, at most max bytes.
-func (s *Store) Read(ctx context.Context, rel string, max int64) ([]byte, files.Entry, error) {
+// read returns the file's content, at most max bytes.
+func (s *Store) read(ctx context.Context, rel string, max int64) ([]byte, files.Entry, error) {
 	full, err := s.file(rel)
 	if err != nil {
 		return nil, files.Entry{}, err
@@ -414,11 +528,11 @@ func (r readerCtx) Read(p []byte) (int, error) {
 	return r.r.Read(p)
 }
 
-// Write stores data as rel: written under a temporary name in the same
+// write stores data as rel: written under a temporary name in the same
 // folder, then renamed into place. Create uses a plain SFTP rename, which
 // never replaces a file; Replace needs the server's posix-rename
 // extension (OpenSSH has it).
-func (s *Store) Write(ctx context.Context, rel string, data []byte, mode files.Mode) (files.Entry, error) {
+func (s *Store) write(ctx context.Context, rel string, data []byte, mode files.Mode) (files.Entry, error) {
 	if int64(len(data)) > files.MaxBytes {
 		return files.Entry{}, files.ErrTooLarge
 	}
@@ -475,6 +589,26 @@ func (s *Store) Write(ctx context.Context, rel string, data []byte, mode files.M
 		out.ModifiedAt = fi.ModTime().UTC()
 	}
 	return out, nil
+}
+
+// List, Read and Write each run within one operation's time limit (bound).
+
+// List returns the regular files directly in dir (see list).
+func (s *Store) List(ctx context.Context, dir string) (out []files.Entry, err error) {
+	err = s.bound(ctx, func(ctx context.Context) error { out, err = s.list(ctx, dir); return err })
+	return out, err
+}
+
+// Read returns the file's content, at most max bytes (see read).
+func (s *Store) Read(ctx context.Context, rel string, max int64) (b []byte, e files.Entry, err error) {
+	err = s.bound(ctx, func(ctx context.Context) error { b, e, err = s.read(ctx, rel, max); return err })
+	return b, e, err
+}
+
+// Write stores data as rel (see write).
+func (s *Store) Write(ctx context.Context, rel string, data []byte, mode files.Mode) (e files.Entry, err error) {
+	err = s.bound(ctx, func(ctx context.Context) error { e, err = s.write(ctx, rel, data, mode); return err })
+	return e, err
 }
 
 // mapErr turns SFTP status codes into the files errors.
