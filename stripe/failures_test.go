@@ -129,7 +129,7 @@ func TestPaymentFailuresNeedCustomerRead(t *testing.T) {
 func TestPaymentFailuresTestDataOnALiveKey(t *testing.T) {
 	f := newFake()
 	f.key = "rk_" + "live_" + "made-up-key-for-tests" // built from parts: not a key
-	f.livemode = false // the objects say test mode
+	f.livemode = false                                // the objects say test mode
 	addFailures(f)
 	f.livemode = true
 	_, _, _, err := newClient(t, f).PaymentFailures(ctx, billing.Period{Since: now.Add(-2 * day), Until: now, Limit: 50})
