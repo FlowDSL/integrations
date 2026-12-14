@@ -179,6 +179,12 @@ func TestMailBatchNeverDeletesAndRefusesBadChanges(t *testing.T) {
 		{"messageId": "m1", "op": "label"},
 		{"messageId": "m1", "op": "draft"},
 		{"op": "label", "label": "x"},
+		{"op": "compose", "to": "anna@mail.example", "subject": "Your payment", "bodyText": "Hi"},
+		{"op": "compose", "to": "anna@mail.example, eve@mail.example", "subject": "Your payment", "bodyText": "Hi", "ref": "pi_1"},
+		{"op": "compose", "to": "not an address", "subject": "Your payment", "bodyText": "Hi", "ref": "pi_1"},
+		{"op": "compose", "to": "anna@mail.example", "subject": "Two\nlines", "bodyText": "Hi", "ref": "pi_1"},
+		{"op": "compose", "to": "anna@mail.example", "subject": "Your payment", "ref": "pi_1"},
+		{"messageId": "m1", "op": "compose", "to": "anna@mail.example", "subject": "Your payment", "bodyText": "Hi", "ref": "pi_1"},
 	} {
 		req := map[string]any{"idempotencyKey": "k", "changes": []any{c}}
 		if _, err := h.Handle(ctx, node.NewMockInput("MailBatchRequested", req)); code(err) != node.ErrCodeValidation {
@@ -197,5 +203,34 @@ func TestMailBatchNeverDeletesAndRefusesBadChanges(t *testing.T) {
 	}
 	if err := CheckBatch(nil, node.NewPacket(map[string]any{"changes": many})); code(err) != node.ErrCodeValidation {
 		t.Errorf("too many changes: %v", err)
+	}
+}
+
+func TestMailBatchComposesNewDraftsToTheAddressGiven(t *testing.T) {
+	*lbox = listBox{}
+	h := batchHandler(t, "flowdsl/mail-batch", nil)
+	req := map[string]any{"idempotencyKey": "run7:followups", "changes": []any{
+		map[string]any{"op": "compose", "to": "Anna.Weber@mail.example", "toName": "Anna Weber", "subject": "Ihre Zahlung", "bodyText": "Hallo Anna", "ref": "pi_anna", "reason": "insufficient_funds"},
+		map[string]any{"op": "compose", "to": "luc@mail.example", "subject": "Votre paiement", "bodyText": "Bonjour Luc", "ref": "pi_luc"},
+	}}
+	if err := CheckBatch(nil, node.NewPacket(req)); err != nil {
+		t.Fatal(err)
+	}
+	out, err := h.Handle(ctx, node.NewMockInput("MailBatchRequested", req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := out.Packet("MailBatchDone").Data(); d["changed"] != float64(2) || d["drafts"] != float64(2) {
+		t.Fatalf("done %v", d)
+	}
+	if len(lbox.drafts) != 2 {
+		t.Fatalf("drafts %+v", lbox.drafts)
+	}
+	a := lbox.drafts[0]
+	if a.InReplyTo != "" || len(a.To) != 1 || a.To[0].Address != "anna.weber@mail.example" || a.To[0].Name != "Anna Weber" || a.Subject != "Ihre Zahlung" || a.BodyText != "Hallo Anna" || len(a.Cc) != 0 {
+		t.Errorf("anna %+v", a)
+	}
+	if a.IdempotencyKey != "run7:followups:compose:pi_anna" || lbox.drafts[1].IdempotencyKey != "run7:followups:compose:pi_luc" {
+		t.Errorf("keys %q %q", a.IdempotencyKey, lbox.drafts[1].IdempotencyKey)
 	}
 }

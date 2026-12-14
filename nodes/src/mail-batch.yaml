@@ -2,11 +2,11 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/mail-batch
 name: "Mail: change a list of emails"
-version: 0.1.0
-summary: Moves, labels or saves a reply draft for each email of a list. Never deletes, never sends.
+version: 0.2.0
+summary: Moves, labels or saves a reply draft for each email of a list, or saves new drafts to the addresses a flow names. Never deletes, never sends.
 description: >-
-  Applies a list of changes in order: move to a folder (Archive archives), add a label, or save a reply draft
-  in the email's thread. Each change is idempotent under the request's key, so a retried batch repeats none.
+  Applies a list of changes in order: move to a folder (Archive archives), add a label, save a reply draft
+  in the email's thread, or save a new draft to one address with a subject (compose, keyed by the flow's ref). Each change is idempotent under the request's key, so a retried batch repeats none.
   A change whose email is gone is reported with a code and the others go on; a temporary failure fails the
   step so the host retries it whole. It has no way to delete or to send: drafts wait in the mailbox.
 kind: action
