@@ -87,6 +87,11 @@ func (h *CalendarCreateEvent) Handle(ctx context.Context, in node.NodeInput) (no
 	if _, err := calendar.TimesOf(req.Start, req.End, req.TimeZone, req.AllDay); err != nil {
 		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input EventApproved: "+reason(err), err)
 	}
+	if req.GroupKey != "" {
+		if err := calendar.CheckKey("groupKey", req.GroupKey); err != nil {
+			return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input EventApproved: "+reason(err), err)
+		}
+	}
 	if _, err := calendar.Guests(req.Attendees, ""); err != nil {
 		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input EventApproved: "+reason(err), err)
 	}
@@ -206,4 +211,103 @@ func (h *CalendarListEvents) Handle(ctx context.Context, in node.NodeInput) (nod
 		return node.NodeOutput{}, classify(ctx, h.deps, h.account, err)
 	}
 	return emit("CalendarEvents", evs)
+}
+
+// updater opens the calendar as a calendar.EventUpdater. A provider
+// without it can't find or change a flow's events: the flow asks for
+// something this calendar doesn't do, so retrying can't help.
+func updater(ctx context.Context, d Deps, profileID string) (calendar.EventUpdater, error) {
+	c, err := openCalendar(ctx, d, profileID)
+	if err != nil {
+		return nil, err
+	}
+	u, ok := c.(calendar.EventUpdater)
+	if !ok {
+		return nil, node.NewNodeError(node.ErrCodeValidation, "this calendar provider can't find or change the events a flow made", nil)
+	}
+	return u, nil
+}
+
+// CalendarFindEvents is flowdsl/calendar-find-events: EventGroupsRequested
+// → EventsFound. It finds the events a flow made with these group keys
+// (EventApproved.groupKey), earliest first, so the flow can change them
+// instead of adding them twice. Events without a group stamp are never
+// read; descriptions and guests' addresses are never returned.
+type CalendarFindEvents struct {
+	deps       Deps
+	account    string
+	calendarID string
+}
+
+func (*CalendarFindEvents) NodeID() string      { return "flowdsl/calendar-find-events" }
+func (*CalendarFindEvents) OperationID() string { return "calendar_find_events" }
+
+func (h *CalendarFindEvents) Init(s node.Settings) (err error) {
+	h.calendarID = s.GetStringOr("calendarId", "")
+	h.account, err = account(s)
+	return err
+}
+
+func (h *CalendarFindEvents) Handle(ctx context.Context, in node.NodeInput) (node.NodeOutput, error) {
+	req, err := decode[packet.EventGroupsRequested](in, "EventGroupsRequested")
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	keys, err := calendar.GroupKeys(req.GroupKeys)
+	if err != nil {
+		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input EventGroupsRequested: "+reason(err), err)
+	}
+	u, err := updater(ctx, h.deps, h.account)
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	evs, err := u.FindEvents(ctx, h.calendarID, keys)
+	if err != nil {
+		return node.NodeOutput{}, classify(ctx, h.deps, h.account, err)
+	}
+	return emit("EventsFound", packet.EventsFound{Events: calendar.Found(evs)})
+}
+
+// CalendarUpdateEvent is flowdsl/calendar-update-event: EventUpdateApproved
+// → EventUpdated. It changes an event a flow made (found by its idempotency
+// stamp), only with the owner's approval. It never deletes, never touches
+// guests, and refuses an event that has any.
+type CalendarUpdateEvent struct {
+	deps       Deps
+	account    string
+	calendarID string
+}
+
+func (*CalendarUpdateEvent) NodeID() string      { return "flowdsl/calendar-update-event" }
+func (*CalendarUpdateEvent) OperationID() string { return "calendar_update_event" }
+
+func (h *CalendarUpdateEvent) Init(s node.Settings) (err error) {
+	h.calendarID = s.GetStringOr("calendarId", "")
+	h.account, err = account(s)
+	return err
+}
+
+func (h *CalendarUpdateEvent) Handle(ctx context.Context, in node.NodeInput) (node.NodeOutput, error) {
+	req, err := decode[packet.EventUpdateApproved](in, "EventUpdateApproved")
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	if err := approvedBy("EventUpdateApproved", req.Approval); err != nil {
+		return node.NodeOutput{}, err
+	}
+	if err := required("EventUpdateApproved", map[string]string{"eventKey": req.EventKey, "title": strings.TrimSpace(req.Title), "idempotencyKey": req.IdempotencyKey}); err != nil {
+		return node.NodeOutput{}, err
+	}
+	if _, err := calendar.CheckUpdate(req); err != nil {
+		return node.NodeOutput{}, node.NewNodeError(node.ErrCodeValidation, "input EventUpdateApproved: "+reason(err), err)
+	}
+	u, err := updater(ctx, h.deps, h.account)
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	res, err := u.UpdateEvent(ctx, h.calendarID, req)
+	if err != nil {
+		return node.NodeOutput{}, classify(ctx, h.deps, h.account, err)
+	}
+	return emit("EventUpdated", res)
 }

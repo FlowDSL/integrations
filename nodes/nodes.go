@@ -64,6 +64,7 @@ func New(d Deps) map[string]Handler {
 		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailList{deps: d}, &MailBatch{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
 		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d}, &CalendarListEvents{deps: d},
+		&CalendarFindEvents{deps: d}, &CalendarUpdateEvent{deps: d},
 		&ShopOrderLookup{deps: d},
 		&ShopOrdersReview{reportNode: reportNode{deps: d}}, &ShopStockLow{reportNode: reportNode{deps: d}},
 		&ShopSalesSummary{reportNode{deps: d}}, &ShopReturnsList{reportNode{deps: d}}, &ShopCompanyAccounts{reportNode{deps: d}},

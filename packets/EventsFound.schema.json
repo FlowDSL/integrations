@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/EventsFound.schema.json",
+  "title": "EventsFound",
+  "description": "The events a flow made with the group keys asked for, earliest first, at most 50 per key. Only events carrying a group key stamp are read. Never an event's description, never its guests' addresses.",
+  "type": "object",
+  "required": [
+    "events"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "eventKey",
+          "groupKey",
+          "title",
+          "start",
+          "end",
+          "allDay",
+          "showAs",
+          "hasGuests"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "eventKey": {
+            "type": "string",
+            "description": "The event's idempotency stamp: the idempotencyKey it was added with. flowdsl/calendar-update-event finds the event by it."
+          },
+          "groupKey": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "description": "For an all-day event, the first instant of the day after the last day (exclusive)."
+          },
+          "allDay": {
+            "type": "boolean",
+            "description": "Whole days: start and end are the first instants of the days in timeZone (UTC when it is empty)."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The event's IANA time zone when the provider says it."
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "showAs": {
+            "type": "string",
+            "enum": [
+              "busy",
+              "free",
+              "tentative",
+              "outOfOffice",
+              "workingElsewhere"
+            ]
+          },
+          "hasGuests": {
+            "type": "boolean",
+            "description": "The event has attendees other than the owner. flowdsl/calendar-update-event refuses to change it."
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "The owner deleted the event (Google Calendar keeps deleted events; Outlook never returns them)."
+          },
+          "webLink": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    }
+  }
+}

@@ -163,7 +163,8 @@ func eventTime(t time.Time, when calendar.Times) dateTimeTZ {
 // It refuses a packet without an approval before calling Graph. The event
 // carries the idempotency key (an extended property, and transactionId);
 // a retry finds the first try's event by it and returns that, so nobody is
-// invited twice.
+// invited twice. A groupKey is stamped as a second extended property
+// (GroupProperty), for FindEvents.
 func (c *Client) CreateEvent(ctx context.Context, calendarID string, req packet.EventApproved) (packet.EventCreated, error) {
 	if !approved(req.Approval) {
 		return packet.EventCreated{}, connect.ErrNotApproved
@@ -204,7 +205,7 @@ func (c *Client) CreateEvent(ctx context.Context, calendarID string, req packet.
 		"subject":                       strings.TrimSpace(req.Title),
 		"body":                          itemBody{ContentType: "Text", Content: req.Notes},
 		"transactionId":                 req.IdempotencyKey,
-		"singleValueExtendedProperties": stamp(req.IdempotencyKey),
+		"singleValueExtendedProperties": eventStamps(req.IdempotencyKey, req.GroupKey),
 	}
 	if when.AllDay {
 		body["isAllDay"] = true
@@ -228,6 +229,16 @@ func (c *Client) CreateEvent(ctx context.Context, calendarID string, req packet.
 		return packet.EventCreated{}, err
 	}
 	return e.created(when)
+}
+
+// eventStamps are the private properties a new event carries: its
+// idempotency key, and its group key when the flow gave one.
+func eventStamps(key, group string) []extendedProperty {
+	s := stamp(key)
+	if group != "" {
+		s = append(s, extendedProperty{ID: GroupProperty, Value: group})
+	}
+	return s
 }
 
 // Respond answers an invitation in the owner's name. It refuses without an

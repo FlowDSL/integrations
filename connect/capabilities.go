@@ -35,7 +35,7 @@ const (
 	CapDraft    = "draft"    // mail-draft
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
-	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
+	CapWrite    = "write"    // calendar-create-event, calendar-update-event: always with the owner's approval (create invites the attendees; update refuses events with guests); calendar-find-events: finds only events a flow made, for a flow that changes them
 	CapEvents   = "events"   // calendar-list-events: the owner's own events with titles and guests, never changes them; private events as times only
 	CapOrders   = "orders"   // shop-order-lookup, shop-invoice-lookup: a buyer's own orders, tracking and invoices, never change them
 	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts and the wave-2 reads (shop-shipping-digest, shop-refunds-list, shop-slow-movers, shop-catalog-gaps, shop-coupon-check, shop-carts-left, shop-order-pace) and the wave-3 reads (shop-risky-orders, shop-product-texts, shop-product-images): the owner's own reads, never change anything
@@ -129,6 +129,8 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/calendar-create-event":     {KindCalendar, CapWrite},
 	"flowdsl/calendar-respond":          {KindCalendar, CapSend},
 	"flowdsl/calendar-list-events":      {KindCalendar, CapEvents},
+	"flowdsl/calendar-find-events":      {KindCalendar, CapWrite},
+	"flowdsl/calendar-update-event":     {KindCalendar, CapWrite},
 	"flowdsl/shop-order-lookup":         {KindShop, CapOrders},
 	"flowdsl/shop-orders-review":        {KindShop, CapReports},
 	"flowdsl/shop-stock-low":            {KindShop, CapReports},
