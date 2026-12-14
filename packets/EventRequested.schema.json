@@ -51,6 +51,12 @@
       "type": "string",
       "description": "Email the event came from."
     },
+    "groupKey": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 200,
+      "description": "Optional key shared by events a flow makes together (one trip's flights and hotel). Stamped on the event as a private property, so flowdsl/calendar-find-events can find them."
+    },
     "idempotencyKey": {
       "$ref": "_defs.json#/IdempotencyKey"
     }

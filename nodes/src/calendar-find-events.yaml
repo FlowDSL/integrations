@@ -1,0 +1,42 @@
+# Source for nodes/calendar-find-events.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/calendar-find-events
+name: "Calendar: find a flow's events"
+version: 0.1.0
+summary: Finds the events a flow added with these group keys, so it can change them instead of adding them twice.
+description: >-
+  Reads only events stamped with one of the group keys (the groupKey calendar-create-event was given): events no flow made
+  are never read. At most 50 events per key, earliest first. Each comes with its eventKey (the idempotencyKey it was added
+  with), which calendar-update-event takes. Never returns an event's description or its guests' addresses, only whether it
+  has guests. On Google Calendar an event the owner deleted comes back as removed; Outlook never returns deleted events.
+  It asks for the same permission as calendar-update-event: a flow that finds its events changes them.
+kind: action
+language: go
+icon: calendar-search
+color: "#14B8A6"
+tags: [calendar, events, read]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.CalendarFindEvents
+  supports: [proc, grpc]
+inputs:
+  - name: EventGroupsRequested
+    description: The group keys to look for.
+outputs:
+  - name: EventsFound
+    description: The events found, earliest first.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: Calendar
+      description: The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.
+      x-profile-kind: calendar-account
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    calendarId: { type: string, title: Calendar, description: Leave empty for the default calendar. The one calendar-create-event adds to., x-ui: { order: 1 } }
+published: false
+x-providers:
+  microsoft-365: planned
+  google: planned

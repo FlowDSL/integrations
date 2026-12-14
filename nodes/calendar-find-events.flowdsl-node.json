@@ -1,0 +1,190 @@
+{
+  "id": "flowdsl/calendar-find-events",
+  "name": "Calendar: find a flow's events",
+  "version": "0.1.0",
+  "summary": "Finds the events a flow added with these group keys, so it can change them instead of adding them twice.",
+  "description": "Reads only events stamped with one of the group keys (the groupKey calendar-create-event was given): events no flow made are never read. At most 50 events per key, earliest first. Each comes with its eventKey (the idempotencyKey it was added with), which calendar-update-event takes. Never returns an event's description or its guests' addresses, only whether it has guests. On Google Calendar an event the owner deleted comes back as removed; Outlook never returns deleted events. It asks for the same permission as calendar-update-event: a flow that finds its events changes them.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "calendar-search",
+  "color": "#14B8A6",
+  "tags": [
+    "calendar",
+    "events",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.CalendarFindEvents",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "EventGroupsRequested",
+      "description": "The group keys to look for.",
+      "schema": {
+        "title": "EventGroupsRequested",
+        "description": "The group keys of the events to find: the groupKey a flow gave each event it added (EventApproved.groupKey).",
+        "type": "object",
+        "required": [
+          "groupKeys"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "groupKeys": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "EventsFound",
+      "description": "The events found, earliest first.",
+      "schema": {
+        "title": "EventsFound",
+        "description": "The events a flow made with the group keys asked for, earliest first, at most 50 per key. Only events carrying a group key stamp are read. Never an event's description, never its guests' addresses.",
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "eventId",
+                "eventKey",
+                "groupKey",
+                "title",
+                "start",
+                "end",
+                "allDay",
+                "showAs",
+                "hasGuests"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "eventId": {
+                  "type": "string"
+                },
+                "eventKey": {
+                  "type": "string",
+                  "description": "The event's idempotency stamp: the idempotencyKey it was added with. flowdsl/calendar-update-event finds the event by it."
+                },
+                "groupKey": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "For an all-day event, the first instant of the day after the last day (exclusive)."
+                },
+                "allDay": {
+                  "type": "boolean",
+                  "description": "Whole days: start and end are the first instants of the days in timeZone (UTC when it is empty)."
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "The event's IANA time zone when the provider says it."
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "showAs": {
+                  "type": "string",
+                  "enum": [
+                    "busy",
+                    "free",
+                    "tentative",
+                    "outOfOffice",
+                    "workingElsewhere"
+                  ]
+                },
+                "hasGuests": {
+                  "type": "boolean",
+                  "description": "The event has attendees other than the owner. flowdsl/calendar-update-event refuses to change it."
+                },
+                "removed": {
+                  "type": "boolean",
+                  "description": "The owner deleted the event (Google Calendar keeps deleted events; Outlook never returns them)."
+                },
+                "webLink": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Calendar",
+        "description": "The connected calendar this node reads or writes. The host lists the owner's calendar-account profiles here.",
+        "x-profile-kind": "calendar-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "calendarId": {
+        "type": "string",
+        "title": "Calendar",
+        "description": "Leave empty for the default calendar. The one calendar-create-event adds to.",
+        "x-ui": {
+          "order": 1
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "google": [
+      "https://www.googleapis.com/auth/calendar.events"
+    ],
+    "microsoft-365": [
+      "Calendars.ReadWrite"
+    ]
+  },
+  "x-providers": {
+    "microsoft-365": "planned",
+    "google": "planned"
+  }
+}

@@ -42,6 +42,9 @@ func Set() component.Set {
 		{ID: "flowdsl/calendar-list-events", Input: component.FieldsOf(packet.TimeRange{}), New: build("flowdsl/calendar-list-events")},
 		{ID: "flowdsl/calendar-create-event", Input: component.FieldsOf(packet.EventApproved{}), New: build("flowdsl/calendar-create-event"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "create_event", Change: "event_created"},
+		{ID: "flowdsl/calendar-find-events", Input: component.FieldsOf(packet.EventGroupsRequested{}), New: build("flowdsl/calendar-find-events")},
+		{ID: "flowdsl/calendar-update-event", Input: component.FieldsOf(packet.EventUpdateApproved{}), New: build("flowdsl/calendar-update-event"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "update_event", Change: "event_updated"},
 		{ID: "flowdsl/calendar-respond", Input: component.FieldsOf(packet.EventResponseApproved{}), New: build("flowdsl/calendar-respond"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "respond", Change: "responded"},
 		{ID: "flowdsl/shop-order-lookup", Input: component.FieldsOf(packet.OrderLookupRequested{}), New: build("flowdsl/shop-order-lookup")},
@@ -103,7 +106,7 @@ func Set() component.Set {
 		// never the same key twice with a key column.
 		{ID: "flowdsl/sheets-read-rows", Input: component.FieldsOf(packet.SheetRowsRequested{}), New: build("flowdsl/sheets-read-rows")},
 		{ID: "flowdsl/sheets-append-row", Input: component.FieldsOf(packet.SheetRowRequested{}), New: build("flowdsl/sheets-append-row"),
-			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: component.RequireFields("flowdsl/sheets-append-row", "values")},
+			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: CheckAppendRow},
 	}}
 }
 
