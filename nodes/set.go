@@ -102,7 +102,7 @@ func Set() component.Set {
 		// never the same key twice with a key column.
 		{ID: "flowdsl/sheets-read-rows", Input: component.FieldsOf(packet.SheetRowsRequested{}), New: build("flowdsl/sheets-read-rows")},
 		{ID: "flowdsl/sheets-append-row", Input: component.FieldsOf(packet.SheetRowRequested{}), New: build("flowdsl/sheets-append-row"),
-			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: component.RequireFields("flowdsl/sheets-append-row", "values")},
+			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: CheckAppendRow},
 	}}
 }
 
