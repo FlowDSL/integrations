@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/EventUpdateApproved.schema.json",
+  "title": "EventUpdateApproved",
+  "description": "A change to an event a flow made, after the owner's OK. The event becomes what this says: title, times, location, notes and showAs. Its guests are never touched, and an event with guests is refused. Nothing is ever deleted.",
+  "type": "object",
+  "required": [
+    "eventKey",
+    "title",
+    "start",
+    "end",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "eventKey": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 200,
+      "description": "The event to change: the one whose idempotency stamp (the idempotencyKey it was added with) is this."
+    },
+    "title": {
+      "type": "string"
+    },
+    "start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Start instant. For an all-day event, midnight at the start of the first day in timeZone."
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time",
+      "description": "End instant, after start. For an all-day event, midnight at the start of the day after the last day in timeZone (exclusive)."
+    },
+    "allDay": {
+      "type": "boolean"
+    },
+    "timeZone": {
+      "type": "string",
+      "description": "IANA time zone, e.g. Europe/Warsaw. Required for an all-day event."
+    },
+    "location": {
+      "type": "string",
+      "description": "Replaces the event's place; empty clears it."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Replaces the event's description; empty clears it."
+    },
+    "showAs": {
+      "type": "string",
+      "enum": [
+        "busy",
+        "free"
+      ],
+      "description": "busy (the default) or free: a cancelled booking's event is shown as free."
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

@@ -2,12 +2,13 @@
 # Port schemas come from packets/<name>.schema.json.
 id: flowdsl/calendar-create-event
 name: "Calendar: add event"
-version: 0.3.0
+version: 0.4.0
 summary: Adds an event to the owner's own calendar after their OK, and invites the attendees.
 description: >-
   Every attendee gets an invitation from the owner, so it acts in the owner's name: refuses any packet without an approval.
   Timed events keep their instants in any time zone; all-day events are whole days in timeZone.
   Idempotent per idempotencyKey: a retry returns the first event and invites nobody twice.
+  The event carries its idempotencyKey, and its groupKey when given, as private stamps: flowdsl/calendar-find-events finds a flow's events by groupKey.
 kind: action
 language: go
 icon: calendar-plus

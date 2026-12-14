@@ -15,6 +15,9 @@
         "flowdsl/calendar-create-event": [
           "https://www.googleapis.com/auth/calendar.events"
         ],
+        "flowdsl/calendar-find-events": [
+          "https://www.googleapis.com/auth/calendar.events"
+        ],
         "flowdsl/calendar-freebusy": [
           "https://www.googleapis.com/auth/calendar.freebusy"
         ],
@@ -22,6 +25,9 @@
           "https://www.googleapis.com/auth/calendar.events.readonly"
         ],
         "flowdsl/calendar-respond": [
+          "https://www.googleapis.com/auth/calendar.events"
+        ],
+        "flowdsl/calendar-update-event": [
           "https://www.googleapis.com/auth/calendar.events"
         ],
         "flowdsl/mail-batch": [
@@ -94,6 +100,9 @@
         "flowdsl/calendar-create-event": [
           "Calendars.ReadWrite"
         ],
+        "flowdsl/calendar-find-events": [
+          "Calendars.ReadWrite"
+        ],
         "flowdsl/calendar-freebusy": [
           "Calendars.ReadBasic"
         ],
@@ -101,6 +110,9 @@
           "Calendars.Read"
         ],
         "flowdsl/calendar-respond": [
+          "Calendars.ReadWrite"
+        ],
+        "flowdsl/calendar-update-event": [
           "Calendars.ReadWrite"
         ],
         "flowdsl/mail-batch": [

@@ -14,6 +14,11 @@ import (
 // finds what the first attempt made instead of making it twice.
 const IdempotencyProperty = "String {3d1f0c6a-8f2b-4e5a-9c7d-1b6e2a4f5c80} Name flowdsl.idempotencyKey"
 
+// GroupProperty stamps an event with the flow's groupKey (one trip's
+// flights and hotel), in the same property namespace as
+// IdempotencyProperty, so FindEvents finds the events a flow made together.
+const GroupProperty = "String {3d1f0c6a-8f2b-4e5a-9c7d-1b6e2a4f5c80} Name flowdslGroupKey"
+
 type emailAddress struct {
 	Name    string `json:"name,omitempty"`
 	Address string `json:"address"`
