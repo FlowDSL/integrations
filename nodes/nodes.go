@@ -77,6 +77,7 @@ func New(d Deps) map[string]Handler {
 		&ShopProductTextsUpdate{shopNode{deps: d}}, &ShopImageAltUpdate{shopNode{deps: d}}, &ShopPricesUpdate{shopNode{deps: d}},
 		&BillingInvoices{billingNode: billingNode{deps: d}}, &BillingCustomerFind{billingNode: billingNode{deps: d}},
 		&BillingPaymentsRecent{billingNode: billingNode{deps: d}}, &BillingRefundsList{billingNode: billingNode{deps: d}}, &BillingDisputesOpen{billingNode: billingNode{deps: d}},
+		&BillingPaymentFailures{billingNode: billingNode{deps: d}},
 		&CrmContactFind{crmNode{deps: d}}, &CrmCompanyFind{crmNode: crmNode{deps: d}}, &CrmOpenDeals{crmNode: crmNode{deps: d}},
 		&CrmContactSave{crmNode{deps: d}}, &CrmNoteAdd{crmNode{deps: d}},
 		&SheetsReadRows{deps: d}, &SheetsAppendRow{deps: d},

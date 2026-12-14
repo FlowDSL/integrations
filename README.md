@@ -17,7 +17,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/mail-label` | action | `MailChangeRequested` → `MailChanged` | Label, Outlook category or IMAP keyword |
 | `flowdsl/mail-move` | action | `MailChangeRequested` → `MailChanged` | Move to a folder |
 | `flowdsl/mail-draft` | action | `DraftRequested` → `DraftSaved` | Save a draft. Never sends |
-| `flowdsl/mail-batch` | action | `MailBatchRequested` → `MailBatchDone` | Move (Archive archives), label or save a reply draft for each email of a list, each idempotent under the request's key. Never deletes, never sends |
+| `flowdsl/mail-batch` | action | `MailBatchRequested` → `MailBatchDone` | Move (Archive archives), label or save a reply draft for each email of a list, or save a new draft to one address a flow names (compose), each idempotent under the request's key. Never deletes, never sends |
 | `flowdsl/mail-send` | action | `DraftApproved` → `MailSent` | Send a saved draft, **only with the owner's approval** |
 | `flowdsl/mail-forward` | action | `ForwardApproved` → `MailSent` | Forward, **only with the owner's approval** |
 | `flowdsl/calendar-freebusy` | integration | `TimeRange` → `BusySlots` | Busy times only, never titles or attendees |
@@ -56,6 +56,7 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/billing-customer-find` | integration | `CustomerFindRequested` → `CustomersFound` | The customers with exactly one email address (letter case aside): found, several or not_found. Read-only |
 | `flowdsl/billing-payments-recent` | integration | `PaymentsRequested` → `Payments` | One customer's payments since a time: amount, refunded, status, disputed. No card details. Read-only |
 | `flowdsl/billing-refunds-list` | integration | `BillingPeriodRequested` → `Refunds` | Refunds made in the period, those needing attention, succeeded ones per currency. Never refunds |
+| `flowdsl/billing-payment-failures` | integration | `BillingPeriodRequested` → `PaymentFailures` | Payments that failed (reported once, in the hour of the first failure) and have not succeeded since: why in plain categories, the customer, and a renewal's invoice. Never retries or charges |
 | `flowdsl/billing-disputes-open` | integration | `BillingPeriodRequested` → `OpenDisputes` | Open disputes, soonest answer-by first. Never the evidence. Never answers |
 | `flowdsl/sheets-read-rows` | integration | `SheetRowsRequested` → `SheetRows` | Up to 1,000 rows of one sheet of a spreadsheet the owner picked, as shown (never formulas), header row apart. Read-only |
 | `flowdsl/sheets-append-row` | action | `SheetRowRequested` → `SheetRowAdded` | Adds one row after the sheet's table; text stays text (never a formula); with a key column, never the same key twice. Never changes or deletes a row |
@@ -180,7 +181,7 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `deals` | crm-account | crm-open-deals (read-only) |
 | `contacts-write` | crm-account | crm-contact-save (with approval; never deletes or merges) |
 | `notes-write` | crm-account | crm-note-add (with approval) |
-| `billing` | billing-account | billing-invoices, billing-customer-find, billing-payments-recent, billing-refunds-list, billing-disputes-open (read-only; there is no billing write) |
+| `billing` | billing-account | billing-invoices, billing-customer-find, billing-payments-recent, billing-refunds-list, billing-disputes-open, billing-payment-failures (read-only; there is no billing write) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability; `connect.NodeProviders` names the providers of a node only some run (the chat nodes), and `connect.Implements(provider, node)` checks it.
 - `connect.NeedsFor(nodeIDs...)` gives what a flow's nodes need.

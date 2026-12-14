@@ -1,0 +1,83 @@
+# Source for nodes/billing-payment-failures.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/billing-payment-failures
+name: 'Billing: failed payments'
+version: 0.1.0
+summary: >-
+  Payments that first failed in the period and have not succeeded since: why, in plain words, who, and for a
+  renewal its invoice. Never retries or charges.
+description: >-
+  Reads the failed charges made in the period (Stripe: charge_read; default the last 7 days), one per payment, reported
+  once, in the period of its first failure (a later failed retry is not a new failure), and leaves out a payment that
+  later succeeded (counted as recovered) or has a new attempt still pending. Each carries the
+  amount, when it failed, how many attempts failed, why in plain categories (insufficient funds, expired card, incorrect
+  details, authentication required, card not supported, limit exceeded, try again, declined, review) with Stripe's fixed
+  failure and decline codes, the customer's name, email and preferred languages (customer_read), and for an invoice
+  charged automatically its number, next automatic attempt and payment page link (invoice_read). settleHours moves the
+  period back, so a failure is looked at once a retry has had that long. No card, bank or wallet details, no billing
+  address, no fraud score and no message from the bank or Stripe. Read-only: never creates, changes, refunds, pays,
+  retries, cancels or sends anything.
+kind: integration
+language: go
+icon: credit-card
+color: '#635BFF'
+tags:
+  - billing
+  - payments
+  - owner
+  - read
+  - failed-payments
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.BillingPaymentFailures
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: BillingPeriodRequested
+    description: The period in which a payment first failed; empty uses the node's lookback.
+outputs:
+  - name: PaymentFailures
+    description: The failed payments of the period that have not succeeded since.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Billing account
+      description: >-
+        The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the
+        owner's billing-account profiles here.
+      x-profile-kind: billing-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    lookbackDays:
+      type: integer
+      title: Failures of the last (days)
+      default: 7
+      minimum: 1
+      maximum: 60
+      x-ui:
+        order: 1
+    settleHours:
+      type: integer
+      title: Wait before looking (hours)
+      description: Moves the period back by this much, so a retry has had time to succeed.
+      default: 0
+      minimum: 0
+      maximum: 72
+      x-ui:
+        order: 2
+    maxFailures:
+      type: integer
+      title: At most (failed payments)
+      default: 20
+      minimum: 1
+      maximum: 50
+      x-ui:
+        order: 3
+published: false
+x-providers:
+  stripe: planned
