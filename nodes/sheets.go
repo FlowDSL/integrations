@@ -163,3 +163,32 @@ func (h *SheetsAppendRow) Handle(ctx context.Context, in node.NodeInput) (node.N
 	}
 	return emit("SheetRowAdded", added)
 }
+
+// CheckAppendRow checks a packet as SheetsAppendRow would, without calling
+// Google: values (1 to 100 cells of text, numbers, true/false or null) and,
+// with keyColumn set, a key column after the last value. A host's dry run
+// calls it, so a test fails where the live run would. The idempotencyKey may
+// be missing here: hosts fill it from the step's own key before the live call.
+func CheckAppendRow(s node.Settings, p node.Packet) error {
+	d := p.Data()
+	vals, ok := d["values"].([]any)
+	if !ok {
+		if d["values"] == nil {
+			return node.NewNodeError(node.ErrCodeValidation, "input SheetRowRequested: values is required", nil)
+		}
+		return node.NewNodeError(node.ErrCodeValidation, "input SheetRowRequested: values must be a list", nil)
+	}
+	r := packet.SheetRowRequested{Values: vals}
+	r.IdempotencyKey, _ = d["idempotencyKey"].(string)
+	if r.IdempotencyKey == "" {
+		r.IdempotencyKey = "dry-run-key"
+	}
+	var o sheets.AppendOptions
+	if col, _ := s.GetString("keyColumn"); col != "" {
+		o.KeyColumn = sheets.ColumnNumber(col)
+	}
+	if _, err := sheets.RowFor(r, o); err != nil {
+		return node.NewNodeError(node.ErrCodeValidation, err.Error(), err)
+	}
+	return nil
+}

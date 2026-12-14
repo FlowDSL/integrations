@@ -156,56 +156,12 @@ func (c *Client) AppendRow(ctx context.Context, t Target, r packet.SheetRowReque
 	if err := c.check(t); err != nil {
 		return packet.SheetRowAdded{}, err
 	}
-	if len(r.Values) == 0 || len(r.Values) > MaxAppendValues {
-		return packet.SheetRowAdded{}, &InvalidError{Reason: fmt.Sprintf("a row has 1 to %d values", MaxAppendValues)}
-	}
-	n := len(r.Values)
-	if o.KeyColumn != 0 {
-		if o.KeyColumn < 1 || o.KeyColumn > MaxColumns {
-			return packet.SheetRowAdded{}, &InvalidError{Reason: fmt.Sprintf("key column must be A to %s", Column(MaxColumns))}
-		}
-		if o.KeyColumn <= len(r.Values) {
-			return packet.SheetRowAdded{}, &InvalidError{Reason: fmt.Sprintf("key column %s would overwrite value %d: put it after the last value", Column(o.KeyColumn), o.KeyColumn)}
-		}
-		if r.IdempotencyKey == "" {
-			return packet.SheetRowAdded{}, &InvalidError{Reason: "idempotencyKey is required with a key column"}
-		}
-		n = o.KeyColumn
-	}
-	row := make([]any, n)
-	for i, v := range r.Values {
-		switch x := v.(type) {
-		case nil:
-			row[i] = ""
-		case string:
-			if utf8.RuneCountInString(x) > MaxAppendChars {
-				return packet.SheetRowAdded{}, &InvalidError{Reason: fmt.Sprintf("value %d is longer than %d characters", i+1, MaxAppendChars)}
-			}
-			if !utf8.ValidString(x) {
-				return packet.SheetRowAdded{}, &InvalidError{Reason: fmt.Sprintf("value %d is not valid UTF-8", i+1)}
-			}
-			row[i] = x
-		case bool:
-			row[i] = x
-		case float64:
-			if math.IsNaN(x) || math.IsInf(x, 0) {
-				return packet.SheetRowAdded{}, &InvalidError{Reason: fmt.Sprintf("value %d is not a finite number", i+1)}
-			}
-			row[i] = x
-		case int:
-			row[i] = x
-		case int64:
-			row[i] = x
-		default:
-			return packet.SheetRowAdded{}, &InvalidError{Reason: fmt.Sprintf("value %d must be text, a number, true/false or null", i+1)}
-		}
-	}
-	for i := len(r.Values); i < n; i++ {
-		row[i] = ""
+	row, err := RowFor(r, o)
+	if err != nil {
+		return packet.SheetRowAdded{}, err
 	}
 	out := packet.SheetRowAdded{SpreadsheetID: t.SpreadsheetID, Sheet: t.Sheet}
 	if o.KeyColumn != 0 {
-		row[o.KeyColumn-1] = r.IdempotencyKey
 		col := Column(o.KeyColumn)
 		var keys struct {
 			Values [][]string `json:"values"`
@@ -244,4 +200,62 @@ func (c *Client) AppendRow(ctx context.Context, t Target, r packet.SheetRowReque
 		out.Row = r
 	}
 	return out, nil
+}
+
+// RowFor checks a row as AppendRow would, before any request, and returns
+// the cells it writes: the values from column A (null as an empty cell),
+// then, with a key column, the key in that column. A host's dry run calls it
+// so a test fails where the live run would.
+func RowFor(r packet.SheetRowRequested, o AppendOptions) ([]any, error) {
+	if len(r.Values) == 0 || len(r.Values) > MaxAppendValues {
+		return nil, &InvalidError{Reason: fmt.Sprintf("a row has 1 to %d values", MaxAppendValues)}
+	}
+	n := len(r.Values)
+	if o.KeyColumn != 0 {
+		if o.KeyColumn < 1 || o.KeyColumn > MaxColumns {
+			return nil, &InvalidError{Reason: fmt.Sprintf("key column must be A to %s", Column(MaxColumns))}
+		}
+		if o.KeyColumn <= len(r.Values) {
+			return nil, &InvalidError{Reason: fmt.Sprintf("key column %s would overwrite value %d: put it after the last value", Column(o.KeyColumn), o.KeyColumn)}
+		}
+		if r.IdempotencyKey == "" {
+			return nil, &InvalidError{Reason: "idempotencyKey is required with a key column"}
+		}
+		n = o.KeyColumn
+	}
+	row := make([]any, n)
+	for i, v := range r.Values {
+		switch x := v.(type) {
+		case nil:
+			row[i] = ""
+		case string:
+			if utf8.RuneCountInString(x) > MaxAppendChars {
+				return nil, &InvalidError{Reason: fmt.Sprintf("value %d is longer than %d characters", i+1, MaxAppendChars)}
+			}
+			if !utf8.ValidString(x) {
+				return nil, &InvalidError{Reason: fmt.Sprintf("value %d is not valid UTF-8", i+1)}
+			}
+			row[i] = x
+		case bool:
+			row[i] = x
+		case float64:
+			if math.IsNaN(x) || math.IsInf(x, 0) {
+				return nil, &InvalidError{Reason: fmt.Sprintf("value %d is not a finite number", i+1)}
+			}
+			row[i] = x
+		case int:
+			row[i] = x
+		case int64:
+			row[i] = x
+		default:
+			return nil, &InvalidError{Reason: fmt.Sprintf("value %d must be text, a number, true/false or null", i+1)}
+		}
+	}
+	for i := len(r.Values); i < n; i++ {
+		row[i] = ""
+	}
+	if o.KeyColumn != 0 {
+		row[o.KeyColumn-1] = r.IdempotencyKey
+	}
+	return row, nil
 }

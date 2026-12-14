@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/flowdsl/flowdsl-go/pkg/component"
 	"github.com/flowdsl/flowdsl-go/pkg/node"
 	"github.com/flowdsl/integrations/connect"
 	"github.com/flowdsl/integrations/packet"
@@ -212,5 +213,39 @@ func TestSheetsInitAndErrors(t *testing.T) {
 	_, h = sheetsNode(t, "flowdsl/sheets-read-rows", "", api, nil)
 	if _, err := h.Handle(ctx, node.NewMockInput("SheetRowsRequested", in)); code(err) != node.ErrCodeTemporary {
 		t.Errorf("500: %v", err)
+	}
+}
+
+// The dry-run check accepts what the live step writes (a row of text,
+// numbers and nulls) and refuses what it would refuse, before any request.
+func TestCheckAppendRow(t *testing.T) {
+	idx, err := component.NewIndex(Set())
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, _ := idx.Node("flowdsl/sheets-append-row")
+	key := node.Settings{"keyColumn": "G"}
+	ok := map[string]any{"values": []any{"2026-12-09", "Northwind", 1234.56, nil, "Desk", "https://mail.example/x"}, "idempotencyKey": "rcpt_0123456789abcdef01234567"}
+	if err := n.Check(key, node.NewPacket(ok)); err != nil {
+		t.Fatalf("a valid row: %v", err)
+	}
+	noKey := map[string]any{"values": []any{"a"}}
+	if err := n.Check(key, node.NewPacket(noKey)); err != nil {
+		t.Fatalf("the host fills the key: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		s node.Settings
+		d map[string]any
+	}{
+		"no values":         {nil, map[string]any{}},
+		"values not a list": {nil, map[string]any{"values": "a"}},
+		"empty row":         {nil, map[string]any{"values": []any{}}},
+		"key overwrites":    {node.Settings{"keyColumn": "B"}, map[string]any{"values": []any{"a", "b"}}},
+		"an object cell":    {nil, map[string]any{"values": []any{map[string]any{"x": 1}}}},
+		"a long cell":       {nil, map[string]any{"values": []any{strings.Repeat("x", 5001)}}},
+	} {
+		if err := n.Check(tc.s, node.NewPacket(tc.d)); err == nil {
+			t.Errorf("%s: no error", name)
+		}
 	}
 }
