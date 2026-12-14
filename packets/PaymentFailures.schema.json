@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/PaymentFailures.schema.json",
+  "title": "PaymentFailures",
+  "description": "The payments whose latest attempt failed in the period and that have not succeeded since, newest first, read-only. recovered counts those that failed in the period and then succeeded (not listed). Nothing here retries, charges or sends anything.",
+  "type": "object",
+  "required": ["checkedAt", "livemode", "since", "until", "failures", "recovered", "truncated"],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": { "type": "string", "format": "date-time" },
+    "livemode": { "type": "boolean", "description": "false: the account's test mode or a sandbox." },
+    "since": { "type": "string", "format": "date-time" },
+    "until": { "type": "string", "format": "date-time" },
+    "failures": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["chargeId", "locales", "amount", "failedAt", "attempts", "reason", "renewal"],
+        "additionalProperties": false,
+        "description": "A failed payment as a flow may see it: no card, bank or wallet details, no billing address, no fraud score, no message from the bank or Stripe.",
+        "properties": {
+          "chargeId": { "type": "string", "maxLength": 255, "description": "The latest failed attempt. Stripe: ch_... or py_..." },
+          "paymentIntentId": { "type": "string", "maxLength": 255, "description": "Stripe: pi_..." },
+          "customerId": { "type": "string", "maxLength": 255 },
+          "customerName": { "type": "string", "maxLength": 256, "description": "Text the customer typed: screen it before a model reads it." },
+          "customerEmail": { "type": "string", "maxLength": 320 },
+          "locales": {
+            "type": "array",
+            "maxItems": 3,
+            "items": { "type": "string", "maxLength": 12, "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$" },
+            "description": "The customer's preferred languages as the provider keeps them, first first (Stripe: preferred_locales). Empty when none is set."
+          },
+          "amount": { "$ref": "_defs.json#/Money" },
+          "failedAt": { "type": "string", "format": "date-time" },
+          "attempts": { "type": "integer", "minimum": 1, "description": "Failed attempts on this payment in the period." },
+          "reason": {
+            "type": "string",
+            "enum": ["insufficient_funds", "expired_card", "incorrect_details", "authentication_required", "card_not_supported", "limit_exceeded", "try_again", "declined", "review"],
+            "description": "Why, in plain categories. review: stopped by fraud checks, reported lost or stolen, or stopped by the customer; the owner looks at it, it is not a case for asking the customer to pay again."
+          },
+          "code": { "type": "string", "maxLength": 64, "description": "The provider's failure code (Stripe: failure_code), a fixed word." },
+          "declineCode": { "type": "string", "maxLength": 64, "description": "The bank's decline reason (Stripe: outcome.reason), a fixed word; never one from fraud checks." },
+          "renewal": { "type": "boolean", "description": "A subscription's regular renewal." },
+          "invoiceId": { "type": "string", "maxLength": 255 },
+          "invoiceNumber": { "type": "string", "maxLength": 64 },
+          "nextAttemptAt": { "type": "string", "format": "date-time", "description": "When the provider tries the invoice again on its own." },
+          "link": { "type": "string", "format": "uri", "maxLength": 2048, "description": "The invoice's payment page. Only in a message to this customer, by template, never through a model's text." }
+        }
+      }
+    },
+    "recovered": { "type": "integer", "minimum": 0 },
+    "truncated": { "type": "boolean" }
+  }
+}

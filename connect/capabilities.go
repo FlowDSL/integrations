@@ -59,6 +59,7 @@ const (
 	CapNotesWrite    = "notes-write"    // crm-note-add: always with the owner's approval
 	// CapBilling reads a billing account: billing-invoices,
 	// billing-customer-find, billing-payments-recent, billing-refunds-list,
+	// billing-payment-failures,
 	// billing-disputes-open. There is no billing write: nothing creates,
 	// changes, refunds, pays, cancels or sends anything, so no money moves.
 	CapBilling = "billing"
@@ -144,6 +145,7 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/billing-customer-find":     {KindBilling, CapBilling},
 	"flowdsl/billing-payments-recent":   {KindBilling, CapBilling},
 	"flowdsl/billing-refunds-list":      {KindBilling, CapBilling},
+	"flowdsl/billing-payment-failures":  {KindBilling, CapBilling},
 	"flowdsl/billing-disputes-open":     {KindBilling, CapBilling},
 	"flowdsl/crm-contact-find":          {KindCRM, CapContacts},
 	"flowdsl/crm-company-find":          {KindCRM, CapCompanies},

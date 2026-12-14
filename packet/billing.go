@@ -213,3 +213,72 @@ type OpenDisputes struct {
 	Disputes  []BillingDispute `json:"disputes"`
 	Truncated bool             `json:"truncated"`
 }
+
+// Why a payment failed, in plain categories a flow can word for a customer
+// (PaymentFailure.Reason). The provider's own codes are kept beside it
+// (Code, DeclineCode); this is what a draft is written from.
+const (
+	FailInsufficientFunds = "insufficient_funds"      // not enough money on the card or account
+	FailExpiredCard       = "expired_card"            // the card has expired
+	FailIncorrectDetails  = "incorrect_details"       // a number, date or code was wrong, or the card's details changed
+	FailAuthentication    = "authentication_required" // the bank wants the customer to confirm the payment
+	FailCardNotSupported  = "card_not_supported"      // this card can't be used for this kind of payment or currency
+	FailLimitExceeded     = "limit_exceeded"          // the card's spending or attempt limit was reached
+	FailTryAgain          = "try_again"               // a temporary problem at the bank or the network
+	FailDeclined          = "declined"                // the bank declined and gave no reason that can be shared
+	// FailReview: stopped by fraud checks, reported lost or stolen, or
+	// stopped by the customer. Not a case for a "please pay again" email:
+	// the owner looks at it.
+	FailReview = "review"
+)
+
+// PaymentFailuresRequested is BillingPeriodRequested (since, until): the
+// period in which a payment's latest failed attempt was made.
+
+// PaymentFailure is one payment that failed and has not succeeded since,
+// as a flow may see it. Several failed attempts on one payment are one
+// PaymentFailure (the latest attempt's reason; Attempts counts them).
+type PaymentFailure struct {
+	ChargeID        string `json:"chargeId"`
+	PaymentIntentID string `json:"paymentIntentId,omitempty"`
+	CustomerID      string `json:"customerId,omitempty"`
+	CustomerName    string `json:"customerName,omitempty"`
+	CustomerEmail   string `json:"customerEmail,omitempty"`
+	// Locales are the customer's preferred languages as the provider keeps
+	// them (Stripe: preferred_locales, e.g. "de", "fr-CA"), first first.
+	Locales  []string  `json:"locales"`
+	Amount   Money     `json:"amount"`
+	FailedAt time.Time `json:"failedAt"`
+	// Attempts is the number of failed attempts on this payment in the
+	// period read.
+	Attempts int    `json:"attempts"`
+	Reason   string `json:"reason"`
+	// Code is the provider's failure code (Stripe: failure_code, e.g.
+	// card_declined); DeclineCode the bank's reason (Stripe:
+	// outcome.reason, e.g. insufficient_funds), never a fraud score.
+	Code        string `json:"code,omitempty"`
+	DeclineCode string `json:"declineCode,omitempty"`
+	// Renewal: the payment was a subscription's regular renewal.
+	Renewal       bool       `json:"renewal"`
+	InvoiceID     string     `json:"invoiceId,omitempty"`
+	InvoiceNumber string     `json:"invoiceNumber,omitempty"`
+	NextAttemptAt *time.Time `json:"nextAttemptAt,omitempty"`
+	// Link is the invoice's payment page, when the payment was for an
+	// invoice. As BillingInvoice.Link: only in a message to this customer,
+	// by template, never through a model's text.
+	Link string `json:"link,omitempty"`
+}
+
+// PaymentFailures is billing-payment-failures' answer: the payments whose
+// latest attempt failed in the period and that have not succeeded since,
+// newest first. Recovered counts those that failed in the period and then
+// succeeded (a retry or the customer paying again): they are not listed.
+type PaymentFailures struct {
+	CheckedAt time.Time        `json:"checkedAt"`
+	Livemode  bool             `json:"livemode"`
+	Since     time.Time        `json:"since"`
+	Until     time.Time        `json:"until"`
+	Failures  []PaymentFailure `json:"failures"`
+	Recovered int              `json:"recovered"`
+	Truncated bool             `json:"truncated"`
+}

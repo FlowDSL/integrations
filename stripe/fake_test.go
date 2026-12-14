@@ -174,6 +174,17 @@ func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"object": "search_result", "data": data, "has_more": false})
 		return
 	}
+	// One object by id: GET /v1/<list>/<id>.
+	if parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/"), "/"); len(parts) == 2 && parts[1] != "search" {
+		for _, o := range f.objects["/v1/"+parts[0]] {
+			if o["id"] == parts[1] {
+				json.NewEncoder(w).Encode(o)
+				return
+			}
+		}
+		fail(http.StatusNotFound, "invalid_request_error", "resource_missing")
+		return
+	}
 	all, ok := f.objects[r.URL.Path]
 	if !ok && !strings.Contains("/v1/customers /v1/invoices /v1/charges /v1/refunds /v1/disputes", r.URL.Path) {
 		fail(http.StatusNotFound, "invalid_request_error", "resource_missing")
@@ -214,7 +225,11 @@ func matches(o map[string]any, q url.Values) bool {
 		v := vs[0]
 		switch k {
 		case "limit", "starting_after":
-		case "email", "customer", "status":
+		case "expand[]":
+			if v != "data.payments" {
+				return false
+			}
+		case "email", "customer", "status", "payment_intent":
 			if o[k] != v {
 				return false
 			}

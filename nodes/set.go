@@ -87,6 +87,7 @@ func Set() component.Set {
 		{ID: "flowdsl/billing-payments-recent", Input: component.FieldsOf(packet.PaymentsRequested{}), New: build("flowdsl/billing-payments-recent")},
 		{ID: "flowdsl/billing-refunds-list", Input: component.FieldsOf(packet.BillingPeriodRequested{}), New: build("flowdsl/billing-refunds-list")},
 		{ID: "flowdsl/billing-disputes-open", Input: component.FieldsOf(packet.BillingPeriodRequested{}), New: build("flowdsl/billing-disputes-open")},
+		{ID: "flowdsl/billing-payment-failures", Input: component.FieldsOf(packet.BillingPeriodRequested{}), New: build("flowdsl/billing-payment-failures")},
 		// CRM: three reads, and two writes that change the owner's CRM, so the
 		// runner's gate requires Your OK before them too.
 		{ID: "flowdsl/crm-contact-find", Input: component.FieldsOf(packet.ContactLookupRequested{}), New: build("flowdsl/crm-contact-find")},

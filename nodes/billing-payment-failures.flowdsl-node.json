@@ -1,0 +1,284 @@
+{
+  "id": "flowdsl/billing-payment-failures",
+  "name": "Billing: failed payments",
+  "version": "0.1.0",
+  "summary": "Payments whose latest attempt failed in the period and have not succeeded since: why, in plain words, who, and for a renewal its invoice. Never retries or charges.",
+  "description": "Reads the failed charges made in the period (Stripe: charge_read; default the last 7 days), one per payment, and leaves out a payment that later succeeded (counted as recovered) or has a new attempt still pending. Each carries the amount, when it failed, how many attempts failed, why in plain categories (insufficient funds, expired card, incorrect details, authentication required, card not supported, limit exceeded, try again, declined, review) with Stripe's fixed failure and decline codes, the customer's name, email and preferred languages (customer_read), and for an invoice charged automatically its number, next automatic attempt and payment page link (invoice_read). settleHours moves the period back, so a failure is looked at once a retry has had that long. No card, bank or wallet details, no billing address, no fraud score and no message from the bank or Stripe. Read-only: never creates, changes, refunds, pays, retries, cancels or sends anything.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "credit-card",
+  "color": "#635BFF",
+  "tags": [
+    "billing",
+    "payments",
+    "owner",
+    "read",
+    "failed-payments"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.BillingPaymentFailures",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "BillingPeriodRequested",
+      "description": "The period in which the latest attempt failed; empty uses the node's lookback.",
+      "schema": {
+        "title": "BillingPeriodRequested",
+        "description": "Bounds a read of refunds or disputes by when they were made. Empty: the node's lookback, until now.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: now."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "PaymentFailures",
+      "description": "The failed payments of the period that have not succeeded since.",
+      "schema": {
+        "title": "PaymentFailures",
+        "description": "The payments whose latest attempt failed in the period and that have not succeeded since, newest first, read-only. recovered counts those that failed in the period and then succeeded (not listed). Nothing here retries, charges or sends anything.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "livemode",
+          "since",
+          "until",
+          "failures",
+          "recovered",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "livemode": {
+            "type": "boolean",
+            "description": "false: the account's test mode or a sandbox."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "failures": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "chargeId",
+                "locales",
+                "amount",
+                "failedAt",
+                "attempts",
+                "reason",
+                "renewal"
+              ],
+              "additionalProperties": false,
+              "description": "A failed payment as a flow may see it: no card, bank or wallet details, no billing address, no fraud score, no message from the bank or Stripe.",
+              "properties": {
+                "chargeId": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "The latest failed attempt. Stripe: ch_... or py_..."
+                },
+                "paymentIntentId": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Stripe: pi_..."
+                },
+                "customerId": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "customerName": {
+                  "type": "string",
+                  "maxLength": 256,
+                  "description": "Text the customer typed: screen it before a model reads it."
+                },
+                "customerEmail": {
+                  "type": "string",
+                  "maxLength": 320
+                },
+                "locales": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 12,
+                    "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                  },
+                  "description": "The customer's preferred languages as the provider keeps them, first first (Stripe: preferred_locales). Empty when none is set."
+                },
+                "amount": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "failedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "attempts": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Failed attempts on this payment in the period."
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "insufficient_funds",
+                    "expired_card",
+                    "incorrect_details",
+                    "authentication_required",
+                    "card_not_supported",
+                    "limit_exceeded",
+                    "try_again",
+                    "declined",
+                    "review"
+                  ],
+                  "description": "Why, in plain categories. review: stopped by fraud checks, reported lost or stolen, or stopped by the customer; the owner looks at it, it is not a case for asking the customer to pay again."
+                },
+                "code": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "The provider's failure code (Stripe: failure_code), a fixed word."
+                },
+                "declineCode": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "The bank's decline reason (Stripe: outcome.reason), a fixed word; never one from fraud checks."
+                },
+                "renewal": {
+                  "type": "boolean",
+                  "description": "A subscription's regular renewal."
+                },
+                "invoiceId": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "invoiceNumber": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "nextAttemptAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the provider tries the invoice again on its own."
+                },
+                "link": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 2048,
+                  "description": "The invoice's payment page. Only in a message to this customer, by template, never through a model's text."
+                }
+              }
+            }
+          },
+          "recovered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Billing account",
+        "description": "The connected billing account (Stripe) this node reads, with a read-only restricted key. The host lists the owner's billing-account profiles here.",
+        "x-profile-kind": "billing-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "lookbackDays": {
+        "type": "integer",
+        "title": "Failures of the last (days)",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 60,
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "settleHours": {
+        "type": "integer",
+        "title": "Wait before looking (hours)",
+        "description": "Moves the period back by this much, so a retry has had time to succeed.",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 72,
+        "x-ui": {
+          "order": 2
+        }
+      },
+      "maxFailures": {
+        "type": "integer",
+        "title": "At most (failed payments)",
+        "default": 20,
+        "minimum": 1,
+        "maximum": 50,
+        "x-ui": {
+          "order": 3
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "stripe": "planned"
+  }
+}

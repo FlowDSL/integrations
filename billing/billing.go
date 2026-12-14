@@ -23,6 +23,7 @@ const (
 	MaxPayments  = 50
 	MaxRefunds   = 500
 	MaxDisputes  = 200
+	MaxFailures  = 50
 )
 
 // InvoiceQuery picks invoices. Status is packet.InvoicesOpen,
@@ -58,6 +59,18 @@ type Reader interface {
 	// OpenDisputes returns the disputes made since p.Since that are still
 	// open.
 	OpenDisputes(ctx context.Context, p Period) (list []packet.BillingDispute, truncated bool, err error)
+}
+
+// FailureReader is a Reader that can also list failed payments. It is a
+// separate interface so that a provider (or a host's fake) without it still
+// is a Reader; the node says so when the account's provider lacks it.
+type FailureReader interface {
+	Reader
+	// PaymentFailures returns the payments whose latest failed attempt was
+	// made in the period and that have not succeeded or started again
+	// since, newest first, at most p.Limit; and how many failed in the
+	// period and then succeeded (not listed).
+	PaymentFailures(ctx context.Context, p Period) (list []packet.PaymentFailure, recovered int, truncated bool, err error)
 }
 
 // Opener opens a Reader for a resolved account.
