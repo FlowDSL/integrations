@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/FileSaved.schema.json",
+  "title": "FileSaved",
+  "description": "Where the file was saved; already is true when a retried run found it there with the same content and wrote nothing.",
+  "type": "object",
+  "required": [
+    "path",
+    "size"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Relative to the folder picked when connecting, slash-separated, without . or .. parts."
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "already": {
+      "type": "boolean"
+    }
+  }
+}

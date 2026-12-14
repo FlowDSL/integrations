@@ -1,0 +1,49 @@
+# Source for nodes/file-save.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/file-save
+name: "Files: save a new file"
+version: 0.1.0
+summary: Adds a new file the flow made to the folder the owner picked in the flow's settings. Never replaces a file.
+description: >-
+  Writes a new file named by the packet (a file name, never a path) into the folder set in the flow's settings, which
+  the owner picks when installing the flow, inside the folder picked when connecting. A file already there is never
+  replaced: if it has the same content (a retried run), nothing is written and the answer says already; otherwise the
+  step fails and the file is left as it was. On SFTP the file is written under a temporary name and renamed into place,
+  so no one sees it half-written; on S3 the write is conditional (If-None-Match). At most 1 MiB. Never moves or deletes
+  a file. This is the flow's own output going where the owner said, so it does not wait for an OK; writing anywhere
+  else, or replacing a file, is file-write, which does.
+kind: action
+language: go
+icon: file-plus
+color: "#64748B"
+tags: [files, sftp, s3, write]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.FileSave
+  supports: [proc, grpc]
+inputs:
+  - name: FileSaveRequested
+    description: The new file's name and content.
+outputs:
+  - name: FileSaved
+    description: Where it was saved, or that it was already there.
+settingsSchema:
+  type: object
+  required: [account, folder]
+  properties:
+    account:
+      type: string
+      title: File store
+      description: The connected SFTP server or bucket. It reaches only the folder picked when connecting.
+      x-profile-kind: file-store
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+    folder:
+      type: string
+      title: Save in folder
+      description: "A folder inside the connected one, such as out/reports (no leading /). Empty: the connected folder itself. It must exist."
+      maxLength: 1024
+      x-ui: { order: 1 }
+published: false
+x-providers:
+  sftp: planned
+  s3-storage: planned

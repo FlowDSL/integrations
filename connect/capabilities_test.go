@@ -59,8 +59,23 @@ func TestNeedsForAndCovers(t *testing.T) {
 		t.Errorf("a kind the provider doesn't offer: %v", m)
 	}
 	for name, p := range Providers {
-		if p.Name != name || p.Title == "" || len(p.Offers) == 0 {
+		if p.Name != name || p.Title == "" || len(p.Offers)+len(p.Pending) == 0 {
 			t.Errorf("Providers[%s] is incomplete: %+v", name, p)
+		}
+	}
+}
+
+// File stores are offered only when a host turns them on (WithPending), and
+// then for every file-store word.
+func TestFileStoresArePendingOnly(t *testing.T) {
+	all := []string{CapFileRead, CapList, CapSave, CapWrite}
+	for _, name := range []string{SFTP, S3} {
+		p := Providers[name]
+		if m := p.Covers(KindFileStore, all); !reflect.DeepEqual(m, all) {
+			t.Errorf("%s offers file-store words before a host turns them on: missing = %v", name, m)
+		}
+		if m := p.WithPending().Covers(KindFileStore, all); len(m) != 0 {
+			t.Errorf("%s with pending misses %v", name, m)
 		}
 	}
 }

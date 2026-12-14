@@ -238,3 +238,43 @@ func Public(ip netip.Addr) bool {
 	}
 	return true
 }
+
+// Dialer returns a dialer for a TCP service at an address an owner typed,
+// such as an SFTP server: the same address rule as Client, checked on the
+// address actually dialled after DNS, so a name that resolves to a private,
+// loopback or metadata address is refused (ErrBlockedHost) and DNS
+// rebinding can't reach one. It ignores proxy settings. allowPrivate turns
+// the check off: tests and self-hosted setups only.
+func Dialer(timeout time.Duration, allowPrivate bool) *net.Dialer {
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	d := &net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}
+	if !allowPrivate {
+		d.Control = guard
+	}
+	return d
+}
+
+// ServerHost checks a server's host name or IP address an owner typed (an
+// SFTP server, say) before anything is dialled: a DNS name, or an IP
+// address that is public. Names that only mean something on a local
+// network (localhost, *.localhost, *.local, *.internal) are ErrBlockedHost.
+// It returns the host in lower case. It does not resolve the name: Dialer
+// checks the address it connects to.
+func ServerHost(raw string) (string, error) {
+	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
+	if a, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
+		if a.Zone() != "" || !Public(a) {
+			return "", ErrBlockedHost
+		}
+		return a.String(), nil
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+		return "", ErrBlockedHost
+	}
+	if !hostname(host) {
+		return "", fmt.Errorf("not a host name: %q", raw)
+	}
+	return host, nil
+}

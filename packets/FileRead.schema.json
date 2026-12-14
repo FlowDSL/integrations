@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/FileRead.schema.json",
+  "title": "FileRead",
+  "description": "A file's content, as text or base64.",
+  "type": "object",
+  "required": [
+    "path",
+    "name",
+    "size",
+    "encoding",
+    "content"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Relative to the folder picked when connecting, slash-separated, without . or .. parts."
+    },
+    "name": {
+      "type": "string"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "modifiedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "encoding": {
+      "type": "string",
+      "enum": [
+        "text",
+        "base64"
+      ]
+    },
+    "content": {
+      "type": "string",
+      "maxLength": 1398104,
+      "description": "The file's content: UTF-8 text, or base64 when encoding is base64. At most 1 MiB once decoded."
+    }
+  }
+}

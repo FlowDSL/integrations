@@ -1,0 +1,143 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/file-store.schema.json",
+  "title": "file-store",
+  "description": "Profile kind for a connected file store: a folder on an SFTP server, or a prefix in a bucket on S3-compatible storage. The host keeps the profile encrypted and resolves it for a node at run time; nodes never store it. Every path a node uses is inside root. SFTP: the host pins the server's host key when the owner connects (sftp.Check: the owner confirms the fingerprint, or types the one their provider shows) and refuses any other key afterwards. S3: an access key the owner makes for this bucket.",
+  "type": "object",
+  "required": [
+    "provider",
+    "root"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "sftp",
+        "s3-storage"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "root": {
+      "type": "string",
+      "title": "Folder",
+      "description": "SFTP: the folder on the server (an absolute path, or relative to the account's home folder), as the server resolved it when connecting. S3: a key prefix such as invoices/2026, or empty for the whole bucket.",
+      "maxLength": 1024,
+      "x-ui": {
+        "order": 1
+      }
+    },
+    "host": {
+      "type": "string",
+      "title": "Server",
+      "description": "SFTP: the server's host name or public IP address.",
+      "x-ui": {
+        "order": 2
+      }
+    },
+    "port": {
+      "type": "integer",
+      "title": "Port",
+      "minimum": 1,
+      "maximum": 65535,
+      "default": 22,
+      "x-ui": {
+        "order": 3
+      }
+    },
+    "username": {
+      "type": "string",
+      "title": "User name",
+      "x-ui": {
+        "order": 4
+      }
+    },
+    "password": {
+      "type": "string",
+      "title": "Password",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 5
+      }
+    },
+    "privateKey": {
+      "type": "string",
+      "title": "Private key",
+      "description": "SFTP: an OpenSSH or PEM private key, used instead of (or with) a password.",
+      "x-ui": {
+        "secret": true,
+        "multiline": true,
+        "order": 6
+      }
+    },
+    "passphrase": {
+      "type": "string",
+      "title": "Key passphrase",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 7
+      }
+    },
+    "hostKey": {
+      "type": "string",
+      "title": "Host key",
+      "description": "SFTP: the server's public host key in authorized_keys form, pinned by the host when the owner connected; nobody types it.",
+      "x-ui": {
+        "readOnly": true,
+        "order": 8
+      }
+    },
+    "endpoint": {
+      "type": "string",
+      "title": "Endpoint",
+      "description": "S3: the service's https address, such as https://s3.eu-central-1.amazonaws.com.",
+      "format": "uri",
+      "x-ui": {
+        "order": 9
+      }
+    },
+    "bucket": {
+      "type": "string",
+      "title": "Bucket",
+      "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+      "x-ui": {
+        "order": 10
+      }
+    },
+    "region": {
+      "type": "string",
+      "title": "Region",
+      "description": "S3: the bucket's region (us-east-1 when empty; auto for Cloudflare R2).",
+      "x-ui": {
+        "order": 11
+      }
+    },
+    "pathStyle": {
+      "type": "boolean",
+      "title": "Bucket in the path",
+      "description": "S3: address the bucket as endpoint/bucket instead of bucket.endpoint. Most services other than Amazon S3 need it.",
+      "x-ui": {
+        "order": 12
+      }
+    },
+    "apiKey": {
+      "type": "string",
+      "title": "Access key id",
+      "x-ui": {
+        "order": 13
+      }
+    },
+    "apiSecret": {
+      "type": "string",
+      "title": "Secret access key",
+      "format": "password",
+      "x-ui": {
+        "secret": true,
+        "order": 14
+      }
+    }
+  }
+}

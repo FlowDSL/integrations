@@ -65,6 +65,10 @@ Every node is a standard FlowDSL node manifest, so it shows up in FlowDSL Studio
 | `flowdsl/crm-open-deals` | integration | `OpenDealsRequested` → `OpenDeals` | A contact's deals that are not closed: name, stage, amount, close date. Read-only |
 | `flowdsl/crm-contact-save` | action | `ContactSaveApproved` → `ContactSaved` | Creates a contact, or fills in or changes the fields the owner saw; never clears, deletes or merges. Requires approval |
 | `flowdsl/crm-note-add` | action | `NoteApproved` → `NoteAdded` | Adds a plain-text note to a contact or deal, once (a reference in the note). Requires approval |
+| `flowdsl/file-new` | source | — → `FileAdded` | Each new file in one folder of an SFTP server or S3-compatible bucket, oldest first, once settled (minAgeSec); cursor committed by the host after the runs |
+| `flowdsl/file-read` | action | `FileReadRequested` → `FileRead` | One file inside the connected folder, as text or base64, at most 1 MiB; links and paths leading out are refused. Read-only |
+| `flowdsl/file-save` | action | `FileSaveRequested` → `FileSaved` | Adds a new file the flow made to the folder its settings name; never replaces a file (same content on a retry: already) |
+| `flowdsl/file-write` | action | `FileWriteApproved` → `FileWritten` | Writes a file anywhere in the connected folder, replacing one only when the OK says so. Requires approval |
 
 Manifests: [`nodes/*.flowdsl-node.json`](nodes). Packets: [`packets/*.schema.json`](packets).
 
@@ -149,6 +153,8 @@ draft, err := n.New(h)                   // a fresh handler per placement
 | Slack | [`slack`](slack) | chat (`chat-account`) | — | install (OAuth v2), chat.postMessage, incoming webhooks, auth.revoke, event signatures, and `slack-send`: tested against a fake Slack server; no live workspace test yet |
 | Microsoft Teams | [`msgraph`](msgraph) | chat (`chat-account` on a Microsoft 365 account) | — | joined teams, channels, group chats, posting as the person, and `teams-send`: tested against a fake Graph server; offered with `WithPending` (the host's publisher verification); no live tenant test yet |
 | Google Sheets | [`sheets`](sheets) | — | — | spreadsheet (`spreadsheet-account`, `drive.file`): read rows and add a row, tested against a fake Sheets API; pending (`ProviderInfo.Pending`) until a host turns it on; no live spreadsheet test yet |
+| SFTP server | [`sftp`](sftp) | — | — | file store (`file-store`): list, read, save and write, tested against a real OpenSSH server in a throwaway container; pending until a host turns it on; no live server test yet |
+| S3-compatible storage | [`s3`](s3) | — | — | file store (`file-store`): list, read, save and write, signed with Signature Version 4 (checked against Amazon's published examples), tested against MinIO and rclone's S3 server in throwaway containers; pending until a host turns it on; no test against Amazon S3 or another hosted service yet |
 
 ### Capabilities: one account, many flows
 
@@ -181,6 +187,10 @@ A flow doesn't name a provider. It asks for an account of a **profile kind** wit
 | `deals` | crm-account | crm-open-deals (read-only) |
 | `contacts-write` | crm-account | crm-contact-save (with approval; never deletes or merges) |
 | `notes-write` | crm-account | crm-note-add (with approval) |
+| `list` | file-store | file-new (lists one folder; pending) |
+| `read` | file-store | file-read (read-only; pending) |
+| `save` | file-store | file-save (new files in the folder the flow's settings name, never replaces one; pending) |
+| `write` | file-store | file-write (with approval; may replace a file when the OK says so; pending) |
 | `billing` | billing-account | billing-invoices, billing-customer-find, billing-payments-recent, billing-refunds-list, billing-disputes-open, billing-payment-failures (read-only; there is no billing write) |
 
 - `connect.NodeNeeds` maps each node to its kind and capability; `connect.NodeProviders` names the providers of a node only some run (the chat nodes), and `connect.Implements(provider, node)` checks it.
@@ -349,9 +359,19 @@ The writes a provider may offer, each with its interface (`OrderActions`, `Produ
 
 **`stripe`** registers in [`billing`](billing), the provider-neutral contract for a `billing-account`. Access is a restricted key (`rk_live_…` or `rk_test_…`) the owner makes in their own Stripe Dashboard with Read on Charges, Customers, Disputes and Invoices and None on everything else; it is sent as a Bearer token to api.stripe.com only, with a pinned `Stripe-Version`, never a `Stripe-Account` header. `New` refuses a secret key (`sk_`, it can do everything) and a publishable key (`pk_`) before any request. Stripe gives a key no way to read its own permissions, so `Check` (for the host, before it saves the key) reads one page of each resource and sends `WriteProbes`: empty POSTs that would update objects that can't exist, one per write permission it tests. 403 means no write; 404 means the key may write and it is refused; any other answer refuses the key too (fails closed). Reads are GETs, 100 per page with `starting_after`, capped per node; amounts become decimal text per currency (zero- and three-decimal currencies included) and are never added across currencies. Only the fields in the package's types are decoded: no card or bank details, billing details, addresses, phone numbers, metadata, descriptions, receipt links or dispute evidence. Every answer carries `livemode`. Sources (read 2026-12-13): docs.stripe.com/keys/restricted-api-keys, /keys/permissions-reference, /rate-limits, /api/pagination, /api/errors, /search.
 
+### File stores: SFTP and S3-compatible storage
+
+[`files`](files) is the provider-neutral contract for a `file-store`: a folder the owner picked when connecting (`Account.Root`) on an SFTP server or in a bucket. Every path is relative to it and checked by `files.CleanPath` (no `.`, `..`, empty parts, leading `/`, backslashes or control characters), so nothing a run carries reaches a file outside it. Reads and writes are capped at 1 MiB, a folder with more than 5,000 entries is refused, and there is no move, delete or permission change anywhere in the contract. `files.NewSince` is file-new's cursor (the newest modification time handed out, and the names at that time); `files.Save` makes a write safe to retry (a file already there with the same content is the answer, one with other content is never replaced).
+
+**`sftp`** speaks SFTP only: after the handshake it asks for the `sftp` subsystem and never opens a shell, runs a command or forwards anything. The server's host key is never trusted blindly: `sftp.Check` (for the host, when the owner connects) stops after the key exchange and returns the key's SHA-256 fingerprint to show the owner unless they confirmed or typed one; a key that doesn't match is refused, and once pinned (`Account.HostKey`) any other key is `files.ErrHostKeyChanged`, which wraps `connect.ErrNeedsReconnect`. The server's address goes through `egress.Dialer`. The connected folder is resolved once by the server (realpath), and the folder of every path must resolve inside it, so a symbolic link can't lead out; links themselves are skipped by List and refused by Read and Write. A write goes to a temporary name in the same folder and is renamed into place: a plain SFTP rename never replaces a file (`Create`), and replacing needs the server's `posix-rename@openssh.com` (`Replace`). Password or private key (OpenSSH or PEM, with a passphrase if it has one); keyboard-interactive is not used.
+
+**`s3`** signs each request with AWS Signature Version 4 (its own signer, tested against the examples in Amazon's documentation) and sends it through `egress.Client`. One connection is one bucket and one prefix; path-style or virtual-hosted addressing (path-style always for bucket names with dots). It lists one level (ListObjectsV2 with a delimiter), reads with GET, and writes with PUT, with `If-None-Match: *` for a new file, so an existing object is never replaced unless the write asks to. It never deletes, copies or changes a bucket. Error answers keep S3's code only, never its message.
+
+Both register in `files` from their `init`; a host that needs other options (`AllowPrivateHosts` for a local test stack) registers its own `Opener`. Their tests run against throwaway containers: OpenSSH added to an Alpine image, and an S3 server, MinIO by default or rclone's (`SFTP_TEST_IMAGE`, `S3_TEST_IMAGE`, `S3_TEST_SERVER`; `*_TEST_REQUIRE=1` fails instead of skipping when Docker or the image is missing). Locally they default to a registry mirror; CI pulls public images pinned by digest (plain Alpine, and rclone, since MinIO no longer publishes public images). Every operation on an SFTP server has a time limit (idle reads and writes, the handshake, each operation), and a test with stalling servers checks each one.
+
 ### Egress: addresses an owner typed
 
-[`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved (`magento.ParseStoreURL` first cuts a pasted `/rest/V1`). `imapsmtp` uses the same `egress.Public` ranges.
+[`egress`](egress) is the HTTP client for an address an account owner typed (a WooCommerce shop): HTTPS only; the address actually dialled, after DNS, must be public (no loopback, private, link-local, CGNAT or documentation ranges); no redirects (a `RedirectError` says where it pointed, without its query); no proxy from the environment; a time limit and `ReadBody` with a size limit. `egress.StoreURL` checks a typed address before it is saved (`magento.ParseStoreURL` first cuts a pasted `/rest/V1`). `imapsmtp` uses the same `egress.Public` ranges. For a TCP service (an SFTP server), `egress.ServerHost` checks a typed host before anything is dialled and `egress.Dialer` checks the address it connects to.
 
 ## Connecting accounts (OAuth)
 

@@ -1,0 +1,145 @@
+{
+  "id": "flowdsl/file-new",
+  "name": "Files: new files in a folder",
+  "version": "0.1.0",
+  "summary": "Emits each new file in one folder of a connected SFTP server or S3-compatible bucket.",
+  "description": "Lists one folder (not its subfolders) inside the folder picked when connecting, and emits every regular file whose modification time is after the last one handed out, oldest first. Folders, symbolic links and names a flow can't use are skipped. A file changed less than minAgeSec ago waits for a later poll, so one still being uploaded is not read half-written. A file changed in place counts as new again; a file copied in with an older time kept (scp -p, rsync -t) is not seen. The cursor is returned to the host only after the runs have handled the files, so a crash never loses or repeats one. The first poll emits nothing: a newly connected folder starts from what is there. A folder with more than 5,000 entries is refused rather than listed in part.",
+  "kind": "source",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "folder-open",
+  "color": "#64748B",
+  "tags": [
+    "files",
+    "sftp",
+    "s3",
+    "source",
+    "polling"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.FileNew",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "FileAdded",
+      "description": "One packet per new file, oldest first.",
+      "schema": {
+        "title": "FileAdded",
+        "description": "A file that appeared, or changed, in the folder flowdsl/file-new watches. flowdsl/file-read takes it as it is.",
+        "type": "object",
+        "required": [
+          "path",
+          "name",
+          "size",
+          "modifiedAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Relative to the folder picked when connecting, slash-separated, without . or .. parts."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "File store",
+        "description": "The connected SFTP server or bucket. It reaches only the folder picked when connecting.",
+        "x-profile-kind": "file-store",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "folder": {
+        "type": "string",
+        "title": "Folder",
+        "description": "A folder inside the connected one, such as in/orders (no leading /). Empty: the connected folder itself.",
+        "maxLength": 1024,
+        "default": "",
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "pattern": {
+        "type": "string",
+        "title": "File names",
+        "description": "Only names that match, such as *.csv. Empty: every file.",
+        "maxLength": 255,
+        "default": "",
+        "x-ui": {
+          "order": 2
+        }
+      },
+      "minAgeSec": {
+        "type": "integer",
+        "title": "Wait until unchanged for (seconds)",
+        "default": 60,
+        "minimum": 0,
+        "maximum": 3600,
+        "x-ui": {
+          "order": 3
+        }
+      },
+      "maxFiles": {
+        "type": "integer",
+        "title": "Most files per check",
+        "default": 20,
+        "minimum": 1,
+        "maximum": 100,
+        "x-ui": {
+          "order": 4
+        }
+      },
+      "pollIntervalSec": {
+        "type": "integer",
+        "title": "Check every (seconds)",
+        "default": 300,
+        "minimum": 60,
+        "maximum": 86400,
+        "x-ui": {
+          "order": 5
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "sftp": "planned",
+    "s3-storage": "planned"
+  }
+}

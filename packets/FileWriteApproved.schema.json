@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/FileWriteApproved.schema.json",
+  "title": "FileWriteApproved",
+  "description": "A file to write after the owner's OK, anywhere in the connected folder; replace lets it replace a file already there.",
+  "type": "object",
+  "required": [
+    "path",
+    "content",
+    "approval",
+    "idempotencyKey"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Relative to the folder picked when connecting, slash-separated, without . or .. parts."
+    },
+    "content": {
+      "type": "string",
+      "maxLength": 1398104,
+      "description": "The file's content: UTF-8 text, or base64 when encoding is base64. At most 1 MiB once decoded."
+    },
+    "encoding": {
+      "type": "string",
+      "enum": [
+        "text",
+        "base64"
+      ],
+      "description": "Default text."
+    },
+    "replace": {
+      "type": "boolean",
+      "description": "Replace a file already there. Default false: a file already there is left as it was and the step fails."
+    },
+    "approval": {
+      "$ref": "_defs.json#/Approval"
+    },
+    "idempotencyKey": {
+      "$ref": "_defs.json#/IdempotencyKey"
+    }
+  }
+}

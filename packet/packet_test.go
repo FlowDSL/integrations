@@ -40,6 +40,8 @@ var types = map[string]any{
 	"CompanyLookup": CompanyLookup{}, "OpenDealsRequested": OpenDealsRequested{}, "OpenDeals": OpenDeals{},
 	"ContactSaveApproved": ContactSaveApproved{}, "ContactSaved": ContactSaved{}, "NoteApproved": NoteApproved{}, "NoteAdded": NoteAdded{},
 	"SheetRowsRequested": SheetRowsRequested{}, "SheetRows": SheetRows{}, "SheetRowRequested": SheetRowRequested{}, "SheetRowAdded": SheetRowAdded{},
+	"FileAdded": FileAdded{}, "FileReadRequested": FileReadRequested{}, "FileRead": FileRead{}, "FileSaveRequested": FileSaveRequested{},
+	"FileSaved": FileSaved{}, "FileWriteApproved": FileWriteApproved{}, "FileWritten": FileWritten{},
 }
 
 func TestPacketsMatchSchemas(t *testing.T) {

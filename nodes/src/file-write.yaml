@@ -1,0 +1,41 @@
+# Source for nodes/file-write.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/file-write
+name: "Files: write a file"
+version: 0.1.0
+summary: After the owner's OK, writes a file anywhere in the connected folder, replacing one only when the OK says so.
+description: >-
+  Refuses any packet without the owner's approval and an idempotency key. Writes the file at path, relative to the
+  folder picked when connecting. Without replace, a file already there is left as it was (the same content: already;
+  other content: the step fails). With replace, the file is replaced in one step (SFTP: the server's posix-rename, so a
+  server without it refuses; S3: a plain write). On SFTP the file is written under a temporary name and renamed into
+  place. At most 1 MiB. Never moves or deletes a file.
+kind: action
+language: go
+icon: file-pen
+color: "#64748B"
+tags: [files, sftp, s3, write, approval]
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.FileWrite
+  supports: [proc, grpc]
+inputs:
+  - name: FileWriteApproved
+    description: The path, the content, whether it may replace a file, and the owner's approval.
+outputs:
+  - name: FileWritten
+    description: Where it was written, or that it was already there.
+settingsSchema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      title: File store
+      description: The connected SFTP server or bucket. It reaches only the folder picked when connecting.
+      x-profile-kind: file-store
+      x-manage-profiles-url: /connections
+      x-ui: { order: 0 }
+published: false
+x-providers:
+  sftp: planned
+  s3-storage: planned

@@ -1,0 +1,158 @@
+{
+  "id": "flowdsl/file-write",
+  "name": "Files: write a file",
+  "version": "0.1.0",
+  "summary": "After the owner's OK, writes a file anywhere in the connected folder, replacing one only when the OK says so.",
+  "description": "Refuses any packet without the owner's approval and an idempotency key. Writes the file at path, relative to the folder picked when connecting. Without replace, a file already there is left as it was (the same content: already; other content: the step fails). With replace, the file is replaced in one step (SFTP: the server's posix-rename, so a server without it refuses; S3: a plain write). On SFTP the file is written under a temporary name and renamed into place. At most 1 MiB. Never moves or deletes a file.",
+  "kind": "action",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "file-pen",
+  "color": "#64748B",
+  "tags": [
+    "files",
+    "sftp",
+    "s3",
+    "write",
+    "approval"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.FileWrite",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "FileWriteApproved",
+      "description": "The path, the content, whether it may replace a file, and the owner's approval.",
+      "schema": {
+        "title": "FileWriteApproved",
+        "description": "A file to write after the owner's OK, anywhere in the connected folder; replace lets it replace a file already there.",
+        "type": "object",
+        "required": [
+          "path",
+          "content",
+          "approval",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Relative to the folder picked when connecting, slash-separated, without . or .. parts."
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1398104,
+            "description": "The file's content: UTF-8 text, or base64 when encoding is base64. At most 1 MiB once decoded."
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "text",
+              "base64"
+            ],
+            "description": "Default text."
+          },
+          "replace": {
+            "type": "boolean",
+            "description": "Replace a file already there. Default false: a file already there is left as it was and the step fails."
+          },
+          "approval": {
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "Proof that the account owner approved this send. Nodes that send in the owner's name refuse a packet without it.",
+            "properties": {
+              "by": {
+                "type": "string",
+                "description": "Who approved (user id in the host)."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Host's approval record id."
+              }
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 200,
+            "description": "Stable key for this write, derived by the caller from the run and the item (e.g. installation + message + action). A retry with the same key never repeats the write."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "FileWritten",
+      "description": "Where it was written, or that it was already there.",
+      "schema": {
+        "title": "FileWritten",
+        "description": "What file-write did; already is true when a retried run found the file there with the same content and wrote nothing.",
+        "type": "object",
+        "required": [
+          "path",
+          "size"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Relative to the folder picked when connecting, slash-separated, without . or .. parts."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "already": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "File store",
+        "description": "The connected SFTP server or bucket. It reaches only the folder picked when connecting.",
+        "x-profile-kind": "file-store",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-providers": {
+    "sftp": "planned",
+    "s3-storage": "planned"
+  }
+}

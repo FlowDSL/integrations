@@ -21,7 +21,7 @@ func TestSet(t *testing.T) {
 	}
 	var want []string
 	for id := range New(Deps{}) {
-		if id != "flowdsl/mail-new" {
+		if id != "flowdsl/mail-new" && id != "flowdsl/file-new" {
 			want = append(want, id)
 		}
 	}
