@@ -133,11 +133,11 @@ func runServer() (*server, error) {
 		}
 		time.Sleep(time.Second)
 	}
-	pout, err := exec.Command("docker", "port", name, "22/tcp").Output()
+	hp, err := dockerPort(name, "22/tcp")
 	if err != nil {
 		return nil, err
 	}
-	_, ps, err := net.SplitHostPort(strings.TrimSpace(strings.Split(string(pout), "\n")[0]))
+	_, ps, err := net.SplitHostPort(hp)
 	if err != nil {
 		return nil, err
 	}
@@ -393,4 +393,19 @@ func sortStrings(s []string) []string {
 		}
 	}
 	return out
+}
+
+// dockerPort waits for the container's published host:port (docker port
+// can answer empty for a moment after docker run).
+func dockerPort(name, port string) (string, error) {
+	var last error
+	for i := 0; i < 60; i++ {
+		out, err := exec.Command("docker", "port", name, port).Output()
+		if hp := strings.TrimSpace(strings.Split(string(out), "\n")[0]); err == nil && strings.Contains(hp, ":") {
+			return hp, nil
+		}
+		last = err
+		time.Sleep(500 * time.Millisecond)
+	}
+	return "", fmt.Errorf("docker port %s %s: no address (%v)", name, port, last)
 }

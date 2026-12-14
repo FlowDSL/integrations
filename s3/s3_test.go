@@ -84,11 +84,10 @@ func runMinIO() (*minio, error) {
 		return nil, fmt.Errorf("docker run %s: %v: %s", image, err, bytes.TrimSpace(out))
 	}
 	mStop = func() { _ = exec.Command("docker", "rm", "-f", name).Run() }
-	pout, err := exec.Command("docker", "port", name, "9000/tcp").Output()
+	hp, err := dockerPort(name, "9000/tcp")
 	if err != nil {
 		return nil, err
 	}
-	hp := strings.TrimSpace(strings.Split(string(pout), "\n")[0])
 	mm.endpoint = "http://" + hp
 	deadline := time.Now().Add(2 * time.Minute)
 	for {
@@ -346,4 +345,19 @@ func TestAnswers(t *testing.T) {
 	if _, err := st.Write(context.Background(), "a.txt", []byte("x"), files.Create); !errors.Is(err, files.ErrExists) {
 		t.Errorf("412 = %v", err)
 	}
+}
+
+// dockerPort waits for the container's published host:port (docker port
+// can answer empty for a moment after docker run).
+func dockerPort(name, port string) (string, error) {
+	var last error
+	for i := 0; i < 60; i++ {
+		out, err := exec.Command("docker", "port", name, port).Output()
+		if hp := strings.TrimSpace(strings.Split(string(out), "\n")[0]); err == nil && strings.Contains(hp, ":") {
+			return hp, nil
+		}
+		last = err
+		time.Sleep(500 * time.Millisecond)
+	}
+	return "", fmt.Errorf("docker port %s %s: no address (%v)", name, port, last)
 }
