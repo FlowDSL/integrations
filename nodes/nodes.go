@@ -79,6 +79,7 @@ func New(d Deps) map[string]Handler {
 		&CrmContactFind{crmNode{deps: d}}, &CrmCompanyFind{crmNode: crmNode{deps: d}}, &CrmOpenDeals{crmNode: crmNode{deps: d}},
 		&CrmContactSave{crmNode{deps: d}}, &CrmNoteAdd{crmNode{deps: d}},
 		&SheetsReadRows{deps: d}, &SheetsAppendRow{deps: d},
+		&FileNew{deps: d}, &FileRead{deps: d}, &FileSave{deps: d}, &FileWrite{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {

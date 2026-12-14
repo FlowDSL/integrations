@@ -17,6 +17,10 @@ const (
 	// Picker). A connection of its own, not a grant on the owner's mail or
 	// calendar account, so its token never carries mail or calendar access.
 	KindSpreadsheet = "spreadsheet-account"
+	// KindFileStore is a folder on a file server or in a bucket the owner
+	// picked when connecting (SFTP, S3-compatible storage). Nodes reach only
+	// files inside that folder (connect.Account.Root).
+	KindFileStore = "file-store"
 )
 
 // Capability words. A flow lists the ones it needs on each account
@@ -62,6 +66,17 @@ const (
 	// billing-disputes-open. There is no billing write: nothing creates,
 	// changes, refunds, pays, cancels or sends anything, so no money moves.
 	CapBilling = "billing"
+
+	// File stores (file-store, ADR-022 in coded): each is consented
+	// separately. CapList: file-new lists the picked folder for new files.
+	// CapFileRead: file-read reads one file. CapSave: file-save adds a new
+	// file the flow made to a folder the owner picked in the flow's
+	// settings, never replacing one. CapWrite (shared with calendars):
+	// file-write writes a file the run names, and may replace one, always
+	// with the owner's approval. Nothing moves or deletes a file.
+	CapList     = "list"
+	CapFileRead = "read"
+	CapSave     = "save"
 )
 
 // OAuthKind reports whether accounts of kind are connected by signing in with
@@ -152,6 +167,10 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/crm-note-add":              {KindCRM, CapNotesWrite},
 	"flowdsl/sheets-read-rows":          {KindSpreadsheet, CapRows},
 	"flowdsl/sheets-append-row":         {KindSpreadsheet, CapRowsAppend},
+	"flowdsl/file-new":                  {KindFileStore, CapList},
+	"flowdsl/file-read":                 {KindFileStore, CapFileRead},
+	"flowdsl/file-save":                 {KindFileStore, CapSave},
+	"flowdsl/file-write":                {KindFileStore, CapWrite},
 }
 
 // ProviderInfo is what one provider offers. It is data, so a host can list
@@ -478,6 +497,41 @@ var Providers = map[string]ProviderInfo{
 			"HubSpot has no idempotency key: a note carries a short reference at its end, and the node looks for it on the contact or deal before adding the note again.",
 			"HubSpot allows 100 requests per 10 seconds per key on Free and Starter (190 on Professional and Enterprise) and 5 searches per second per account; above that it answers 429 and the node retries later.",
 			"The CRM account's data stays where HubSpot hosts it (US, EU and other regions); the host reads it from its own region and keeps only what a run needs.",
+		},
+	},
+	// File stores are built and tested against throwaway servers; a host
+	// offers them (WithPending) once its isolated runner and the security
+	// review ADR-022 asks for are done.
+	SFTP: {
+		Name:    SFTP,
+		Title:   "SFTP server",
+		OAuth:   false,
+		Offers:  map[string][]string{},
+		Pending: map[string][]string{KindFileStore: {CapList, CapFileRead, CapSave, CapWrite}},
+		Limits: []string{
+			"SFTP only (file transfer over SSH). No plain FTP, no FTPS, and no shell: the connector asks the server for the sftp subsystem and never runs a command.",
+			"Signs in with a password or a private key. A key with a passphrase needs the passphrase too.",
+			"The server's host key is pinned when the account is connected; the owner can type the fingerprint their provider shows, and a different key is refused. A server that later shows another key stops every run until the owner connects it again.",
+			"Reaches only the folder picked when connecting and the folders inside it. Symbolic links are never followed: a link is skipped when listing and refused when reading or writing.",
+			"New files are found by listing one folder (not its subfolders) and comparing modification times: a file copied in with an older time kept (scp -p, rsync -t) is not seen as new, and a file changed in place counts as new again. A file is picked up once it has not changed for a minute, so one still being uploaded waits.",
+			"Reads and writes at most 1 MiB per file, as text (UTF-8) or base64. A folder with more than 5,000 entries is not listed.",
+			"A file is written under a temporary name and renamed into place; nothing else is ever moved or deleted (a temporary file is removed if its write fails). A new file never replaces one already there; on a server whose rename replaces files (OpenSSH's doesn't), one added at the very same moment could be replaced. Replacing a file on purpose needs OpenSSH's posix-rename.",
+			"The server must be at a public internet address.",
+		},
+	},
+	S3: {
+		Name:    S3,
+		Title:   "S3-compatible storage",
+		OAuth:   false,
+		Offers:  map[string][]string{},
+		Pending: map[string][]string{KindFileStore: {CapList, CapFileRead, CapSave, CapWrite}},
+		Limits: []string{
+			"Built for services that speak the S3 API with version 4 signatures over HTTPS (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO and others); tested against MinIO only so far. One connection reaches one bucket, and only the prefix (folder) picked when connecting.",
+			"Needs an access key the owner makes for this purpose, limited to that bucket (and prefix, where the service allows it): list and read for reading flows, write (PutObject) for flows that save files. A key with more rights is not refused, but nothing ever deletes, copies or changes the bucket's settings.",
+			"New files are found by listing one folder (not its subfolders) and comparing upload times; a file uploaded again counts as new again.",
+			"A new file is written only if no file has that name yet (If-None-Match); a service that ignores that header can replace a file uploaded at the same moment.",
+			"Reads and writes at most 1 MiB per file, as text (UTF-8) or base64. A folder with more than 5,000 files is not listed.",
+			"The service must be at a public internet address, over HTTPS. Redirects are not followed.",
 		},
 	},
 }

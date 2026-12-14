@@ -19,8 +19,8 @@ const Source = "github.com/flowdsl/integrations"
 //	component.Provide[connect.Credentials](h, vault)
 //	idx, _ := component.NewIndex(nodes.Set())
 //
-// MailNew is a source, not a step: the host polls it (see MailNew.Poll), so
-// it is not in the set.
+// MailNew and FileNew are sources, not steps: the host polls them (see
+// MailNew.Poll, FileNew.Poll), so they are not in the set.
 func Set() component.Set {
 	return component.Set{Source: Source, Nodes: []component.Node{
 		{ID: "flowdsl/mail-list-recent", Input: component.FieldsOf(packet.RecentMailRequested{}), New: build("flowdsl/mail-list-recent")},
@@ -103,6 +103,15 @@ func Set() component.Set {
 		{ID: "flowdsl/sheets-read-rows", Input: component.FieldsOf(packet.SheetRowsRequested{}), New: build("flowdsl/sheets-read-rows")},
 		{ID: "flowdsl/sheets-append-row", Input: component.FieldsOf(packet.SheetRowRequested{}), New: build("flowdsl/sheets-append-row"),
 			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: component.RequireFields("flowdsl/sheets-append-row", "values")},
+		{ID: "flowdsl/file-read", Input: component.FieldsOf(packet.FileReadRequested{}), New: build("flowdsl/file-read")},
+		// file-save adds a new file the flow made to the folder its settings
+		// name and never replaces one: the flow's own output, like adding a
+		// row. file-write writes where the run says, and may replace a file:
+		// it acts in the owner's name, behind their OK.
+		{ID: "flowdsl/file-save", Input: component.FieldsOf(packet.FileSaveRequested{}), New: build("flowdsl/file-save"),
+			Effect: component.EffectWrite, DryRunVerb: "save_file", Change: "file_saved", Check: component.RequireFields("flowdsl/file-save", "name", "content")},
+		{ID: "flowdsl/file-write", Input: component.FieldsOf(packet.FileWriteApproved{}), New: build("flowdsl/file-write"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "write_file", Change: "file_written"},
 	}}
 }
 
