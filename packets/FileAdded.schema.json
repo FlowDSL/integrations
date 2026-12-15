@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/FileAdded.schema.json",
+  "title": "FileAdded",
+  "description": "A file that appeared, or changed, in the folder flowdsl/file-new watches. flowdsl/file-read takes it as it is.",
+  "type": "object",
+  "required": [
+    "path",
+    "name",
+    "size",
+    "modifiedAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Relative to the folder picked when connecting, slash-separated, without . or .. parts."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "modifiedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

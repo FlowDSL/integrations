@@ -22,6 +22,7 @@ var types = map[string]any{
 	"MailSent": MailSent{}, "TimeRange": TimeRange{}, "BusySlots": BusySlots{}, "CalendarEvents": CalendarEvents{},
 	"EventRequested": EventRequested{}, "EventApproved": EventApproved{}, "EventCreated": EventCreated{},
 	"EventResponseApproved": EventResponseApproved{}, "EventResponded": EventResponded{},
+	"EventGroupsRequested": EventGroupsRequested{}, "EventsFound": EventsFound{}, "EventUpdateApproved": EventUpdateApproved{}, "EventUpdated": EventUpdated{},
 	"OrderLookupRequested": OrderLookupRequested{}, "OrderLookup": OrderLookup{},
 	"ShopReportRequested": ShopReportRequested{}, "OrdersToReview": OrdersToReview{}, "LowStock": LowStock{},
 	"SalesSummary": SalesSummary{}, "ReturnsToReview": ReturnsToReview{}, "CompanyAccounts": CompanyAccounts{},
@@ -38,11 +39,13 @@ var types = map[string]any{
 	"AccountingPaymentsRequested": AccountingPaymentsRequested{}, "AccountingPayments": AccountingPayments{},
 	// Billing reads (billing.go).
 	"InvoicesRequested": InvoicesRequested{}, "Invoices": Invoices{}, "CustomerFindRequested": CustomerFindRequested{}, "CustomersFound": CustomersFound{},
-	"PaymentsRequested": PaymentsRequested{}, "Payments": Payments{}, "BillingPeriodRequested": BillingPeriodRequested{}, "Refunds": Refunds{}, "OpenDisputes": OpenDisputes{},
+	"PaymentsRequested": PaymentsRequested{}, "Payments": Payments{}, "BillingPeriodRequested": BillingPeriodRequested{}, "Refunds": Refunds{}, "OpenDisputes": OpenDisputes{}, "PaymentFailures": PaymentFailures{},
 	"ContactLookupRequested": ContactLookupRequested{}, "ContactLookup": ContactLookup{}, "CompanyLookupRequested": CompanyLookupRequested{},
 	"CompanyLookup": CompanyLookup{}, "OpenDealsRequested": OpenDealsRequested{}, "OpenDeals": OpenDeals{},
 	"ContactSaveApproved": ContactSaveApproved{}, "ContactSaved": ContactSaved{}, "NoteApproved": NoteApproved{}, "NoteAdded": NoteAdded{},
 	"SheetRowsRequested": SheetRowsRequested{}, "SheetRows": SheetRows{}, "SheetRowRequested": SheetRowRequested{}, "SheetRowAdded": SheetRowAdded{},
+	"FileAdded": FileAdded{}, "FileReadRequested": FileReadRequested{}, "FileRead": FileRead{}, "FileSaveRequested": FileSaveRequested{},
+	"FileSaved": FileSaved{}, "FileWriteApproved": FileWriteApproved{}, "FileWritten": FileWritten{},
 }
 
 func TestPacketsMatchSchemas(t *testing.T) {

@@ -38,6 +38,9 @@
           },
           "code": {
             "type": "string"
+          },
+          "ref": {
+            "type": "string"
           }
         }
       }

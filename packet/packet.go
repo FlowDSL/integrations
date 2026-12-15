@@ -81,15 +81,23 @@ type MailBatchRequested struct {
 }
 
 // MailBatchChange is one change: move the email to a folder ("Archive"
-// archives it), label it, or save a reply draft in its thread. A change may
+// archives it), label it, save a reply draft in its thread, or save a new
+// draft to one address (compose). A change may
 // carry fields of its own for the flow (a line the person read); mail-batch
 // ignores them.
 type MailBatchChange struct {
-	MessageID string `json:"messageId"`
-	Op        string `json:"op"` // move · label · draft
+	MessageID string `json:"messageId,omitempty"`
+	Op        string `json:"op"` // move · label · draft · compose
 	Folder    string `json:"folder,omitempty"`
 	Label     string `json:"label,omitempty"`
 	BodyText  string `json:"bodyText,omitempty"`
+	// compose: a new draft (not a reply) to one address, with a subject.
+	// Ref is the flow's own id for it (a payment, an invoice), which makes
+	// its idempotency key: a retried batch finds the draft again.
+	To      string `json:"to,omitempty"`
+	ToName  string `json:"toName,omitempty"`
+	Subject string `json:"subject,omitempty"`
+	Ref     string `json:"ref,omitempty"`
 }
 
 // UnmarshalJSON reads a change and ignores fields it doesn't know (a change
@@ -115,6 +123,7 @@ type MailBatchDone struct {
 
 type MailBatchFailed struct {
 	MessageID string `json:"messageId"`
+	Ref       string `json:"ref,omitempty"`
 	Op        string `json:"op"`
 	Code      string `json:"code"`
 }
@@ -280,7 +289,11 @@ type EventRequested struct {
 	Attendees       []Address `json:"attendees,omitempty"`
 	Notes           string    `json:"notes,omitempty"`
 	SourceMessageID string    `json:"sourceMessageId,omitempty"`
-	IdempotencyKey  string    `json:"idempotencyKey"`
+	// GroupKey is an optional key shared by events a flow makes together
+	// (one trip's flights and hotel); stamped on the event so
+	// flowdsl/calendar-find-events can find them. 8–200 chars when set.
+	GroupKey       string `json:"groupKey,omitempty"`
+	IdempotencyKey string `json:"idempotencyKey"`
 }
 
 // EventApproved is an EventRequested with the owner's approval: what
@@ -295,8 +308,10 @@ type EventApproved struct {
 	Attendees       []Address `json:"attendees,omitempty"`
 	Notes           string    `json:"notes,omitempty"`
 	SourceMessageID string    `json:"sourceMessageId,omitempty"`
-	Approval        Approval  `json:"approval"`
-	IdempotencyKey  string    `json:"idempotencyKey"`
+	// GroupKey: see EventRequested.
+	GroupKey       string   `json:"groupKey,omitempty"`
+	Approval       Approval `json:"approval"`
+	IdempotencyKey string   `json:"idempotencyKey"`
 }
 
 type EventCreated struct {
@@ -306,6 +321,79 @@ type EventCreated struct {
 	AllDay  bool      `json:"allDay,omitempty"`
 	WebLink string    `json:"webLink,omitempty"`
 	Invited []string  `json:"invited,omitempty"`
+}
+
+// EventGroupsRequested asks flowdsl/calendar-find-events for the events a
+// flow made with these group keys (EventApproved.groupKey).
+type EventGroupsRequested struct {
+	GroupKeys []string `json:"groupKeys"`
+}
+
+// FoundEvent is one event a flow made, found by its group key. Never its
+// description, never its guests' addresses.
+type FoundEvent struct {
+	EventID string `json:"eventId"`
+	// EventKey is the event's idempotency stamp: the idempotencyKey it was
+	// created with. flowdsl/calendar-update-event finds the event by it.
+	EventKey string `json:"eventKey"`
+	GroupKey string `json:"groupKey"`
+	Title    string `json:"title"`
+	// Start and End are instants. For an all-day event they are the first
+	// instants of its first day and of the day after its last day, in
+	// TimeZone (UTC when TimeZone is empty).
+	Start  time.Time `json:"start"`
+	End    time.Time `json:"end"`
+	AllDay bool      `json:"allDay"`
+	// TimeZone is the event's IANA zone when the provider says it, else "".
+	TimeZone string `json:"timeZone,omitempty"`
+	Location string `json:"location,omitempty"`
+	// ShowAs: busy, free, tentative, outOfOffice or workingElsewhere.
+	ShowAs string `json:"showAs"`
+	// HasGuests: the event has attendees other than the owner.
+	// flowdsl/calendar-update-event refuses to change it.
+	HasGuests bool `json:"hasGuests"`
+	// Removed: the owner deleted the event (Google keeps deleted events;
+	// Graph never reports them).
+	Removed bool   `json:"removed,omitempty"`
+	WebLink string `json:"webLink,omitempty"`
+}
+
+// EventsFound is what flowdsl/calendar-find-events returns, earliest first.
+type EventsFound struct {
+	Events []FoundEvent `json:"events"`
+}
+
+// EventUpdateApproved is a change to an event a flow made, with the owner's
+// approval: what flowdsl/calendar-update-event takes. The event becomes
+// what the packet says (title, times, location, notes, showAs); its guests
+// are never touched, and an event with guests is refused.
+type EventUpdateApproved struct {
+	// EventKey names the event: the one whose idempotency stamp it is.
+	EventKey string    `json:"eventKey"`
+	Title    string    `json:"title"`
+	Start    time.Time `json:"start"`
+	End      time.Time `json:"end"`
+	AllDay   bool      `json:"allDay,omitempty"`
+	TimeZone string    `json:"timeZone,omitempty"`
+	Location string    `json:"location,omitempty"`
+	// Notes replace the event's description; empty clears it.
+	Notes string `json:"notes,omitempty"`
+	// ShowAs is busy (the default) or free.
+	ShowAs         string   `json:"showAs,omitempty"`
+	Approval       Approval `json:"approval"`
+	IdempotencyKey string   `json:"idempotencyKey"`
+}
+
+// EventUpdated is what flowdsl/calendar-update-event did. Updated is false
+// when no event carries the stamp (or the owner deleted it): nothing was
+// changed, and Start, End and WebLink are empty.
+type EventUpdated struct {
+	EventID string     `json:"eventId,omitempty"`
+	Updated bool       `json:"updated"`
+	Start   *time.Time `json:"start,omitempty"`
+	End     *time.Time `json:"end,omitempty"`
+	AllDay  bool       `json:"allDay,omitempty"`
+	WebLink string     `json:"webLink,omitempty"`
 }
 
 type EventResponseApproved struct {

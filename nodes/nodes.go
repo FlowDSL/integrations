@@ -64,6 +64,7 @@ func New(d Deps) map[string]Handler {
 		&MailNew{deps: d}, &MailListRecent{deps: d}, &MailList{deps: d}, &MailBatch{deps: d}, &MailGetThread{deps: d}, &MailLabel{mailChange{deps: d}}, &MailMove{mailChange{deps: d}},
 		&MailDraft{deps: d}, &MailSend{deps: d}, &MailForward{deps: d},
 		&CalendarFreeBusy{deps: d}, &CalendarCreateEvent{deps: d}, &CalendarRespond{deps: d}, &CalendarListEvents{deps: d},
+		&CalendarFindEvents{deps: d}, &CalendarUpdateEvent{deps: d},
 		&ShopOrderLookup{deps: d},
 		&ShopOrdersReview{reportNode: reportNode{deps: d}}, &ShopStockLow{reportNode: reportNode{deps: d}},
 		&ShopSalesSummary{reportNode{deps: d}}, &ShopReturnsList{reportNode{deps: d}}, &ShopCompanyAccounts{reportNode{deps: d}},
@@ -76,11 +77,13 @@ func New(d Deps) map[string]Handler {
 		&ShopProductTextsUpdate{shopNode{deps: d}}, &ShopImageAltUpdate{shopNode{deps: d}}, &ShopPricesUpdate{shopNode{deps: d}},
 		&BillingInvoices{billingNode: billingNode{deps: d}}, &BillingCustomerFind{billingNode: billingNode{deps: d}},
 		&BillingPaymentsRecent{billingNode: billingNode{deps: d}}, &BillingRefundsList{billingNode: billingNode{deps: d}}, &BillingDisputesOpen{billingNode: billingNode{deps: d}},
+		&BillingPaymentFailures{billingNode: billingNode{deps: d}},
 		&CrmContactFind{crmNode{deps: d}}, &CrmCompanyFind{crmNode: crmNode{deps: d}}, &CrmOpenDeals{crmNode: crmNode{deps: d}},
 		&CrmContactSave{crmNode{deps: d}}, &CrmNoteAdd{crmNode{deps: d}},
 		&SheetsReadRows{deps: d}, &SheetsAppendRow{deps: d},
 		&AccountingInvoices{accountingNode: accountingNode{deps: d}}, &AccountingBills{accountingNode: accountingNode{deps: d}},
 		&AccountingContactFind{accountingNode: accountingNode{deps: d}}, &AccountingPayments{accountingNode: accountingNode{deps: d}},
+		&FileNew{deps: d}, &FileRead{deps: d}, &FileSave{deps: d}, &FileWrite{deps: d},
 	}
 	out := make(map[string]Handler, len(hs))
 	for _, h := range hs {

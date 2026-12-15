@@ -21,6 +21,10 @@ const (
 	// sales invoices, bills, contacts and payments (Xero). Connected by
 	// signing in with the provider; one connection reads one organisation.
 	KindAccounting = "accounting-account"
+	// KindFileStore is a folder on a file server or in a bucket the owner
+	// picked when connecting (SFTP, S3-compatible storage). Nodes reach only
+	// files inside that folder (connect.Account.Root).
+	KindFileStore = "file-store"
 )
 
 // Capability words. A flow lists the ones it needs on each account
@@ -35,7 +39,7 @@ const (
 	CapDraft    = "draft"    // mail-draft
 	CapSend     = "send"     // mail-send, mail-forward, calendar-respond: always with the owner's approval
 	CapFreeBusy = "freebusy" // calendar-freebusy
-	CapWrite    = "write"    // calendar-create-event: always with the owner's approval; invites the attendees
+	CapWrite    = "write"    // calendar-create-event, calendar-update-event: always with the owner's approval (create invites the attendees; update refuses events with guests); calendar-find-events: finds only events a flow made, for a flow that changes them
 	CapEvents   = "events"   // calendar-list-events: the owner's own events with titles and guests, never changes them; private events as times only
 	CapOrders   = "orders"   // shop-order-lookup, shop-invoice-lookup: a buyer's own orders, tracking and invoices, never change them
 	CapReports  = "reports"  // shop-orders-review, shop-stock-low, shop-sales-summary, shop-returns-list, shop-company-accounts and the wave-2 reads (shop-shipping-digest, shop-refunds-list, shop-slow-movers, shop-catalog-gaps, shop-coupon-check, shop-carts-left, shop-order-pace) and the wave-3 reads (shop-risky-orders, shop-product-texts, shop-product-images): the owner's own reads, never change anything
@@ -63,6 +67,7 @@ const (
 	CapNotesWrite    = "notes-write"    // crm-note-add: always with the owner's approval
 	// CapBilling reads a billing account: billing-invoices,
 	// billing-customer-find, billing-payments-recent, billing-refunds-list,
+	// billing-payment-failures,
 	// billing-disputes-open. There is no billing write: nothing creates,
 	// changes, refunds, pays, cancels or sends anything, so no money moves.
 	CapBilling = "billing"
@@ -74,6 +79,17 @@ const (
 	CapInvoices = "invoices" // accounting-invoices: sales invoices, with the customer's email
 	CapBills    = "bills"    // accounting-bills: bills to pay
 	CapPayments = "payments" // accounting-payments: payments received or made
+
+	// File stores (file-store, ADR-022 in coded): each is consented
+	// separately. CapList: file-new lists the picked folder for new files.
+	// CapFileRead: file-read reads one file. CapSave: file-save adds a new
+	// file the flow made to a folder the owner picked in the flow's
+	// settings, never replacing one. CapWrite (shared with calendars):
+	// file-write writes a file the run names, and may replace one, always
+	// with the owner's approval. Nothing moves or deletes a file.
+	CapList     = "list"
+	CapFileRead = "read"
+	CapSave     = "save"
 )
 
 // OAuthKind reports whether accounts of kind are connected by signing in with
@@ -126,6 +142,8 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/calendar-create-event":     {KindCalendar, CapWrite},
 	"flowdsl/calendar-respond":          {KindCalendar, CapSend},
 	"flowdsl/calendar-list-events":      {KindCalendar, CapEvents},
+	"flowdsl/calendar-find-events":      {KindCalendar, CapWrite},
+	"flowdsl/calendar-update-event":     {KindCalendar, CapWrite},
 	"flowdsl/shop-order-lookup":         {KindShop, CapOrders},
 	"flowdsl/shop-orders-review":        {KindShop, CapReports},
 	"flowdsl/shop-stock-low":            {KindShop, CapReports},
@@ -156,6 +174,7 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/billing-customer-find":     {KindBilling, CapBilling},
 	"flowdsl/billing-payments-recent":   {KindBilling, CapBilling},
 	"flowdsl/billing-refunds-list":      {KindBilling, CapBilling},
+	"flowdsl/billing-payment-failures":  {KindBilling, CapBilling},
 	"flowdsl/billing-disputes-open":     {KindBilling, CapBilling},
 	"flowdsl/crm-contact-find":          {KindCRM, CapContacts},
 	"flowdsl/crm-company-find":          {KindCRM, CapCompanies},
@@ -168,6 +187,10 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/accounting-bills":          {KindAccounting, CapBills},
 	"flowdsl/accounting-contact-find":   {KindAccounting, CapContacts},
 	"flowdsl/accounting-payments":       {KindAccounting, CapPayments},
+	"flowdsl/file-new":                  {KindFileStore, CapList},
+	"flowdsl/file-read":                 {KindFileStore, CapFileRead},
+	"flowdsl/file-save":                 {KindFileStore, CapSave},
+	"flowdsl/file-write":                {KindFileStore, CapWrite},
 }
 
 // ProviderInfo is what one provider offers. It is data, so a host can list
@@ -512,6 +535,41 @@ var Providers = map[string]ProviderInfo{
 			"Xero allows 60 requests a minute, 5 at a time and 5,000 a day per organisation (1,000 a day on Xero's Starter plan for the app). Over a minute's limit Xero answers 429 and the step is retried later; once the day's requests are used, the organisation's steps fail until Xero's day resets.",
 			"A connection no automation uses for 60 days expires at Xero (its refresh token lapses) and needs connecting again.",
 			"Xero keeps the books in the United States whatever region the host is in; the host reads them from its own region and keeps only what a run needs.",
+		},
+	},
+	// File stores are built and tested against throwaway servers; a host
+	// offers them (WithPending) once its isolated runner and the security
+	// review ADR-022 asks for are done.
+	SFTP: {
+		Name:    SFTP,
+		Title:   "SFTP server",
+		OAuth:   false,
+		Offers:  map[string][]string{},
+		Pending: map[string][]string{KindFileStore: {CapList, CapFileRead, CapSave, CapWrite}},
+		Limits: []string{
+			"SFTP only (file transfer over SSH). No plain FTP, no FTPS, and no shell: the connector asks the server for the sftp subsystem and never runs a command.",
+			"Signs in with a password or a private key. A key with a passphrase needs the passphrase too.",
+			"The server's host key is pinned when the account is connected; the owner can type the fingerprint their provider shows, and a different key is refused. A server that later shows another key stops every run until the owner connects it again.",
+			"Reaches only the folder picked when connecting and the folders inside it. Symbolic links are never followed: a link is skipped when listing and refused when reading or writing.",
+			"New files are found by listing one folder (not its subfolders) and comparing modification times: a file copied in with an older time kept (scp -p, rsync -t) is not seen as new, and a file changed in place counts as new again. A file is picked up once it has not changed for a minute, so one still being uploaded waits.",
+			"Reads and writes at most 1 MiB per file, as text (UTF-8) or base64. A folder with more than 5,000 entries is not listed.",
+			"A file is written under a temporary name and renamed into place; nothing else is ever moved or deleted (a temporary file is removed if its write fails). A new file never replaces one already there; on a server whose rename replaces files (OpenSSH's doesn't), one added at the very same moment could be replaced. Replacing a file on purpose needs OpenSSH's posix-rename.",
+			"The server must be at a public internet address.",
+		},
+	},
+	S3: {
+		Name:    S3,
+		Title:   "S3-compatible storage",
+		OAuth:   false,
+		Offers:  map[string][]string{},
+		Pending: map[string][]string{KindFileStore: {CapList, CapFileRead, CapSave, CapWrite}},
+		Limits: []string{
+			"Built for services that speak the S3 API with version 4 signatures over HTTPS (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO and others); tested against MinIO and rclone's S3 server only so far. One connection reaches one bucket, and only the prefix (folder) picked when connecting.",
+			"Needs an access key the owner makes for this purpose, limited to that bucket (and prefix, where the service allows it): list and read for reading flows, write (PutObject) for flows that save files. A key with more rights is not refused, but nothing ever deletes, copies or changes the bucket's settings.",
+			"New files are found by listing one folder (not its subfolders) and comparing upload times; a file uploaded again counts as new again.",
+			"A new file is written only if no file has that name yet: coded checks first, and sends If-None-Match too. A service that ignores that header (rclone's S3 server does) can replace a file uploaded at the very same moment.",
+			"Reads and writes at most 1 MiB per file, as text (UTF-8) or base64. A folder with more than 5,000 files is not listed.",
+			"The service must be at a public internet address, over HTTPS. Redirects are not followed.",
 		},
 	},
 }

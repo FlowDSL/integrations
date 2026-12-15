@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowdsl.com/schemas/integrations/v0/MailBatchRequested.schema.json",
   "title": "MailBatchRequested",
-  "description": "A list of changes to the owner's mailbox, applied in order: move (Archive archives), label, or save a reply draft. Never deletes and never sends.",
+  "description": "A list of changes to the owner's mailbox, applied in order: move (Archive archives), label, save a reply draft, or save a new draft to one address (compose). Never deletes and never sends.",
   "type": "object",
   "required": [
     "changes",
@@ -16,20 +16,21 @@
       "items": {
         "type": "object",
         "required": [
-          "messageId",
           "op"
         ],
         "description": "One change. Other fields (a line the person read) are allowed and ignored.",
         "properties": {
           "messageId": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The email changed. Every op but compose."
           },
           "op": {
             "enum": [
               "move",
               "label",
-              "draft"
+              "draft",
+              "compose"
             ]
           },
           "folder": {
@@ -43,7 +44,27 @@
           "bodyText": {
             "type": "string",
             "maxLength": 20000,
-            "description": "draft: the reply's text, saved as a draft in the email's thread."
+            "description": "draft: the reply's text, saved as a draft in the email's thread. compose: the new draft's text."
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "compose: the one address the new draft is to."
+          },
+          "toName": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "compose: the name shown with it."
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "compose: the subject, one line."
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "compose: the flow's own id for the draft (a payment, an invoice); its idempotency key."
           }
         }
       }

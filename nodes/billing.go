@@ -332,3 +332,62 @@ func (h *BillingDisputesOpen) Handle(ctx context.Context, in node.NodeInput) (no
 	}
 	return emit("OpenDisputes", packet.OpenDisputes{CheckedAt: clock().UTC(), Livemode: r.Livemode(), Since: since, Disputes: list, Truncated: truncated})
 }
+
+// BillingPaymentFailures is flowdsl/billing-payment-failures:
+// BillingPeriodRequested → PaymentFailures. The payments whose latest
+// attempt failed in the period and have not succeeded since, with why in
+// plain categories, the customer's name, email and languages, and for a
+// renewal its invoice. It never retries, charges or sends anything.
+type BillingPaymentFailures struct {
+	billingNode
+	lookback time.Duration
+	settle   time.Duration
+	max      int
+}
+
+func (*BillingPaymentFailures) NodeID() string      { return "flowdsl/billing-payment-failures" }
+func (*BillingPaymentFailures) OperationID() string { return "billing_payment_failures" }
+
+func (h *BillingPaymentFailures) Init(s node.Settings) (err error) {
+	days, err := intSetting(s, "lookbackDays", 7, 1, 60)
+	if err != nil {
+		return err
+	}
+	h.lookback = time.Duration(days) * day
+	hours, err := intSetting(s, "settleHours", 0, 0, 72)
+	if err != nil {
+		return err
+	}
+	h.settle = time.Duration(hours) * time.Hour
+	if h.max, err = intSetting(s, "maxFailures", 20, 1, billing.MaxFailures); err != nil {
+		return err
+	}
+	h.account, err = account(s)
+	return err
+}
+
+func (h *BillingPaymentFailures) Handle(ctx context.Context, in node.NodeInput) (node.NodeOutput, error) {
+	since, until, err := h.period(in, h.lookback)
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	// settleHours moves the whole period back, so a failure is looked at
+	// once, when it is that old, and a retry has had that long to succeed.
+	since, until = since.Add(-h.settle), until.Add(-h.settle)
+	r, err := h.open(ctx)
+	if err != nil {
+		return node.NodeOutput{}, err
+	}
+	fr, ok := r.(billing.FailureReader)
+	if !ok {
+		return node.NodeOutput{}, node.NewNodeError(node.ErrCodePermanent, "this billing account's provider can't list failed payments", nil)
+	}
+	list, recovered, truncated, err := fr.PaymentFailures(ctx, billing.Period{Since: since, Until: until, Limit: h.max})
+	if err != nil {
+		return node.NodeOutput{}, h.fail(ctx, err)
+	}
+	if list == nil {
+		list = []packet.PaymentFailure{}
+	}
+	return emit("PaymentFailures", packet.PaymentFailures{CheckedAt: clock().UTC(), Livemode: r.Livemode(), Since: since, Until: until, Failures: list, Recovered: recovered, Truncated: truncated})
+}

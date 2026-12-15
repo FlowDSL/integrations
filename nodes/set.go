@@ -19,8 +19,8 @@ const Source = "github.com/flowdsl/integrations"
 //	component.Provide[connect.Credentials](h, vault)
 //	idx, _ := component.NewIndex(nodes.Set())
 //
-// MailNew is a source, not a step: the host polls it (see MailNew.Poll), so
-// it is not in the set.
+// MailNew and FileNew are sources, not steps: the host polls them (see
+// MailNew.Poll, FileNew.Poll), so they are not in the set.
 func Set() component.Set {
 	return component.Set{Source: Source, Nodes: []component.Node{
 		{ID: "flowdsl/mail-list-recent", Input: component.FieldsOf(packet.RecentMailRequested{}), New: build("flowdsl/mail-list-recent")},
@@ -42,6 +42,9 @@ func Set() component.Set {
 		{ID: "flowdsl/calendar-list-events", Input: component.FieldsOf(packet.TimeRange{}), New: build("flowdsl/calendar-list-events")},
 		{ID: "flowdsl/calendar-create-event", Input: component.FieldsOf(packet.EventApproved{}), New: build("flowdsl/calendar-create-event"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "create_event", Change: "event_created"},
+		{ID: "flowdsl/calendar-find-events", Input: component.FieldsOf(packet.EventGroupsRequested{}), New: build("flowdsl/calendar-find-events")},
+		{ID: "flowdsl/calendar-update-event", Input: component.FieldsOf(packet.EventUpdateApproved{}), New: build("flowdsl/calendar-update-event"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "update_event", Change: "event_updated"},
 		{ID: "flowdsl/calendar-respond", Input: component.FieldsOf(packet.EventResponseApproved{}), New: build("flowdsl/calendar-respond"),
 			Effect: component.EffectActsAsPerson, DryRunVerb: "respond", Change: "responded"},
 		{ID: "flowdsl/shop-order-lookup", Input: component.FieldsOf(packet.OrderLookupRequested{}), New: build("flowdsl/shop-order-lookup")},
@@ -87,6 +90,7 @@ func Set() component.Set {
 		{ID: "flowdsl/billing-payments-recent", Input: component.FieldsOf(packet.PaymentsRequested{}), New: build("flowdsl/billing-payments-recent")},
 		{ID: "flowdsl/billing-refunds-list", Input: component.FieldsOf(packet.BillingPeriodRequested{}), New: build("flowdsl/billing-refunds-list")},
 		{ID: "flowdsl/billing-disputes-open", Input: component.FieldsOf(packet.BillingPeriodRequested{}), New: build("flowdsl/billing-disputes-open")},
+		{ID: "flowdsl/billing-payment-failures", Input: component.FieldsOf(packet.BillingPeriodRequested{}), New: build("flowdsl/billing-payment-failures")},
 		// CRM: three reads, and two writes that change the owner's CRM, so the
 		// runner's gate requires Your OK before them too.
 		{ID: "flowdsl/crm-contact-find", Input: component.FieldsOf(packet.ContactLookupRequested{}), New: build("flowdsl/crm-contact-find")},
@@ -102,12 +106,21 @@ func Set() component.Set {
 		// never the same key twice with a key column.
 		{ID: "flowdsl/sheets-read-rows", Input: component.FieldsOf(packet.SheetRowsRequested{}), New: build("flowdsl/sheets-read-rows")},
 		{ID: "flowdsl/sheets-append-row", Input: component.FieldsOf(packet.SheetRowRequested{}), New: build("flowdsl/sheets-append-row"),
-			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: component.RequireFields("flowdsl/sheets-append-row", "values")},
+			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: CheckAppendRow},
 		// Accounting reads (Xero): read-only, no accounting write exists.
 		{ID: "flowdsl/accounting-invoices", Input: component.FieldsOf(packet.AccountingInvoicesRequested{}), New: build("flowdsl/accounting-invoices")},
 		{ID: "flowdsl/accounting-bills", Input: component.FieldsOf(packet.AccountingBillsRequested{}), New: build("flowdsl/accounting-bills")},
 		{ID: "flowdsl/accounting-contact-find", Input: component.FieldsOf(packet.AccountingContactFindRequested{}), New: build("flowdsl/accounting-contact-find")},
 		{ID: "flowdsl/accounting-payments", Input: component.FieldsOf(packet.AccountingPaymentsRequested{}), New: build("flowdsl/accounting-payments")},
+		{ID: "flowdsl/file-read", Input: component.FieldsOf(packet.FileReadRequested{}), New: build("flowdsl/file-read")},
+		// file-save adds a new file the flow made to the folder its settings
+		// name and never replaces one: the flow's own output, like adding a
+		// row. file-write writes where the run says, and may replace a file:
+		// it acts in the owner's name, behind their OK.
+		{ID: "flowdsl/file-save", Input: component.FieldsOf(packet.FileSaveRequested{}), New: build("flowdsl/file-save"),
+			Effect: component.EffectWrite, DryRunVerb: "save_file", Change: "file_saved", Check: component.RequireFields("flowdsl/file-save", "name", "content")},
+		{ID: "flowdsl/file-write", Input: component.FieldsOf(packet.FileWriteApproved{}), New: build("flowdsl/file-write"),
+			Effect: component.EffectActsAsPerson, DryRunVerb: "write_file", Change: "file_written"},
 	}}
 }
 

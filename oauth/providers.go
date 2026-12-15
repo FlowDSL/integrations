@@ -132,6 +132,10 @@ var MicrosoftGraph = ScopeTable{
 		// (ReadBasic has none of them). Not Calendars.Read.Shared: only the
 		// owner's own calendars are read.
 		"flowdsl/calendar-list-events": {"Calendars.Read"},
+		// Finding a flow's events serves a flow that changes them, which
+		// holds Calendars.ReadWrite already: no second permission to grant.
+		"flowdsl/calendar-find-events":  {"Calendars.ReadWrite"},
+		"flowdsl/calendar-update-event": {"Calendars.ReadWrite"},
 		// teams-send posts to a channel or to a chat, as the person. Graph has
 		// one scope for each; a host that knows which can ask for that one
 		// only (TeamsChannelScopes, TeamsChatScopes).
@@ -155,11 +159,13 @@ var TeamsChatScopes = []string{"Chat.ReadBasic", "ChatMessage.Send"}
 
 // GoogleWorkspace is the scope table for the same nodes on Gmail and Google
 // Calendar. The gmail package implements the mail nodes; the gcal package
-// implements calendar-freebusy, calendar-list-events and calendar-create-event
-// (calendar-respond is not built for Google yet). calendar.events.readonly is
+// implements calendar-freebusy, calendar-list-events, calendar-create-event,
+// calendar-find-events and calendar-update-event (calendar-respond is not
+// built for Google yet). calendar.events.readonly is
 // asked for only by an installation that lists events, and connect.Providers
 // keeps Google's "events" Pending like "write". calendar.events is asked for only by an
-// installation that uses calendar-create-event, and connect.Providers keeps
+// installation that uses calendar-create-event, calendar-find-events or
+// calendar-update-event, and connect.Providers keeps
 // Google's "write" Pending until Google has reviewed the scope. gmail.readonly, gmail.modify and
 // gmail.compose are restricted scopes: public use needs Google's app
 // verification and security assessment. calendar.freebusy and
@@ -190,6 +196,9 @@ var GoogleWorkspace = ScopeTable{
 		// in UseCoded/coded). Own calendars only is enforced in gcal by the
 		// accessRole events.list returns.
 		"flowdsl/calendar-list-events": {"https://www.googleapis.com/auth/calendar.events.readonly"},
+		// As on Microsoft: find serves update, which needs calendar.events.
+		"flowdsl/calendar-find-events":  {"https://www.googleapis.com/auth/calendar.events"},
+		"flowdsl/calendar-update-event": {"https://www.googleapis.com/auth/calendar.events"},
 		// Google Sheets: drive.file only, never spreadsheets, drive or
 		// drive.readonly. With drive.file Google lets the app open only the
 		// files the person picked in the Google Picker (or the app made);

@@ -12,6 +12,7 @@ import (
 	"github.com/flowdsl/integrations/connect"
 	"github.com/flowdsl/integrations/mail"
 	"github.com/flowdsl/integrations/packet"
+	"github.com/flowdsl/integrations/shop"
 )
 
 // ---------------------------------------------------------------- mail-list
@@ -154,8 +155,9 @@ func (h *MailList) Handle(ctx context.Context, in node.NodeInput) (node.NodeOutp
 // --------------------------------------------------------------- mail-batch
 
 // MailBatch is flowdsl/mail-batch: MailBatchRequested → MailBatchDone. It
-// moves, labels and saves reply drafts, one change at a time, in order. It
-// has no op that deletes or sends.
+// moves, labels, saves reply drafts and saves new drafts (compose, to one
+// address the flow names), one change at a time, in order. It has no op
+// that deletes or sends.
 //
 // Each change's idempotency key is the request's key with the email, the op
 // and its target, so a step retried whole repeats none: moves and labels are
@@ -203,6 +205,10 @@ func CheckBatch(_ node.Settings, p node.Packet) error {
 		c.Folder, _ = m["folder"].(string)
 		c.Label, _ = m["label"].(string)
 		c.BodyText, _ = m["bodyText"].(string)
+		c.To, _ = m["to"].(string)
+		c.ToName, _ = m["toName"].(string)
+		c.Subject, _ = m["subject"].(string)
+		c.Ref, _ = m["ref"].(string)
 		changes = append(changes, c)
 	}
 	return checkChanges(changes)
@@ -216,7 +222,7 @@ func checkChanges(changes []packet.MailBatchChange) error {
 		bad := func(msg string) error {
 			return node.NewNodeError(node.ErrCodeValidation, fmt.Sprintf("input MailBatchRequested: changes[%d]: %s", i, msg), nil)
 		}
-		if c.MessageID == "" {
+		if c.MessageID == "" && c.Op != "compose" {
 			return bad("messageId is required")
 		}
 		switch c.Op {
@@ -235,8 +241,27 @@ func checkChanges(changes []packet.MailBatchChange) error {
 			if strings.TrimSpace(c.BodyText) == "" {
 				return bad("a draft needs bodyText")
 			}
+		case "compose":
+			if c.MessageID != "" {
+				return bad("a compose is a new message: no messageId")
+			}
+			if shop.NormalizeEmail(c.To) == "" || strings.ContainsAny(c.To, ",;<>") {
+				return bad("a compose needs one email address in to")
+			}
+			if s := strings.TrimSpace(c.Subject); s == "" || utf8.RuneCountInString(s) > 200 || strings.ContainsAny(s, "\r\n") {
+				return bad("a compose needs a subject of one line, at most 200 characters")
+			}
+			if strings.TrimSpace(c.BodyText) == "" {
+				return bad("a compose needs bodyText")
+			}
+			if r := strings.TrimSpace(c.Ref); r == "" || len(r) > 255 {
+				return bad("a compose needs a ref of 1-255 characters (its idempotency key)")
+			}
+			if utf8.RuneCountInString(c.ToName) > 256 || strings.ContainsAny(c.ToName, "\r\n") {
+				return bad("toName is one line of at most 256 characters")
+			}
 		default:
-			return bad("op is move, label or draft")
+			return bad("op is move, label, draft or compose")
 		}
 	}
 	return nil
@@ -266,6 +291,9 @@ func (h *MailBatch) Handle(ctx context.Context, in node.NodeInput) (node.NodeOut
 			return node.NodeOutput{}, classify(ctx, h.deps, h.account, err)
 		}
 		key := req.IdempotencyKey + ":" + c.MessageID + ":" + c.Op + ":" + c.Folder + c.Label
+		if c.Op == "compose" {
+			key = req.IdempotencyKey + ":compose:" + strings.TrimSpace(c.Ref)
+		}
 		switch c.Op {
 		case "move":
 			_, err = mb.Move(ctx, packet.MailChangeRequested{MessageID: c.MessageID, Folder: c.Folder, IdempotencyKey: key}, h.createIfMissing)
@@ -273,10 +301,13 @@ func (h *MailBatch) Handle(ctx context.Context, in node.NodeInput) (node.NodeOut
 			_, err = mb.Label(ctx, packet.MailChangeRequested{MessageID: c.MessageID, Label: c.Label, IdempotencyKey: key}, h.createIfMissing)
 		case "draft":
 			_, err = mb.Draft(ctx, packet.DraftRequested{InReplyTo: c.MessageID, BodyText: c.BodyText, IdempotencyKey: key})
+		case "compose":
+			to := packet.Address{Address: shop.NormalizeEmail(c.To), Name: strings.TrimSpace(c.ToName)}
+			_, err = mb.Draft(ctx, packet.DraftRequested{To: []packet.Address{to}, Subject: strings.TrimSpace(c.Subject), BodyText: c.BodyText, IdempotencyKey: key})
 		}
 		if err == nil {
 			done.Changed++
-			if c.Op == "draft" {
+			if c.Op == "draft" || c.Op == "compose" {
 				done.Drafts++
 			}
 			continue
@@ -286,7 +317,7 @@ func (h *MailBatch) Handle(ctx context.Context, in node.NodeInput) (node.NodeOut
 		if errors.Is(err, connect.ErrNeedsReconnect) || !errors.As(ce, &ne) || ne.IsRetriable() {
 			return node.NodeOutput{}, ce // the host retries the step whole, or the account needs connecting
 		}
-		done.Failed = append(done.Failed, packet.MailBatchFailed{MessageID: c.MessageID, Op: c.Op, Code: strings.ToLower(string(ne.Code))})
+		done.Failed = append(done.Failed, packet.MailBatchFailed{MessageID: c.MessageID, Ref: c.Ref, Op: c.Op, Code: strings.ToLower(string(ne.Code))})
 	}
 	return emit("MailBatchDone", done)
 }

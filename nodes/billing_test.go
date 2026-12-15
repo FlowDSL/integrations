@@ -21,6 +21,7 @@ type billingFake struct {
 	payments  []packet.BillingPayment
 	refunds   []packet.BillingRefund
 	disputes  []packet.BillingDispute
+	failures  []packet.PaymentFailure
 
 	invQ     billing.InvoiceQuery
 	email    string
@@ -50,6 +51,14 @@ func (f *billingFake) Refunds(_ context.Context, p billing.Period) ([]packet.Bil
 func (f *billingFake) OpenDisputes(_ context.Context, p billing.Period) ([]packet.BillingDispute, bool, error) {
 	f.period = p
 	return f.disputes, false, f.err
+}
+
+// billingFailFake is a billingFake that can also list failed payments.
+type billingFailFake struct{ *billingFake }
+
+func (f billingFailFake) PaymentFailures(_ context.Context, p billing.Period) ([]packet.PaymentFailure, int, bool, error) {
+	f.period = p
+	return f.failures, 2, false, f.err
 }
 
 func withBilling(t *testing.T, f *billingFake) {
@@ -250,8 +259,46 @@ func TestBillingDefaultsMatchManifests(t *testing.T) {
 	if d := def["flowdsl/billing-refunds-list"]; days(rl.lookback) != d["lookbackDays"] || float64(rl.max) != d["maxRefunds"] {
 		t.Errorf("billing-refunds-list %+v, manifest %v", rl, d)
 	}
+	pf := initH(t, hs["flowdsl/billing-payment-failures"], nil).(*BillingPaymentFailures)
+	if d := def["flowdsl/billing-payment-failures"]; days(pf.lookback) != d["lookbackDays"] || pf.settle.Hours() != d["settleHours"] || float64(pf.max) != d["maxFailures"] {
+		t.Errorf("billing-payment-failures %+v, manifest %v", pf, d)
+	}
 	do := initH(t, hs["flowdsl/billing-disputes-open"], nil).(*BillingDisputesOpen)
 	if d := def["flowdsl/billing-disputes-open"]; days(do.lookback) != d["lookbackDays"] || float64(do.max) != d["maxDisputes"] {
 		t.Errorf("billing-disputes-open %+v, manifest %v", do, d)
+	}
+}
+
+func TestBillingPaymentFailures(t *testing.T) {
+	f := &billingFake{failures: []packet.PaymentFailure{{ChargeID: "ch_1", Locales: []string{"de"}, Amount: eur("29.00"), FailedAt: now.Add(-30 * time.Hour), Attempts: 2, Reason: packet.FailInsufficientFunds, Renewal: true}}}
+	billing.Register(fakeProvider, func(context.Context, connect.Account) (billing.Reader, error) { return billingFailFake{f}, nil })
+	old := clock
+	clock = func() time.Time { return now }
+	t.Cleanup(func() { clock = old })
+	_, hs := setup(t)
+	h := initH(t, hs["flowdsl/billing-payment-failures"], map[string]any{"settleHours": 24})
+	since, until := now.Add(-time.Hour), now
+	out, err := h.Handle(ctx, node.NewMockInput("BillingPeriodRequested", map[string]any{"since": since, "until": until}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.period.Since.Equal(since.Add(-24*time.Hour)) || !f.period.Until.Equal(until.Add(-24*time.Hour)) || f.period.Limit != 20 {
+		t.Errorf("period %+v: settleHours moves it back a day", f.period)
+	}
+	data := asJSON(t, out.Packet("PaymentFailures").Data())
+	if !strings.Contains(data, `"reason":"insufficient_funds"`) || !strings.Contains(data, `"recovered":2`) || !strings.Contains(data, `"renewal":true`) {
+		t.Errorf("%s", data)
+	}
+	if _, err := initH(t, hs["flowdsl/billing-payment-failures"], nil).Handle(ctx, node.NewMockInput("BillingPeriodRequested", map[string]any{})); err != nil || !f.period.Since.Equal(now.Add(-7*24*time.Hour)) {
+		t.Errorf("default lookback: %v %+v", err, f.period)
+	}
+}
+
+func TestBillingPaymentFailuresNeedsAProviderThatLists(t *testing.T) {
+	withBilling(t, &billingFake{})
+	_, hs := setup(t)
+	h := initH(t, hs["flowdsl/billing-payment-failures"], nil)
+	if _, err := h.Handle(ctx, node.NewMockInput("BillingPeriodRequested", map[string]any{})); code(err) != node.ErrCodePermanent {
+		t.Errorf("%v", err)
 	}
 }

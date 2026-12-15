@@ -23,15 +23,21 @@ const (
 	Stripe       = "stripe"
 	HubSpot      = "hubspot"
 	Xero         = "xero"
+	// File stores (file-store, ADR-022 in coded): an SFTP server, or a
+	// bucket on S3-compatible storage (Amazon S3, Cloudflare R2, Backblaze
+	// B2, Wasabi, MinIO, …).
+	SFTP = "sftp"
+	S3   = "s3-storage"
 )
 
 // Account is a resolved mail-account, calendar-account, shop-account,
-// chat-account, spreadsheet-account or crm-account profile. Secret fields
-// (AccessToken, RefreshToken, Password, APISecret, TokenSecret, BotToken) must
-// never be logged, put in a packet or returned to a flow.
+// chat-account, spreadsheet-account, crm-account or file-store profile. Secret
+// fields (AccessToken, RefreshToken, Password, APISecret, TokenSecret,
+// BotToken, PrivateKey, Passphrase) must never be logged, put in a packet or
+// returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account", "spreadsheet-account", "crm-account", "billing-account" or "accounting-account"
+	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account", "spreadsheet-account", "crm-account", "billing-account", "accounting-account" or "file-store"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -104,6 +110,37 @@ type Account struct {
 	// connection reads (Xero's tenantId, sent as xero-tenant-id); Address is
 	// its name, for people. APIURL, when set, replaces the provider's API
 	// address (tests).
+
+	// file-store (SFTP and S3-compatible storage). Root is the folder the
+	// owner picked when connecting: every path a node uses is inside it,
+	// and nothing outside it is listed, read or written. Slash-separated;
+	// for SFTP an absolute path on the server ("/" for all the account
+	// can reach), for S3 a key prefix ("" for the whole bucket).
+	Root string
+
+	// SFTP: Host and Port of the server (Port 0 means 22), Username, and
+	// Password or PrivateKey (an OpenSSH or PEM private key, unencrypted, or
+	// encrypted with Passphrase). HostKey is the server's public key in
+	// authorized_keys form ("ssh-ed25519 AAAA…"), pinned when the owner
+	// connected: a server that shows any other key is refused, and the
+	// account needs connecting again (ErrHostKeyChanged in package files).
+	// PrivateKey and Passphrase are secret.
+	Host       string
+	Port       int
+	HostKey    string
+	PrivateKey string
+	Passphrase string
+
+	// S3-compatible storage: Endpoint is the service's https address
+	// (https://s3.eu-central-1.amazonaws.com,
+	// https://<account>.r2.cloudflarestorage.com, …), Bucket the bucket, and
+	// Region its region ("us-east-1" when empty; "auto" for R2). APIKey is
+	// the access key id and APISecret the secret access key. PathStyle puts
+	// the bucket in the path (endpoint/bucket/key) instead of the host name
+	// (bucket.endpoint/key); most services other than Amazon need it.
+	Endpoint  string
+	Bucket    string
+	PathStyle bool
 }
 
 // Credentials is implemented by the host. A node calls Account with the

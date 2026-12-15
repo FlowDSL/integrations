@@ -60,9 +60,23 @@ func TestNeedsForAndCovers(t *testing.T) {
 		t.Errorf("a kind the provider doesn't offer: %v", m)
 	}
 	for name, p := range Providers {
-		// A provider offers something, or is built and waits (Xero).
-		if p.Name != name || p.Title == "" || (len(p.Offers) == 0 && len(p.Pending) == 0) {
+		if p.Name != name || p.Title == "" || len(p.Offers)+len(p.Pending) == 0 {
 			t.Errorf("Providers[%s] is incomplete: %+v", name, p)
+		}
+	}
+}
+
+// File stores are offered only when a host turns them on (WithPending), and
+// then for every file-store word.
+func TestFileStoresArePendingOnly(t *testing.T) {
+	all := []string{CapFileRead, CapList, CapSave, CapWrite}
+	for _, name := range []string{SFTP, S3} {
+		p := Providers[name]
+		if m := p.Covers(KindFileStore, all); !reflect.DeepEqual(m, all) {
+			t.Errorf("%s offers file-store words before a host turns them on: missing = %v", name, m)
+		}
+		if m := p.WithPending().Covers(KindFileStore, all); len(m) != 0 {
+			t.Errorf("%s with pending misses %v", name, m)
 		}
 	}
 }
@@ -275,5 +289,21 @@ func TestXeroIsPendingReadOnlyAccounting(t *testing.T) {
 	needs, _ := NeedsFor("flowdsl/accounting-invoices", "flowdsl/accounting-payments")
 	if !reflect.DeepEqual(needs[KindAccounting], []string{CapInvoices, CapPayments}) {
 		t.Errorf("needs %v", needs)
+	}
+}
+
+func TestFindingAndChangingAFlowsEventsNeedsWrite(t *testing.T) {
+	for _, id := range []string{"flowdsl/calendar-find-events", "flowdsl/calendar-update-event"} {
+		if NodeNeeds[id] != (Need{KindCalendar, CapWrite}) {
+			t.Fatalf("%s needs %+v", id, NodeNeeds[id])
+		}
+	}
+	// Like adding events: offered on Outlook, Pending on Google until it
+	// reviews calendar.events.
+	if m := Providers[Microsoft365].Covers(KindCalendar, []string{CapWrite}); len(m) != 0 {
+		t.Errorf("Outlook: missing %v", m)
+	}
+	if m := Providers[Google].Covers(KindCalendar, []string{CapWrite}); len(m) != 1 {
+		t.Errorf("Google offers write before its review: missing = %v", m)
 	}
 }

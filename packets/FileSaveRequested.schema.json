@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/FileSaveRequested.schema.json",
+  "title": "FileSaveRequested",
+  "description": "A new file the flow made, saved in the folder the flow's settings name. name is a file name, never a path.",
+  "type": "object",
+  "required": [
+    "name",
+    "content"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^/\\\\]+$"
+    },
+    "content": {
+      "type": "string",
+      "maxLength": 1398104,
+      "description": "The file's content: UTF-8 text, or base64 when encoding is base64. At most 1 MiB once decoded."
+    },
+    "encoding": {
+      "type": "string",
+      "enum": [
+        "text",
+        "base64"
+      ],
+      "description": "Default text."
+    }
+  }
+}

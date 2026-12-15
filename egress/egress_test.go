@@ -3,11 +3,13 @@ package egress
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPublic(t *testing.T) {
@@ -96,4 +98,45 @@ func TestStoreURL(t *testing.T) {
 			t.Errorf("StoreURL(%q) = %q, want an error", in, got)
 		}
 	}
+}
+
+func TestServerHost(t *testing.T) {
+	for in, want := range map[string]string{"SFTP.Example.com": "sftp.example.com", "sftp.example.com.": "sftp.example.com", "93.184.216.34": "93.184.216.34", "[2606:4700::1111]": "2606:4700::1111"} {
+		if got, err := ServerHost(in); err != nil || got != want {
+			t.Errorf("ServerHost(%q) = %q, %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"localhost", "a.localhost", "nas.local", "metadata.google.internal", "127.0.0.1", "10.0.0.5", "169.254.169.254", "100.100.100.200", "::1", "[fd00:ec2::254]", "fe80::1%en0", "::ffff:127.0.0.1"} {
+		if _, err := ServerHost(in); !errors.Is(err, ErrBlockedHost) {
+			t.Errorf("ServerHost(%q) = %v, want ErrBlockedHost", in, err)
+		}
+	}
+	for _, in := range []string{"", "no_underscores.example.com", "bad host", "single"} {
+		if _, err := ServerHost(in); err == nil {
+			t.Errorf("ServerHost(%q) accepted", in)
+		}
+	}
+}
+
+func TestDialerRefusesPrivateAddresses(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skip(err)
+	}
+	defer ln.Close()
+	if _, err := Dialer(time.Second, false).Dial("tcp", ln.Addr().String()); !errors.Is(err, ErrBlockedHost) {
+		t.Fatalf("dial loopback = %v, want ErrBlockedHost", err)
+	}
+	// The rebinding case: a host name, not an address, that resolves to a
+	// private one. The check runs on the address dialled after DNS, so the
+	// name passing any earlier check doesn't help.
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	if _, err := Dialer(time.Second, false).Dial("tcp", net.JoinHostPort("localhost", port)); !errors.Is(err, ErrBlockedHost) {
+		t.Fatalf("dial a name that resolves to loopback = %v, want ErrBlockedHost", err)
+	}
+	c, err := Dialer(time.Second, true).Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatalf("allowPrivate: %v", err)
+	}
+	c.Close()
 }

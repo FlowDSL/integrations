@@ -20,6 +20,10 @@
 //   - ListEvents, on events.list, with the calendar.events.readonly scope
 //     (see list.go): the owner's own calendars only, private events as
 //     times only. Also Pending on Google until it reviews the scope.
+//   - FindEvents and UpdateEvent (see update.go), with calendar.events:
+//     only events a flow stamped with a group key are read, an event is
+//     changed only with the owner's approval and never when it has guests.
+//     Pending on Google like "write".
 //   - Respond is not built yet. It returns ErrNotBuilt, and connect.Providers
 //     does not offer "send" on a Google calendar-account.
 //
