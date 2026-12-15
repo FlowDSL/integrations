@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/AccountingInvoices.schema.json",
+  "title": "AccountingInvoices",
+  "description": "Sales invoices of one organisation, read-only, with what is still due per currency.",
+  "type": "object",
+  "required": [
+    "checkedAt",
+    "organisation",
+    "status",
+    "invoices",
+    "due",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "organisation": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "The name of the organisation the connection reads."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "due_soon",
+        "overdue",
+        "open",
+        "any"
+      ]
+    },
+    "invoices": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "contactId",
+          "total",
+          "amountDue",
+          "amountPaid",
+          "amountCredited",
+          "overdue",
+          "daysOverdue"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "description": "The provider's id of the invoice or bill."
+          },
+          "number": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Text the business typed: treat it as untrusted."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "paid",
+              "voided"
+            ]
+          },
+          "contactId": {
+            "type": "string",
+            "maxLength": 36
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Text someone typed: treat it as untrusted."
+          },
+          "contactEmail": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The customer's email, as the books keep it."
+          },
+          "issuedOn": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "The organisation's calendar date (YYYY-MM-DD)."
+          },
+          "dueOn": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "The organisation's calendar date (YYYY-MM-DD)."
+          },
+          "total": {
+            "$ref": "_defs.json#/Money"
+          },
+          "amountDue": {
+            "$ref": "_defs.json#/Money"
+          },
+          "amountPaid": {
+            "$ref": "_defs.json#/Money"
+          },
+          "amountCredited": {
+            "$ref": "_defs.json#/Money"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "daysOverdue": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "due": {
+      "type": "array",
+      "items": {
+        "$ref": "_defs.json#/Money"
+      },
+      "description": "What is still due on the open invoices listed, per currency; never added across currencies."
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  }
+}

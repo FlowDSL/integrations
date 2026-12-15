@@ -1,0 +1,81 @@
+# Source for nodes/accounting-invoices.flowdsl-node.json. Edit this, then run `npm run build`.
+# Port schemas come from packets/<name>.schema.json.
+id: flowdsl/accounting-invoices
+name: 'Accounting: sales invoices'
+version: 0.1.0
+summary: >-
+  Overdue or open sales invoices, or one contact's, with the customer's email and what is still due per currency.
+  Never changes an invoice.
+description: >-
+  Reads the organisation's sales invoices (Xero: accounting.invoices.read, and accounting.contacts.read for the
+  customer's email). overdue: approved invoices with money due whose due date, plus the grace days you set, has passed;
+  open: every approved invoice with money due; any: approved, paid or voided, newest first, never drafts or invoices
+  awaiting approval. Each invoice carries its number, reference, customer name and email, issue and due dates, total,
+  amounts due, paid and credited, and days overdue. No line items, account codes, tax lines, notes, attachments,
+  addresses or links. Amounts are decimal text; what is still due is totalled per currency, never across currencies.
+  Read-only: never creates, approves, changes, pays, voids, emails or deletes anything.
+kind: integration
+language: go
+icon: file-text
+color: '#13B5EA'
+tags:
+  - accounting
+  - invoices
+  - owner
+  - read
+runtime:
+  handler: github.com/flowdsl/integrations/nodes.AccountingInvoices
+  supports:
+    - proc
+    - grpc
+inputs:
+  - name: AccountingInvoicesRequested
+    description: Which invoices; empty uses the node's settings.
+outputs:
+  - name: AccountingInvoices
+    description: The invoices and what is still due.
+settingsSchema:
+  type: object
+  required:
+    - account
+  properties:
+    account:
+      type: string
+      title: Accounting account
+      description: >-
+        The connected accounting account (Xero) this node reads: one organisation, signed in with read-only permissions.
+        The host lists the owner's accounting-account profiles here.
+      x-profile-kind: accounting-account
+      x-manage-profiles-url: /connections
+      x-ui:
+        order: 0
+    status:
+      type: string
+      title: Invoices
+      enum:
+        - overdue
+        - open
+        - any
+      default: overdue
+      description: 'overdue: past the due date plus the grace days. open: every approved invoice with money due. any: all but drafts.'
+      x-ui:
+        order: 1
+    overdueAfterDays:
+      type: integer
+      title: Overdue after (days past the due date)
+      default: 0
+      minimum: 0
+      maximum: 90
+      x-ui:
+        order: 2
+    maxInvoices:
+      type: integer
+      title: At most (invoices)
+      default: 100
+      minimum: 1
+      maximum: 500
+      x-ui:
+        order: 3
+published: false
+x-providers:
+  xero: planned

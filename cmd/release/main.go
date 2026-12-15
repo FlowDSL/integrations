@@ -97,7 +97,7 @@ func scopesDoc() ScopesDoc {
 		Comment:   "Generated from oauth/providers.go by `go run ./cmd/release scopes`. Do not edit.",
 		Providers: map[string]ProviderTable{},
 	}
-	for _, p := range []string{connect.Microsoft365, connect.Google} {
+	for _, p := range []string{connect.Microsoft365, connect.Google, connect.Xero} {
 		t, ok := oauth.Scopes(p)
 		if !ok {
 			continue
@@ -112,7 +112,7 @@ func scopesDoc() ScopesDoc {
 func oauthKinds(provider string) []string {
 	info := connect.Providers[provider]
 	out := []string{}
-	for _, k := range []string{connect.KindMail, connect.KindCalendar, connect.KindSpreadsheet, connect.KindShop, connect.KindChat} {
+	for _, k := range []string{connect.KindMail, connect.KindCalendar, connect.KindSpreadsheet, connect.KindAccounting, connect.KindShop, connect.KindChat} {
 		if connect.OAuthKind(k) && info.SignsInFor(k) {
 			out = append(out, k)
 		}

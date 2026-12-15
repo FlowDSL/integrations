@@ -1,0 +1,342 @@
+{
+  "id": "flowdsl/accounting-invoices",
+  "name": "Accounting: sales invoices",
+  "version": "0.1.0",
+  "summary": "Overdue or open sales invoices, or one contact's, with the customer's email and what is still due per currency. Never changes an invoice.",
+  "description": "Reads the organisation's sales invoices (Xero: accounting.invoices.read, and accounting.contacts.read for the customer's email). overdue: approved invoices with money due whose due date, plus the grace days you set, has passed; open: every approved invoice with money due; any: approved, paid or voided, newest first, never drafts or invoices awaiting approval. Each invoice carries its number, reference, customer name and email, issue and due dates, total, amounts due, paid and credited, and days overdue. No line items, account codes, tax lines, notes, attachments, addresses or links. Amounts are decimal text; what is still due is totalled per currency, never across currencies. Read-only: never creates, approves, changes, pays, voids, emails or deletes anything.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "file-text",
+  "color": "#13B5EA",
+  "tags": [
+    "accounting",
+    "invoices",
+    "owner",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.AccountingInvoices",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "AccountingInvoicesRequested",
+      "description": "Which invoices; empty uses the node's settings.",
+      "schema": {
+        "title": "AccountingInvoicesRequested",
+        "description": "Asks accounting-invoices for sales invoices. Empty fields use the node's settings.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "Only this contact's (a contact id from accounting-contact-find)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "overdue",
+              "open",
+              "any"
+            ],
+            "description": "overdue: open and past the due date plus the grace days. open: approved with money due. any: approved, paid or voided, newest first; never drafts."
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "AccountingInvoices",
+      "description": "The invoices and what is still due.",
+      "schema": {
+        "title": "AccountingInvoices",
+        "description": "Sales invoices of one organisation, read-only, with what is still due per currency.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "organisation",
+          "status",
+          "invoices",
+          "due",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organisation": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The name of the organisation the connection reads."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "due_soon",
+              "overdue",
+              "open",
+              "any"
+            ]
+          },
+          "invoices": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "status",
+                "contactId",
+                "total",
+                "amountDue",
+                "amountPaid",
+                "amountCredited",
+                "overdue",
+                "daysOverdue"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "description": "The provider's id of the invoice or bill."
+                },
+                "number": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "reference": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Text the business typed: treat it as untrusted."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "paid",
+                    "voided"
+                  ]
+                },
+                "contactId": {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                "contactName": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Text someone typed: treat it as untrusted."
+                },
+                "contactEmail": {
+                  "type": "string",
+                  "maxLength": 320,
+                  "description": "The customer's email, as the books keep it."
+                },
+                "issuedOn": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "description": "The organisation's calendar date (YYYY-MM-DD)."
+                },
+                "dueOn": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "description": "The organisation's calendar date (YYYY-MM-DD)."
+                },
+                "total": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "amountDue": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "amountPaid": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "amountCredited": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "overdue": {
+                  "type": "boolean"
+                },
+                "daysOverdue": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "due": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "amount"
+              ],
+              "additionalProperties": false,
+              "description": "An amount as the shop reports it, in decimal text (never a float).",
+              "properties": {
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "maxLength": 30
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$",
+                  "description": "ISO 4217, when the shop says."
+                }
+              }
+            },
+            "description": "What is still due on the open invoices listed, per currency; never added across currencies."
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Accounting account",
+        "description": "The connected accounting account (Xero) this node reads: one organisation, signed in with read-only permissions. The host lists the owner's accounting-account profiles here.",
+        "x-profile-kind": "accounting-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "status": {
+        "type": "string",
+        "title": "Invoices",
+        "enum": [
+          "overdue",
+          "open",
+          "any"
+        ],
+        "default": "overdue",
+        "description": "overdue: past the due date plus the grace days. open: every approved invoice with money due. any: all but drafts.",
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "overdueAfterDays": {
+        "type": "integer",
+        "title": "Overdue after (days past the due date)",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 90,
+        "x-ui": {
+          "order": 2
+        }
+      },
+      "maxInvoices": {
+        "type": "integer",
+        "title": "At most (invoices)",
+        "default": 100,
+        "minimum": 1,
+        "maximum": 500,
+        "x-ui": {
+          "order": 3
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "xero": [
+      "accounting.invoices.read",
+      "accounting.contacts.read"
+    ]
+  },
+  "x-providers": {
+    "xero": "planned"
+  }
+}

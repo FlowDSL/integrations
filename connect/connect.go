@@ -22,6 +22,7 @@ const (
 	Magento      = "magento"
 	Stripe       = "stripe"
 	HubSpot      = "hubspot"
+	Xero         = "xero"
 	// File stores (file-store, ADR-022 in coded): an SFTP server, or a
 	// bucket on S3-compatible storage (Amazon S3, Cloudflare R2, Backblaze
 	// B2, Wasabi, MinIO, …).
@@ -36,7 +37,7 @@ const (
 // returned to a flow.
 type Account struct {
 	ProfileID string
-	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account", "spreadsheet-account", "crm-account" or "file-store"
+	Kind      string // "mail-account", "calendar-account", "shop-account", "chat-account", "spreadsheet-account", "crm-account", "billing-account", "accounting-account" or "file-store"
 	Provider  string
 	Address   string
 	TenantID  string
@@ -103,6 +104,12 @@ type Account struct {
 	// replaces the provider's API address (tests, a regional address).
 	AccountID string
 	Region    string
+
+	// accounting-account (Xero): AccessToken is the owner's OAuth access
+	// token, refreshed by the host. TenantID is the one organisation the
+	// connection reads (Xero's tenantId, sent as xero-tenant-id); Address is
+	// its name, for people. APIURL, when set, replaces the provider's API
+	// address (tests).
 
 	// file-store (SFTP and S3-compatible storage). Root is the folder the
 	// owner picked when connecting: every path a node uses is inside it,

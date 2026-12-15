@@ -107,6 +107,11 @@ func Set() component.Set {
 		{ID: "flowdsl/sheets-read-rows", Input: component.FieldsOf(packet.SheetRowsRequested{}), New: build("flowdsl/sheets-read-rows")},
 		{ID: "flowdsl/sheets-append-row", Input: component.FieldsOf(packet.SheetRowRequested{}), New: build("flowdsl/sheets-append-row"),
 			Effect: component.EffectWrite, DryRunVerb: "add_row", Change: "row_added", Check: CheckAppendRow},
+		// Accounting reads (Xero): read-only, no accounting write exists.
+		{ID: "flowdsl/accounting-invoices", Input: component.FieldsOf(packet.AccountingInvoicesRequested{}), New: build("flowdsl/accounting-invoices")},
+		{ID: "flowdsl/accounting-bills", Input: component.FieldsOf(packet.AccountingBillsRequested{}), New: build("flowdsl/accounting-bills")},
+		{ID: "flowdsl/accounting-contact-find", Input: component.FieldsOf(packet.AccountingContactFindRequested{}), New: build("flowdsl/accounting-contact-find")},
+		{ID: "flowdsl/accounting-payments", Input: component.FieldsOf(packet.AccountingPaymentsRequested{}), New: build("flowdsl/accounting-payments")},
 		{ID: "flowdsl/file-read", Input: component.FieldsOf(packet.FileReadRequested{}), New: build("flowdsl/file-read")},
 		// file-save adds a new file the flow made to the folder its settings
 		// name and never replaces one: the flow's own output, like adding a

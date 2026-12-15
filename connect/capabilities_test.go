@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -260,6 +261,34 @@ func TestWithPendingForTurnsOnOnlyWhatItNames(t *testing.T) {
 	}
 	if _, offered := Providers[Google].Offers[KindSpreadsheet]; offered {
 		t.Error("WithPendingFor changed the shared table")
+	}
+}
+
+// Xero offers nothing until a host turns it on, signs in only for an
+// accounting-account, and has no write word.
+func TestXeroIsPendingReadOnlyAccounting(t *testing.T) {
+	x := Providers[Xero]
+	if !x.OAuth || len(x.Offers) != 0 {
+		t.Fatalf("xero offered before a host turns it on: %+v", x.Offers)
+	}
+	if !x.SignsInFor(KindAccounting) || x.SignsInFor(KindMail) || x.SignsInFor(KindBilling) {
+		t.Error("xero signs in for an accounting-account only")
+	}
+	if !OAuthKind(KindAccounting) {
+		t.Error("an accounting-account is signed in to: it needs scopes")
+	}
+	on := x.WithPendingFor(KindAccounting, CapInvoices, CapBills, CapContacts, CapPayments)
+	if m := on.Covers(KindAccounting, []string{CapInvoices, CapBills, CapContacts, CapPayments}); len(m) != 0 {
+		t.Errorf("turned on, still missing %v", m)
+	}
+	for id, n := range NodeNeeds {
+		if n.Kind == KindAccounting && strings.HasSuffix(n.Capability, "-write") {
+			t.Errorf("%s writes the books", id)
+		}
+	}
+	needs, _ := NeedsFor("flowdsl/accounting-invoices", "flowdsl/accounting-payments")
+	if !reflect.DeepEqual(needs[KindAccounting], []string{CapInvoices, CapPayments}) {
+		t.Errorf("needs %v", needs)
 	}
 }
 

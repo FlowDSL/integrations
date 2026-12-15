@@ -1,0 +1,264 @@
+{
+  "id": "flowdsl/accounting-payments",
+  "name": "Accounting: payments",
+  "version": "0.1.0",
+  "summary": "Payments received or made in a period, newest first, with their total per currency. Never records a payment.",
+  "description": "Reads the organisation's payments (Xero: accounting.payments.read). received: payments on sales invoices; made: payments on bills; deleted payments are left out. Optionally one contact's. Each payment carries its date, amount and currency, the invoice's id and number, the contact's name and whether it is reconciled. No bank account, no details of the payment method. Read-only: never records, changes or deletes a payment.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "banknote",
+  "color": "#13B5EA",
+  "tags": [
+    "accounting",
+    "payments",
+    "owner",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.AccountingPayments",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "AccountingPaymentsRequested",
+      "description": "Which payments; empty uses the node's settings.",
+      "schema": {
+        "title": "AccountingPaymentsRequested",
+        "description": "Asks accounting-payments for the payments in [since, until). Empty fields use the node's settings.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "received",
+              "made"
+            ],
+            "description": "received: paid to the organisation on sales invoices. made: paid by it on bills."
+          },
+          "contactId": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "Only this contact's (a contact id from accounting-contact-find)."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "AccountingPayments",
+      "description": "The payments and their total.",
+      "schema": {
+        "title": "AccountingPayments",
+        "description": "Payments received or made in a period, newest first, read-only.",
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "organisation",
+          "direction",
+          "since",
+          "until",
+          "payments",
+          "total",
+          "truncated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organisation": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The name of the organisation the connection reads."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "received",
+              "made"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payments": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "paidOn",
+                "amount",
+                "reconciled"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                "paidOn": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "amount": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An amount as the shop reports it, in decimal text (never a float).",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                      "maxLength": 30
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "ISO 4217, when the shop says."
+                    }
+                  }
+                },
+                "invoiceId": {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                "invoiceNumber": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "contactId": {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                "contactName": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "reconciled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "amount"
+              ],
+              "additionalProperties": false,
+              "description": "An amount as the shop reports it, in decimal text (never a float).",
+              "properties": {
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "maxLength": 30
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$",
+                  "description": "ISO 4217, when the shop says."
+                }
+              }
+            },
+            "description": "The payments' sum per currency; never added across currencies."
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Accounting account",
+        "description": "The connected accounting account (Xero) this node reads: one organisation, signed in with read-only permissions. The host lists the owner's accounting-account profiles here.",
+        "x-profile-kind": "accounting-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "direction": {
+        "type": "string",
+        "title": "Payments",
+        "enum": [
+          "received",
+          "made"
+        ],
+        "default": "received",
+        "description": "received: paid to you on sales invoices. made: paid by you on bills.",
+        "x-ui": {
+          "order": 1
+        }
+      },
+      "lookbackDays": {
+        "type": "integer",
+        "title": "Period (days back)",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 366,
+        "x-ui": {
+          "order": 2
+        }
+      },
+      "maxPayments": {
+        "type": "integer",
+        "title": "At most (payments)",
+        "default": 100,
+        "minimum": 1,
+        "maximum": 500,
+        "x-ui": {
+          "order": 3
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "xero": [
+      "accounting.payments.read"
+    ]
+  },
+  "x-providers": {
+    "xero": "planned"
+  }
+}

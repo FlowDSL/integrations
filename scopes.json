@@ -164,6 +164,35 @@
           "Mail.Read"
         ]
       }
+    },
+    "xero": {
+      "kinds": [
+        "accounting-account"
+      ],
+      "base": [
+        "offline_access"
+      ],
+      "nodes": {
+        "flowdsl/accounting-bills": [
+          "accounting.invoices.read"
+        ],
+        "flowdsl/accounting-contact-find": [
+          "accounting.contacts.read"
+        ],
+        "flowdsl/accounting-invoices": [
+          "accounting.invoices.read",
+          "accounting.contacts.read"
+        ],
+        "flowdsl/accounting-payments": [
+          "accounting.payments.read"
+        ]
+      },
+      "implies": null,
+      "notOffered": {
+        "accounting.contacts.read": "Xero (accounting-account) is pending: a host asks for it only after registering a Xero app, running the live test and turning the capabilities on.",
+        "accounting.invoices.read": "Xero (accounting-account) is pending: a host asks for it only after registering a Xero app, running the live test and turning the capabilities on.",
+        "accounting.payments.read": "Xero (accounting-account) is pending: a host asks for it only after registering a Xero app, running the live test and turning the capabilities on."
+      }
     }
   }
 }

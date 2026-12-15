@@ -17,6 +17,10 @@ const (
 	// Picker). A connection of its own, not a grant on the owner's mail or
 	// calendar account, so its token never carries mail or calendar access.
 	KindSpreadsheet = "spreadsheet-account"
+	// KindAccounting is an accounting system's books for one organisation:
+	// sales invoices, bills, contacts and payments (Xero). Connected by
+	// signing in with the provider; one connection reads one organisation.
+	KindAccounting = "accounting-account"
 	// KindFileStore is a folder on a file server or in a bucket the owner
 	// picked when connecting (SFTP, S3-compatible storage). Nodes reach only
 	// files inside that folder (connect.Account.Root).
@@ -67,6 +71,14 @@ const (
 	// billing-disputes-open. There is no billing write: nothing creates,
 	// changes, refunds, pays, cancels or sends anything, so no money moves.
 	CapBilling = "billing"
+	// Accounting (accounting-account): read-only words, one per kind of
+	// record, so an installation's consent asks only for what its steps read.
+	// There is no accounting write: nothing creates, approves, changes,
+	// pays, voids, emails or deletes anything in the books. CapContacts
+	// ("contacts") is the accounting contacts' word too.
+	CapInvoices = "invoices" // accounting-invoices: sales invoices, with the customer's email
+	CapBills    = "bills"    // accounting-bills: bills to pay
+	CapPayments = "payments" // accounting-payments: payments received or made
 
 	// File stores (file-store, ADR-022 in coded): each is consented
 	// separately. CapList: file-new lists the picked folder for new files.
@@ -88,7 +100,7 @@ const (
 // OAuth provider's own account (teams-send on microsoft-365), whose scope
 // table lists it (see NodeProviders).
 func OAuthKind(kind string) bool {
-	return kind == KindMail || kind == KindCalendar || kind == KindSpreadsheet
+	return kind == KindMail || kind == KindCalendar || kind == KindSpreadsheet || kind == KindAccounting
 }
 
 // NodeProviders lists, for a node that only some providers implement, which
@@ -171,6 +183,10 @@ var NodeNeeds = map[string]Need{
 	"flowdsl/crm-note-add":              {KindCRM, CapNotesWrite},
 	"flowdsl/sheets-read-rows":          {KindSpreadsheet, CapRows},
 	"flowdsl/sheets-append-row":         {KindSpreadsheet, CapRowsAppend},
+	"flowdsl/accounting-invoices":       {KindAccounting, CapInvoices},
+	"flowdsl/accounting-bills":          {KindAccounting, CapBills},
+	"flowdsl/accounting-contact-find":   {KindAccounting, CapContacts},
+	"flowdsl/accounting-payments":       {KindAccounting, CapPayments},
 	"flowdsl/file-new":                  {KindFileStore, CapList},
 	"flowdsl/file-read":                 {KindFileStore, CapFileRead},
 	"flowdsl/file-save":                 {KindFileStore, CapSave},
@@ -501,6 +517,24 @@ var Providers = map[string]ProviderInfo{
 			"HubSpot has no idempotency key: a note carries a short reference at its end, and the node looks for it on the contact or deal before adding the note again.",
 			"HubSpot allows 100 requests per 10 seconds per key on Free and Starter (190 on Professional and Enterprise) and 5 searches per second per account; above that it answers 429 and the node retries later.",
 			"The CRM account's data stays where HubSpot hosts it (US, EU and other regions); the host reads it from its own region and keeps only what a run needs.",
+		},
+	},
+	Xero: {
+		Name:  Xero,
+		Title: "Xero",
+		OAuth: true,
+		// Nothing is offered until a host has registered a Xero app, run the
+		// live test and turned the capabilities on (WithPendingFor): built and
+		// tested against a fake Xero API (package xero, xerotest).
+		Offers:  map[string][]string{},
+		Pending: map[string][]string{KindAccounting: {CapInvoices, CapBills, CapContacts, CapPayments}},
+		Limits: []string{
+			"Signs in with Xero and asks only for read-only permissions (accounting.invoices.read, accounting.contacts.read, accounting.payments.read): never one that can change the books. Nothing is created, approved, changed, paid, voided, emailed or deleted in Xero.",
+			"One connection reads one organisation. If Xero's screen grants several, you pick one and the others are disconnected at once.",
+			"Reads sales invoices and bills (number, reference, contact, dates, amounts due and paid, status), contacts by email (name, email, customer or supplier) and payments (date, amount, invoice). Never line items, account codes, tax lines, attachments, notes, addresses, phone numbers, bank or tax details.",
+			"Xero allows 60 requests a minute, 5 at a time and 5,000 a day per organisation (1,000 a day on Xero's Starter plan for the app). Over a minute's limit Xero answers 429 and the step is retried later; once the day's requests are used, the organisation's steps fail until Xero's day resets.",
+			"A connection no automation uses for 60 days expires at Xero (its refresh token lapses) and needs connecting again.",
+			"Xero keeps the books in the United States whatever region the host is in; the host reads them from its own region and keeps only what a run needs.",
 		},
 	},
 	// File stores are built and tested against throwaway servers; a host

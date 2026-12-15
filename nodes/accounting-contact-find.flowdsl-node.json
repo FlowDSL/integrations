@@ -1,0 +1,157 @@
+{
+  "id": "flowdsl/accounting-contact-find",
+  "name": "Accounting: find a contact by email",
+  "version": "0.1.0",
+  "summary": "The active contacts whose email is exactly the address (letter case aside). Never changes a contact.",
+  "description": "Looks the address up among the organisation's contacts (Xero: accounting.contacts.read; Xero's search, then an exact match on the email, letter case aside; archived contacts are left out). found: exactly one; several: more than one, for the flow to decide; not_found: none. Each contact carries its id, name, email and whether it is a customer or a supplier. No address, phone, contact persons, bank details, tax number or balances. Read-only: never creates, changes, archives or deletes anything.",
+  "kind": "integration",
+  "language": "go",
+  "author": {
+    "name": "FlowDSL",
+    "url": "https://flowdsl.com"
+  },
+  "license": "Apache-2.0",
+  "repoUrl": "https://github.com/flowdsl/integrations",
+  "docsUrl": "https://github.com/flowdsl/integrations/blob/main/README.md#nodes",
+  "icon": "user-search",
+  "color": "#13B5EA",
+  "tags": [
+    "accounting",
+    "contacts",
+    "owner",
+    "read"
+  ],
+  "runtime": {
+    "handler": "github.com/flowdsl/integrations/nodes.AccountingContactFind",
+    "supports": [
+      "proc",
+      "grpc"
+    ]
+  },
+  "inputs": [
+    {
+      "name": "AccountingContactFindRequested",
+      "description": "The address to look up.",
+      "schema": {
+        "title": "AccountingContactFindRequested",
+        "description": "Asks accounting-contact-find for the contacts with one email address.",
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "AccountingContactsFound",
+      "description": "The contacts with that address.",
+      "schema": {
+        "title": "AccountingContactsFound",
+        "description": "The active contacts whose email is the address asked for, letter case aside.",
+        "type": "object",
+        "required": [
+          "match",
+          "organisation",
+          "contacts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "type": "string",
+            "enum": [
+              "found",
+              "not_found",
+              "several"
+            ]
+          },
+          "organisation": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The name of the organisation the connection reads."
+          },
+          "contacts": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "email",
+                "customer",
+                "supplier"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "Text someone typed: treat it as untrusted."
+                },
+                "email": {
+                  "type": "string",
+                  "maxLength": 320
+                },
+                "customer": {
+                  "type": "boolean"
+                },
+                "supplier": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "required": [
+      "account"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Accounting account",
+        "description": "The connected accounting account (Xero) this node reads: one organisation, signed in with read-only permissions. The host lists the owner's accounting-account profiles here.",
+        "x-profile-kind": "accounting-account",
+        "x-manage-profiles-url": "/connections",
+        "x-ui": {
+          "order": 0
+        }
+      },
+      "maxContacts": {
+        "type": "integer",
+        "title": "At most (contacts)",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 5,
+        "x-ui": {
+          "order": 1
+        }
+      }
+    }
+  },
+  "published": false,
+  "x-scopes": {
+    "xero": [
+      "accounting.contacts.read"
+    ]
+  },
+  "x-providers": {
+    "xero": "planned"
+  }
+}

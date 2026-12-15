@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://flowdsl.com/schemas/integrations/v0/profiles/accounting-account.schema.json",
+  "title": "accounting-account",
+  "description": "Profile kind for one organisation's books in an accounting system, read-only: sales invoices, bills, contacts and payments. Xero: the owner signs in with Xero and the host asks only for granular read-only scopes (accounting.invoices.read, accounting.contacts.read, accounting.payments.read) and offline_access. One profile reads one organisation: when the consent grants several, the owner picks one and the host removes its access to the others. No node of this kind writes.",
+  "type": "object",
+  "required": [
+    "provider",
+    "tenantId",
+    "organisation"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "xero"
+      ],
+      "x-ui": {
+        "order": 0
+      }
+    },
+    "organisation": {
+      "type": "string",
+      "title": "Organisation",
+      "description": "The organisation's name, as the accounting system shows it. Set by the host at sign-in.",
+      "maxLength": 255,
+      "x-ui": {
+        "order": 1,
+        "readOnly": true
+      }
+    },
+    "tenantId": {
+      "type": "string",
+      "title": "Organisation id",
+      "description": "The organisation the profile reads (Xero's tenantId, sent as xero-tenant-id). Set by the host at sign-in; nobody types it.",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "x-ui": {
+        "order": 2,
+        "readOnly": true
+      }
+    }
+  }
+}
